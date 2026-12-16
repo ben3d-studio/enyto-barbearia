@@ -13,7 +13,7 @@
 const AGENDA_ID = 'primary';   // 'primary' = agenda principal do e-mail da barbearia
 const HORA_INICIO = 20;        // 20h
 const DURACAO_MIN = 60;        // 1 hora
-const LINK_PAINEL = '';        // ex.: 'https://www.seudominio.com.br/admin.html'
+const LINK_PAINEL = 'https://barbeariadoenyto.com.br/admin.html';
 
 function sincronizar() {
   const props = PropertiesService.getScriptProperties();

@@ -22,7 +22,7 @@ Enquanto o `config.js` estiver sem as chaves do Supabase, a área do cliente e o
 3. Vá em **Project Settings → API** e copie:
    - **Project URL** → cole em `supabaseUrl` no `js/config.js`
    - **anon public** → cole em `supabaseKey` no `js/config.js`
-4. Vá em **Authentication → URL Configuration** e coloque o endereço do site em **Site URL** (ex.: `https://www.enytobarbearia.com.br`).
+4. Vá em **Authentication → URL Configuration** e coloque o endereço do site em **Site URL** (`https://barbeariadoenyto.com.br`).
 5. Preencha também `whatsapp` (55 + DDD + número, só números) e `instagram` no `config.js`.
 
 ## 2. Dar acesso de administrador ao Ênio
@@ -32,7 +32,7 @@ Enquanto o `config.js` estiver sem as chaves do Supabase, a área do cliente e o
    ```sql
    update public.clientes set admin = true where id = (select id from auth.users where email = 'EMAIL-DO-ENIO');
    ```
-3. Pronto: o painel fica em `seusite.com.br/admin.html`. Dica: no celular, abra o painel e use **Adicionar à tela de início**.
+3. Pronto: o painel fica em `barbeariadoenyto.com.br/admin.html`. Dica: no celular, abra o painel e use **Adicionar à tela de início**.
 
 ## 3. Colocar o site no ar (GitHub + Cloudflare Pages + Registro.br)
 
@@ -45,9 +45,9 @@ Enquanto o `config.js` estiver sem as chaves do Supabase, a área do cliente e o
 4. Em **Framework preset**, escolha **None**. Deixe **Build command** vazio e **Build output directory** como `/`. Clique em **Save and Deploy**. O site já abre em `enyto-barbearia.pages.dev`.
 
 **Domínio do Registro.br**
-5. No Cloudflare, clique em **Add a domain**, digite o seu domínio e escolha o plano **Free**. O Cloudflare vai mostrar 2 nameservers (ex.: `ana.ns.cloudflare.com`).
+5. No Cloudflare, clique em **Add a domain**, digite `barbeariadoenyto.com.br` e escolha o plano **Free**. O Cloudflare vai mostrar 2 nameservers (ex.: `ana.ns.cloudflare.com`).
 6. No Registro.br, abra o domínio, vá em **DNS → Alterar servidores DNS** e troque pelos 2 nameservers do Cloudflare. A troca leva de algumas horas a 1 dia.
-7. Quando o domínio aparecer como **Active** no Cloudflare, volte ao projeto do Pages, abra **Custom domains → Set up a custom domain** e adicione `seudominio.com.br` e `www.seudominio.com.br`. O HTTPS é ativado sozinho.
+7. Quando o domínio aparecer como **Active** no Cloudflare, volte ao projeto do Pages, abra **Custom domains → Set up a custom domain** e adicione `barbeariadoenyto.com.br` e `www.barbeariadoenyto.com.br`. O HTTPS é ativado sozinho.
 
 Para atualizar o site depois, troque os arquivos no GitHub: o Cloudflare publica a nova versão sozinho em cerca de 1 minuto.
 
@@ -58,7 +58,7 @@ amarelo = novo (falta você confirmar), verde = confirmado, cinza = atendido. Se
 A confirmação é feita no painel (`admin.html`). O link dele aparece dentro de cada evento.
 
 1. Entre no Google com o **e-mail da barbearia** e abra script.google.com → **Novo projeto**.
-2. Apague o que estiver no editor e cole todo o conteúdo de `google-agenda/Codigo.gs`. Em `LINK_PAINEL`, coloque o endereço do seu `admin.html`.
+2. Apague o que estiver no editor e cole todo o conteúdo de `google-agenda/Codigo.gs`.
 3. Clique na engrenagem (**Configurações do projeto**) e, em **Propriedades do script**, adicione:
    - `SUPABASE_URL` = o mesmo Project URL do passo 1
    - `SUPABASE_SERVICE_KEY` = no Supabase, **Project Settings → API → service_role** (essa chave é secreta: não coloque no site nem mande para ninguém)

@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /admin.html
+Disallow: /cliente.html
+Sitemap: https://barbeariadoenyto.com.br/sitemap.xml
