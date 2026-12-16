@@ -3,7 +3,7 @@
 window.ENYTO = {
   whatsapp: '',        // só números, com 55 + DDD. Ex.: '5511912345678'
   instagram: '',       // ex.: 'enytobarbearia'
-  pagamentoCorte: '',  // link de pagamento da InfinitePay do Plano Corte (R$ 120)
+  pagamentoCorte: 'https://invoice.infinitepay.io/plans/enyto/dixu187pEx',  // link de pagamento da InfinitePay do Plano Corte (R$ 120)
   pagamentoCombo: '',  // link de pagamento da InfinitePay do Plano Combo (R$ 150)
   supabaseUrl: '',     // Supabase > Project Settings > API > Project URL
   supabaseKey: '',     // Supabase > Project Settings > API > anon public key
