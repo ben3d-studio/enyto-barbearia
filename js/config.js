@@ -2,7 +2,8 @@
    Preencha e salve. Deixe supabaseUrl vazio para ver em modo demonstração. */
 window.ENYTO = {
   whatsapp: '5581992278676',        // só números, com 55 + DDD. Ex.: '5511912345678'
-  instagram: '',       // ex.: 'enytobarbearia'
+  instagram: 'barbeariadoenyto',
+  instagramEnio: 'e.n.y.t.o',  // Instagram pessoal do Ênio       // ex.: 'enytobarbearia'
   pagamentoCorte: 'https://invoice.infinitepay.io/plans/enyto/dixu187pEx',  // link de pagamento da InfinitePay do Plano Corte (R$ 120)
   pagamentoCombo: 'https://invoice.infinitepay.io/plans/enyto/M43GJfuHUN',  // link de pagamento da InfinitePay do Plano Combo (R$ 150)
   pagamentoAvulsoCorte: 'https://link.infinitepay.io/enyto/VC1DLTAtUg-5zdqsEDiqr-40,00',  // link de pagamento da InfinitePay do corte avulso (R$ 40)
