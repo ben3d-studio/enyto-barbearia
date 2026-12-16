@@ -4,5 +4,16 @@ window.ENYTO = {
   whatsapp: '',        // só números, com 55 + DDD. Ex.: '5511912345678'
   instagram: '',       // ex.: 'enytobarbearia'
   supabaseUrl: '',     // Supabase > Project Settings > API > Project URL
-  supabaseKey: ''      // Supabase > Project Settings > API > anon public key
+  supabaseKey: '',     // Supabase > Project Settings > API > anon public key
+
+  // Para o Google: use EXATAMENTE o mesmo endereço do Perfil da Empresa no Google
+  endereco: {
+    rua: '',           // ex.: 'Rua Exemplo, 123'
+    bairro: '',        // ex.: 'Centro'
+    cidade: '',        // ex.: 'São Paulo'
+    uf: '',            // ex.: 'SP'
+    cep: ''            // ex.: '01000-000'
+  },
+  mapa: '',            // link do Perfil no Google Maps (botão Compartilhar), ex.: 'https://maps.app.goo.gl/...'
+  fecha: ''            // horário que fecha, seg a sex, ex.: '23:00' (abre às 20:00)
 };
