@@ -12,10 +12,10 @@ window.ENYTO = {
 
   // Para o Google: use EXATAMENTE o mesmo endereço do Perfil da Empresa no Google
   endereco: {
-    rua: '',           // ex.: 'Rua Exemplo, 123'
-    bairro: '',        // ex.: 'Centro'
-    cidade: '',        // ex.: 'São Paulo'
-    uf: '',            // ex.: 'SP'
+    rua: 'Rua da União',           // ex.: 'Rua Exemplo, 123'
+    bairro: "Caixa D'Água",        // ex.: 'Centro'
+    cidade: 'Olinda',        // ex.: 'São Paulo'
+    uf: 'PE',            // ex.: 'SP'
     cep: ''            // ex.: '01000-000'
   },
   mapa: '',            // link do Perfil no Google Maps (botão Compartilhar), ex.: 'https://maps.app.goo.gl/...'
