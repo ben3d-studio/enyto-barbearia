@@ -4,14 +4,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Enyto Barbearia</title>
+<title>Enyto Barbearia | Corte e barba à noite, de segunda a sexta</title>
 <meta name="claude:search" content="Site de uma barbearia em verde, branco e preto, com serviços e preços, planos de assinatura mensal, link para a área do cliente e uma lista da noite em que o cliente confirma presença pelo WhatsApp ou pela área do cliente. O visitante escolhe o serviço e o dia e envia o pedido pronto pelo WhatsApp. Também chamado de landing page de barbearia ou página de agendamento.">
-<meta name="description" content="Enyto Barbearia: corte R$ 40, corte + barba R$ 50 e assinatura Enyto Club a partir de R$ 120 por mês. Agende pelo WhatsApp.">
+<meta name="description" content="Barbearia do Enyto: corte R$ 40, corte + barba R$ 50 e assinatura Enyto Club a partir de R$ 120/mês. Seg a sex a partir das 20h. Entre na lista pelo WhatsApp.">
 <meta name="theme-color" content="#070908">
 <meta property="og:type" content="website">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:site_name" content="Enyto Barbearia">
+<meta name="twitter:card" content="summary_large_image">
 <meta property="og:title" content="Enyto Barbearia">
 <meta property="og:description" content="Corte, barba e a assinatura Enyto Club. Agende pelo WhatsApp.">
-<meta property="og:image" content="https://barbeariadoenyto.com.br/img/enyto-club.jpg">
+<meta property="og:image" content="https://barbeariadoenyto.com.br/img/enio.jpg">
+<meta property="og:image:width" content="780">
+<meta property="og:image:height" content="750">
+<meta property="og:image:alt" content="Ênio, barbeiro da Enyto Barbearia">
 <meta property="og:url" content="https://barbeariadoenyto.com.br/">
 <link rel="canonical" href="https://barbeariadoenyto.com.br/">
 <link rel="icon" type="image/png" href="img/favicon.png">
@@ -19,12 +25,12 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,500;0,700;0,800;1,800;1,900&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<script type="application/ld+json">
-{"@context":"https://schema.org","@type":"BarberShop","name":"Enyto Barbearia","url":"https://barbeariadoenyto.com.br/","image":"https://barbeariadoenyto.com.br/img/enyto-club.jpg","priceRange":"R$ 40 - R$ 150","makesOffer":[
+<script type="application/ld+json" id="ld">
+{"@context":"https://schema.org","@type":"BarberShop","@id":"https://barbeariadoenyto.com.br/#barbearia","name":"Enyto Barbearia","alternateName":"Barbearia do Enyto","description":"Barbearia do Ênio: corte, barba e assinatura mensal Enyto Club. Atendimento de segunda a sexta a partir das 20h, por lista de presença.","url":"https://barbeariadoenyto.com.br/","logo":"https://barbeariadoenyto.com.br/img/logo.png","image":["https://barbeariadoenyto.com.br/img/enio.jpg","https://barbeariadoenyto.com.br/img/enyto-club.jpg"],"priceRange":"R$ 40 - R$ 150","currenciesAccepted":"BRL","founder":{"@type":"Person","name":"Ênio"},"makesOffer":[
 {"@type":"Offer","name":"Corte","price":"40.00","priceCurrency":"BRL"},
 {"@type":"Offer","name":"Combo corte + barba","price":"50.00","priceCurrency":"BRL"},
-{"@type":"Offer","name":"Plano Corte Mensal","price":"120.00","priceCurrency":"BRL"},
-{"@type":"Offer","name":"Plano Combo Mensal","price":"150.00","priceCurrency":"BRL"}]}
+{"@type":"Offer","name":"Enyto Club: Plano Corte Mensal (4 cortes)","price":"120.00","priceCurrency":"BRL"},
+{"@type":"Offer","name":"Enyto Club: Plano Combo Mensal (4 combos)","price":"150.00","priceCurrency":"BRL"}]}
 </script>
 <style>
 :root{color-scheme:dark;--bg:#070908;--bg2:#0e1311;--card:#121915;--line:#22302a;--ink:#f3f5f4;--mute:#a9b5af;--g:#2ed16a;--g2:#0b7a40;--gd:#06331c}
@@ -207,7 +213,7 @@ nav.min{padding-block:6px;background:rgba(7,9,8,.97)}
 
 <nav>
   <div class="wrap">
-    <a class="brand" href="#inicio"><img src="img/logo.png" alt=""><span><b>ENYTO</b><small>BARBEARIA</small></span></a>
+    <a class="brand" href="#inicio"><img src="img/logo.png" alt="Enyto Barbearia" width="40" height="36"><span><b>ENYTO</b><small>BARBEARIA</small></span></a>
     <div class="links"><a href="#servicos">Serviços</a><a href="#club">Enyto Club</a><a href="#agendar">Agendar</a><a href="#local">Onde estamos</a><a href="cliente.html">Área do cliente</a></div>
     <a class="btn" href="#agendar"><svg><use href="#wa"/></svg>Vou hoje</a>
   </div>
@@ -271,7 +277,7 @@ nav.min{padding-block:6px;background:rgba(7,9,8,.97)}
           <li><svg><use href="#ck"/></svg><span>Equivale a <b>R$ 30,00 por corte</b> (avulso: R$ 40,00)</span></li>
         </ul>
         <div class="save"><div class="bar"><span style="width:75%"></span></div>economia de R$ 40 no mês</div>
-        <a class="btn wa" data-msg="Olá! Quero assinar o Plano Corte Mensal do Enyto Club (R$ 120/mês)." href="#agendar"><svg><use href="#wa"/></svg>Assinar plano corte</a>
+        <a class="btn wa" data-pag="pagamentoCorte" data-msg="Olá! Quero assinar o Plano Corte Mensal do Enyto Club (R$ 120/mês)." href="#agendar"><svg><use href="#wa"/></svg>Assinar plano corte</a>
       </div>
       <div class="plan hot rv">
         <span class="badge">Mais completo</span>
@@ -282,7 +288,7 @@ nav.min{padding-block:6px;background:rgba(7,9,8,.97)}
           <li><svg><use href="#ck"/></svg><span>Equivale a <b>R$ 37,50 por combo</b> (avulso: R$ 50,00)</span></li>
         </ul>
         <div class="save"><div class="bar"><span style="width:75%"></span></div>economia de R$ 50 no mês</div>
-        <a class="btn wa" data-msg="Olá! Quero assinar o Plano Combo Mensal do Enyto Club (R$ 150/mês)." href="#agendar"><svg><use href="#wa"/></svg>Assinar plano combo</a>
+        <a class="btn wa" data-pag="pagamentoCombo" data-msg="Olá! Quero assinar o Plano Combo Mensal do Enyto Club (R$ 150/mês)." href="#agendar"><svg><use href="#wa"/></svg>Assinar plano combo</a>
       </div>
     </div>
     <div class="how rv">
@@ -291,6 +297,7 @@ nav.min{padding-block:6px;background:rgba(7,9,8,.97)}
       <div><b>Prioridade</b><span>Assinante agenda com preferência.</span></div>
       <div><b>Sem fidelidade</b><span>Cancele quando quiser, sem multa.</span></div>
     </div>
+    <p class="lead rv" style="margin-top:18px">Pagamento seguro pela InfinitePay. Depois de assinar, faça seu cadastro na <a href="cliente.html" style="color:var(--g)">área do cliente</a> para acompanhar seus usos.</p>
     <div class="member rv">
       <div><b>Já é assinante?</b><span>Entre na sua área e veja quantos atendimentos já usou no mês, quando o plano renova e seu histórico.</span></div>
       <a class="btn ghost" href="cliente.html">Área do assinante</a>
@@ -382,11 +389,34 @@ nav.min{padding-block:6px;background:rgba(7,9,8,.97)}
   const fmtFone = n => n.length >= 12 ? `(${n.slice(2,4)}) ${n.slice(4,-4)}-${n.slice(-4)}` : n;
   if (WHATSAPP) $('fone').textContent = fmtFone(WHATSAPP);
   if (INSTAGRAM) { $('ig').href = 'https://instagram.com/' + INSTAGRAM; $('igt').textContent = '@' + INSTAGRAM; }
+
+  /* Endereço e dados para o Google (preencha em js/config.js) */
+  const E = CFG.endereco || {};
+  if (E.rua) {
+    const linha = [E.rua, E.bairro, [E.cidade, E.uf].filter(Boolean).join(' - '), E.cep].filter(Boolean).join(', ');
+    $('end').textContent = linha;
+    const pend = document.querySelector('#local .pend'); if (pend) pend.remove();
+    if (CFG.mapa) { const a = document.createElement('a'); a.href = CFG.mapa; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Abrir no Google Maps'; a.style.color = 'var(--g)'; $('end').after(a); }
+  }
+  try {
+    const ld = JSON.parse($('ld').textContent);
+    if (WHATSAPP) ld.telephone = '+' + WHATSAPP;
+    if (INSTAGRAM || CFG.mapa) ld.sameAs = [INSTAGRAM && 'https://www.instagram.com/' + INSTAGRAM, CFG.mapa].filter(Boolean);
+    if (CFG.mapa) ld.hasMap = CFG.mapa;
+    if (E.rua) ld.address = { '@type': 'PostalAddress', streetAddress: E.rua, addressLocality: E.cidade || '', addressRegion: E.uf || '', postalCode: E.cep || '', addressCountry: 'BR' };
+    if (CFG.fecha) ld.openingHoursSpecification = [{ '@type': 'OpeningHoursSpecification', dayOfWeek: ['Monday','Tuesday','Wednesday','Thursday','Friday'], opens: '20:00', closes: CFG.fecha }];
+    $('ld').textContent = JSON.stringify(ld);
+  } catch (e) {}
   $('ano').textContent = new Date().getFullYear();
 
   const waUrl = msg => (WHATSAPP ? 'https://wa.me/' + WHATSAPP : 'https://wa.me/') + '?text=' + encodeURIComponent(msg);
   document.querySelectorAll('a.wa[data-msg]').forEach(a => {
     a.href = waUrl(a.dataset.msg); a.target = '_blank'; a.rel = 'noopener';
+  });
+  /* com o link da InfinitePay configurado, o botão do plano vai direto para o pagamento */
+  document.querySelectorAll('a[data-pag]').forEach(a => {
+    const link = CFG[a.dataset.pag];
+    if (link) { a.href = link; a.querySelector('svg')?.remove(); a.lastChild.textContent = a.dataset.pag === 'pagamentoCorte' ? 'Assinar e pagar · R$ 120' : 'Assinar e pagar · R$ 150'; }
   });
 
   const pad = n => String(n).padStart(2,'0');
