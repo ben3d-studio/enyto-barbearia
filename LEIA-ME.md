@@ -1,0 +1,73 @@
+# Site Enyto Barbearia: como colocar no ar
+
+## O que tem nesta pasta
+
+| Arquivo | Para que serve |
+|---|---|
+| `index.html` | O site: serviços, preços, Enyto Club, lista da noite e contato |
+| `cliente.html` | Área do cliente: cadastro, botão **Vou hoje**, posição na lista, contador do plano (ex.: 2/4) e histórico |
+| `admin.html` | Painel do barbeiro: lista de hoje (confirmar, recusar, atendido, faltou), clientes, dar baixa no plano, avulso e ativar plano |
+| `js/config.js` | **O único arquivo que você precisa editar**: WhatsApp, Instagram e as chaves do Supabase |
+| `supabase/banco.sql` | Cria o banco de dados (rodar uma vez) |
+| `google-agenda/Codigo.gs` | Manda a lista da noite para o Google Agenda da barbearia |
+
+Enquanto o `config.js` estiver sem as chaves do Supabase, a área do cliente e o painel abrem em **modo demonstração**, com clientes de exemplo.
+
+---
+
+## 1. Banco de dados (Supabase, plano gratuito)
+
+1. Crie uma conta em supabase.com com o e-mail da barbearia e clique em **New project**. Escolha a região **South America (São Paulo)** e guarde a senha do banco.
+2. Abra **SQL Editor**, cole todo o conteúdo de `supabase/banco.sql` e clique em **Run**.
+3. Vá em **Project Settings → API** e copie:
+   - **Project URL** → cole em `supabaseUrl` no `js/config.js`
+   - **anon public** → cole em `supabaseKey` no `js/config.js`
+4. Vá em **Authentication → URL Configuration** e coloque o endereço do site em **Site URL** (ex.: `https://www.enytobarbearia.com.br`).
+5. Preencha também `whatsapp` (55 + DDD + número, só números) e `instagram` no `config.js`.
+
+## 2. Dar acesso de administrador ao Ênio
+
+1. Com o site no ar, o Ênio abre `cliente.html`, toca em **Criar cadastro** e confirma o e-mail.
+2. No Supabase, em **SQL Editor**, rode a última linha do `banco.sql`, trocando o e-mail pelo dele:
+   ```sql
+   update public.clientes set admin = true where id = (select id from auth.users where email = 'EMAIL-DO-ENIO');
+   ```
+3. Pronto: o painel fica em `seusite.com.br/admin.html`. Dica: no celular, abra o painel e use **Adicionar à tela de início**.
+
+## 3. Colocar o site no ar (GitHub + Cloudflare Pages + Registro.br)
+
+**GitHub**
+1. Em github.com, clique em **New repository**, use o nome `enyto-barbearia`, deixe **Private** e crie.
+2. Na página do repositório, clique em **uploading an existing file**, arraste **todo o conteúdo** desta pasta (não a pasta em si) e clique em **Commit changes**.
+
+**Cloudflare Pages**
+3. Em dash.cloudflare.com, vá em **Workers & Pages → Create → Pages → Connect to Git** e escolha o repositório `enyto-barbearia`.
+4. Em **Framework preset**, escolha **None**. Deixe **Build command** vazio e **Build output directory** como `/`. Clique em **Save and Deploy**. O site já abre em `enyto-barbearia.pages.dev`.
+
+**Domínio do Registro.br**
+5. No Cloudflare, clique em **Add a domain**, digite o seu domínio e escolha o plano **Free**. O Cloudflare vai mostrar 2 nameservers (ex.: `ana.ns.cloudflare.com`).
+6. No Registro.br, abra o domínio, vá em **DNS → Alterar servidores DNS** e troque pelos 2 nameservers do Cloudflare. A troca leva de algumas horas a 1 dia.
+7. Quando o domínio aparecer como **Active** no Cloudflare, volte ao projeto do Pages, abra **Custom domains → Set up a custom domain** e adicione `seudominio.com.br` e `www.seudominio.com.br`. O HTTPS é ativado sozinho.
+
+Para atualizar o site depois, troque os arquivos no GitHub: o Cloudflare publica a nova versão sozinho em cerca de 1 minuto.
+
+## 4. Lista da noite no Google Agenda
+
+Cada cliente que tocar em **Vou hoje** vira um evento das **20h às 21h** na agenda do e-mail da barbearia:
+amarelo = novo (falta você confirmar), verde = confirmado, cinza = atendido. Se o cliente desistir, faltar ou você recusar, o evento some.
+A confirmação é feita no painel (`admin.html`). O link dele aparece dentro de cada evento.
+
+1. Entre no Google com o **e-mail da barbearia** e abra script.google.com → **Novo projeto**.
+2. Apague o que estiver no editor e cole todo o conteúdo de `google-agenda/Codigo.gs`. Em `LINK_PAINEL`, coloque o endereço do seu `admin.html`.
+3. Clique na engrenagem (**Configurações do projeto**) e, em **Propriedades do script**, adicione:
+   - `SUPABASE_URL` = o mesmo Project URL do passo 1
+   - `SUPABASE_SERVICE_KEY` = no Supabase, **Project Settings → API → service_role** (essa chave é secreta: não coloque no site nem mande para ninguém)
+4. Volte ao editor, escolha a função **instalar** no menu de cima e clique em **Executar**. Autorize o acesso à agenda quando o Google pedir.
+5. A partir daí a agenda é atualizada a cada 1 minuto, também no celular.
+
+## Como funciona no dia a dia
+
+- **Cliente com cadastro:** de segunda a sexta, entra em `cliente.html` e toca em **Vou hoje**. Vê a posição na lista e se você já confirmou.
+- **Cliente sem cadastro:** manda pelo WhatsApp usando o formulário do site. Você procura o nome no painel e toca em **Pôr na lista de hoje**.
+- **Você:** confirma ou recusa cada nome novo e, depois do corte, toca em **Atendido**. Se o cliente tem plano, o atendimento já desconta dos 4 do mês. Se não tem, você escolhe o serviço avulso.
+- **Assinatura:** o cliente paga pela InfinitePay. Depois do pagamento, no painel, toque em **Ativar plano**, escolha o plano e a data de adesão. O ciclo renova sozinho no mesmo dia de cada mês. Se o pagamento parar, desmarque **Assinatura ativa**.

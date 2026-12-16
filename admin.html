@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Painel do barbeiro</title>
+<meta name="claude:search" content="Painel do barbeiro em preto e verde para controlar assinantes. Mostra a lista da noite com quem confirmou presença, lista os clientes com busca e filtros, mostra quantos atendimentos cada um usou no mês, como 2 de 4, e permite dar baixa num atendimento do plano, registrar visita avulsa, desfazer e ativar ou trocar o plano. Também chamado de painel administrativo ou controle de clube de assinatura.">
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" href="img/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,600;0,700;0,800;1,800;1,900&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+<style>
+main{max-width:1240px}
+.auth{max-width:420px;margin:0 auto;display:grid;gap:16px}
+.auth h1,.top h1{font-size:clamp(30px,5vw,42px);font-weight:900;font-style:italic}
+.top{display:flex;flex-wrap:wrap;gap:14px;align-items:end;justify-content:space-between;margin-bottom:22px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:14px;margin-bottom:22px}
+.kpis div{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 20px}
+.kpis b{display:block;font:800 34px/1.1 Montserrat,sans-serif}
+.kpis div:first-child b{color:var(--g)}
+.kpis span{color:var(--mute);font-size:14px}
+.bar{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:16px}
+.bar input{flex:1 1 240px}
+.bar .tabs{flex:0 1 380px}
+.lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:14px}
+.cli{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px;display:grid;gap:12px;transition:border-color .3s,transform .3s}
+.cli.flash{border-color:var(--g);transform:scale(1.01)}
+.cli header{display:flex;gap:12px;align-items:start;justify-content:space-between}
+.cli h3{font-size:18px;font-weight:800}
+.cli .tel{font-size:14px;color:var(--mute)}
+.chip{font:700 12px Montserrat,sans-serif;border-radius:999px;padding:5px 10px;background:#24322b;color:var(--mute);white-space:nowrap}
+.chip.on{background:var(--gd);color:var(--g)}
+.chip.full{background:#3a2c0b;color:#ffd27a}
+.uso{display:flex;align-items:center;gap:14px}
+.uso b{font:900 28px/1 Montserrat,sans-serif;flex:none}
+.uso b small{font-size:16px;color:var(--mute)}
+.uso .dots{flex:1}
+.ren{font-size:14px;color:var(--mute)}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+.ed{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;border-top:1px solid var(--line);padding-top:12px}
+.ed .full{grid-column:1/-1}
+.ed .chk{display:flex;align-items:center;gap:10px;font-weight:500}
+.ed .chk input{width:22px;min-height:22px;height:22px;accent-color:var(--g)}
+.conf{border-top:1px solid var(--line);padding-top:12px;display:grid;gap:10px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,120px);background:var(--g);color:#04140a;font:700 15px Montserrat,sans-serif;padding:12px 20px;border-radius:999px;transition:transform .35s cubic-bezier(.2,.7,.2,1);z-index:40;box-shadow:0 10px 30px rgba(0,0,0,.5);max-width:calc(100% - 32px)}
+.toast.on{transform:translate(-50%,0)}
+.noite{background:linear-gradient(120deg,#0f3321,#101814 70%);border:1.5px solid #2a5a3e;border-radius:22px;padding:clamp(18px,3vw,26px);margin-bottom:22px}
+.noite h2{font-size:clamp(22px,3vw,28px);font-weight:800;margin-bottom:4px}
+.noite ol{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:8px}
+.noite li{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;background:rgba(7,9,8,.55);border:1px solid var(--line);border-radius:16px;padding:10px 14px}
+.noite li.feito{opacity:.55}
+.noite .n{font:900 24px Montserrat,sans-serif;color:var(--g);width:40px;flex:none}
+.noite .nm{flex:1 1 160px;font-weight:600}
+.noite .nm small{display:block;font-weight:400;color:var(--mute);font-size:14px}
+.noite li .conf{flex-basis:100%;border:0;padding:0}
+.vazio{grid-column:1/-1;text-align:center;color:var(--mute);padding:40px 0}
+</style>
+</head>
+<body>
+<nav>
+  <a class="brand" href="index.html"><img src="img/logo.png" alt=""><span><b>ENYTO</b><small>BARBEARIA</small></span></a>
+  <button class="btn ghost sm hide" id="sair" type="button">Sair</button>
+</nav>
+<main>
+  <p id="demoTag" class="hide" style="margin:0 0 18px"><span class="demo">Modo demonstração: os clientes são de exemplo e nada é salvo</span></p>
+
+  <section class="auth anim" id="vAuth">
+    <h1>Painel do barbeiro</h1>
+    <form id="fAuth" class="card" novalidate>
+      <label>E-mail<input id="email" type="email" autocomplete="email" inputmode="email"></label>
+      <label>Senha<input id="senha" type="password" autocomplete="current-password"></label>
+      <div class="msg" id="mAuth" aria-live="polite"></div>
+      <button class="btn" id="bAuth" type="submit">Entrar</button>
+    </form>
+  </section>
+
+  <section class="hide" id="vPainel">
+    <div class="top anim"><h1>Enyto Club</h1><span class="mute" id="hoje"></span></div>
+    <div class="noite anim" id="noite"></div>
+    <div class="kpis anim" id="kpis"></div>
+    <div class="bar anim">
+      <input id="busca" type="search" placeholder="Buscar por nome ou telefone" aria-label="Buscar cliente">
+      <div class="tabs" role="tablist" id="filtros">
+        <button type="button" role="tab" data-f="todos" aria-selected="true">Todos</button>
+        <button type="button" role="tab" data-f="assin" aria-selected="false">Assinantes</button>
+        <button type="button" role="tab" data-f="avulso" aria-selected="false">Avulsos</button>
+      </div>
+    </div>
+    <div class="lista" id="lista"></div>
+  </section>
+</main>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="js/config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+<script src="js/comum.js"></script>
+<script>
+{
+  const E = window.EnytoApp, $ = id => document.getElementById(id);
+  let clientes = [], usos = [], lista = [], filtro = 'todos', aberto = null, meuId = null;
+  const show = v => ['vAuth','vPainel'].forEach(x => $(x).classList.toggle('hide', x !== v));
+  const aviso = (t, err) => { $('mAuth').textContent = t; $('mAuth').classList.toggle('err', !!err); };
+  let tt; const toast = t => { $('toast').textContent = t; $('toast').classList.add('on'); clearTimeout(tt); tt = setTimeout(() => $('toast').classList.remove('on'), 2600); };
+  if (E.demo) $('demoTag').classList.remove('hide');
+  $('hoje').textContent = 'Hoje, ' + E.fmtData(new Date());
+
+  /* ---------- dados ---------- */
+  async function carregar() {
+    if (E.demo) { clientes = E.demoDB.clientes; usos = E.demoDB.usos; lista = E.demoDB.presencas; return render(); }
+    const desde = new Date(); desde.setDate(desde.getDate() - 70);
+    const [r1, r2, r3] = await Promise.all([
+      E.sb.from('clientes').select('*').order('nome'),
+      E.sb.from('usos').select('*').gte('data', desde.toISOString()).order('data', { ascending: false }),
+      E.sb.from('presencas').select('*').eq('dia', E.hojeISO()).order('criado_em')
+    ]);
+    if (r1.error || r2.error) return toast('Erro ao carregar: ' + (r1.error || r2.error).message);
+    clientes = r1.data; usos = r2.data; lista = r3.data || []; render();
+  }
+
+  const info = c => {
+    const P = c.ativo && c.plano && c.inicio ? E.PLANOS[c.plano] : null;
+    const meus = usos.filter(u => u.cliente_id === c.id);
+    if (!P) return { P, meus, usados: 0 };
+    const ci = E.ciclo(c.inicio);
+    return { P, meus, ci, usados: E.noCiclo(meus, ci).length };
+  };
+
+  function renderNoite() {
+    const l = lista.filter(p => p.status === 'confirmado' || p.status === 'atendido').sort((a, b) => a.criado_em.localeCompare(b.criado_em));
+    const pend = l.filter(p => p.status === 'confirmado').length, novos = l.filter(p => p.status === 'confirmado' && !p.aceito).length;
+    const titulo = E.diaUtil() ? 'Lista de hoje' : 'Lista de hoje (fim de semana: a lista dos clientes está fechada)';
+    $('noite').innerHTML = `<h2>${titulo}</h2><span class="mute">${l.length ? `${l.length} na lista · ${novos ? `<b style="color:var(--g)">${novos} para você confirmar</b> · ` : ''}${pend} aguardando atendimento · a partir das ${E.HORA}` : 'Ninguém confirmou presença ainda.'}</span>` +
+      (l.length ? `<ol>${l.map((p, i) => {
+        const c = clientes.find(x => x.id === p.cliente_id) || { id: p.cliente_id, nome: 'Cliente', telefone: '' };
+        const { P, usados } = info(c);
+        const feito = p.status === 'atendido';
+        let h = `<li class="${feito ? 'feito' : ''}"><span class="n">${i + 1}º</span><span class="nm">${E.esc(c.nome)}<small>${P ? `${E.esc(P.nome.replace('Plano ', ''))} · ${usados}/${P.limite}` : 'Avulso'}${c.telefone ? ' · ' + E.esc(c.telefone) : ''}</small></span>`;
+        h += feito ? '<span class="chip on">Atendido</span>' : !p.aceito ? `<span class="chip full">Novo</span><button class="btn sm" data-a="aceitar" data-p="${E.esc(p.id)}">Confirmar</button><button class="btn ghost sm" data-a="recusar" data-p="${E.esc(p.id)}">Recusar</button>` : `<button class="btn sm" data-a="atendido" data-id="${E.esc(c.id)}">Atendido</button><button class="btn ghost sm" data-a="faltou" data-p="${E.esc(p.id)}">Faltou</button>`;
+        if (aberto && aberto.id === c.id && aberto.tipo === 'avulsoLista') h += escolhaAvulso(c);
+        return h + '</li>';
+      }).join('')}</ol>` : '');
+  }
+
+  function render() {
+    renderNoite();
+    const ativos = clientes.filter(c => c.ativo && c.plano);
+    const receita = ativos.reduce((s, c) => s + (c.plano === 'combo' ? 150 : 120), 0);
+    const hojeISO = E.hojeISO();
+    const hoje = usos.filter(u => { const d = new Date(u.data); return E.fmtData(d) === E.fmtData(new Date()); }).length;
+    $('kpis').innerHTML = [
+      [ativos.length, 'assinantes ativos'],
+      ['R$ ' + receita.toLocaleString('pt-BR'), 'em assinaturas por mês'],
+      [hoje, 'atendimentos registrados hoje'],
+      [clientes.length - ativos.length, 'clientes avulsos']
+    ].map(([v, t]) => `<div><b>${E.esc(v)}</b><span>${t}</span></div>`).join('');
+
+    const q = $('busca').value.trim().toLowerCase();
+    const lista = clientes
+      .filter(c => c.id !== meuId || E.demo)
+      .filter(c => filtro === 'todos' || (filtro === 'assin') === !!(c.ativo && c.plano))
+      .filter(c => !q || (c.nome + ' ' + c.telefone).toLowerCase().includes(q) || c.telefone.replace(/\D/g, '').includes(q.replace(/\D/g, '') || '§'));
+
+    $('lista').innerHTML = lista.length ? lista.map(card).join('') : '<p class="vazio">Nenhum cliente encontrado.</p>';
+  }
+
+  function card(c) {
+    const { P, meus, ci, usados } = info(c);
+    const lim = P ? P.limite : 0, cheio = P && usados >= lim;
+    const ult = meus[0];
+    let h = `<article class="cli" id="c-${E.esc(c.id)}"><header><div><h3>${E.esc(c.nome || 'Sem nome')}</h3><div class="tel">${E.esc(c.telefone || 'sem telefone')}</div></div>
+      <span class="chip ${P ? (cheio ? 'full' : 'on') : ''}">${P ? (cheio ? 'Plano completo' : P.nome.replace('Plano ', '')) : 'Avulso'}</span></header>`;
+    if (P) h += `<div class="uso"><b>${usados}<small>/${lim}</small></b><div class="dots">${Array.from({ length: lim }, (_, i) => `<i class="${i < usados ? 'u' : ''}"></i>`).join('')}</div></div>
+      <div class="ren">Ciclo de ${E.fmtData(ci.de)} · renova em ${E.fmtData(ci.ate)}</div>`;
+    else h += `<div class="ren">${meus.length ? `Última visita em ${E.fmtData(meus[0].data)}` : 'Nenhuma visita nos últimos 70 dias'}</div>`;
+    h += `<div class="acts">`;
+    if (P) h += `<button class="btn sm" data-a="plano" data-id="${E.esc(c.id)}" ${cheio ? 'disabled' : ''}>Dar baixa: ${E.esc(P.servico)}</button>`;
+    h += `<button class="btn ${P ? 'ghost ' : ''}sm" data-a="avulso" data-id="${E.esc(c.id)}">Avulso</button>`;
+    h += `<button class="btn ghost sm" data-a="editar" data-id="${E.esc(c.id)}">${P ? 'Plano' : 'Ativar plano'}</button>`;
+    if (!lista.some(p => p.cliente_id === c.id && (p.status === 'confirmado' || p.status === 'atendido'))) h += `<button class="btn ghost sm" data-a="porLista" data-id="${E.esc(c.id)}">Pôr na lista de hoje</button>`;
+    if (ult) h += `<button class="btn ghost sm" data-a="desfazer" data-id="${E.esc(c.id)}" title="Apaga o último registro">Desfazer último</button>`;
+    h += `</div>`;
+    if (aberto && aberto.id === c.id && aberto.tipo !== 'avulsoLista') h += aberto.tipo === 'editar' ? editor(c) : escolhaAvulso(c);
+    return h + `</article>`;
+  }
+
+  const editor = c => `<form class="ed" data-form="${E.esc(c.id)}">
+      <label>Plano<select name="plano"><option value="">Sem plano</option>${Object.entries(E.PLANOS).map(([k, p]) => `<option value="${k}" ${c.plano === k ? 'selected' : ''}>${p.nome.replace('Plano ', '')} · ${p.valor}</option>`).join('')}</select></label>
+      <label>Data de adesão<input name="inicio" type="date" value="${E.esc(c.inicio || E.hojeISO())}"></label>
+      <label class="chk full"><input name="ativo" type="checkbox" ${c.ativo || !c.plano ? 'checked' : ''}> Assinatura ativa (pagamento em dia)</label>
+      <div class="acts full"><button class="btn sm" type="submit">Salvar</button><button class="btn ghost sm" type="button" data-a="fechar">Cancelar</button></div>
+    </form>`;
+  const escolhaAvulso = c => `<div class="conf"><span class="mute">Qual serviço avulso?</span><div class="acts">
+      <button class="btn sm" data-a="regAvulso" data-s="Corte" data-id="${E.esc(c.id)}">Corte · R$ 40</button>
+      <button class="btn sm" data-a="regAvulso" data-s="Corte + barba" data-id="${E.esc(c.id)}">Corte + barba · R$ 50</button>
+      <button class="btn ghost sm" data-a="fechar">Cancelar</button></div></div>`;
+
+  /* ---------- ações ---------- */
+  async function registrar(c, tipo, servico) {
+    const novo = { cliente_id: c.id, tipo, servico, data: new Date().toISOString() };
+    if (E.demo) { E.demoDB.usos.unshift({ id: E.demoDB.seq++, ...novo }); }
+    else {
+      const { error } = await E.sb.from('usos').insert({ cliente_id: c.id, tipo, servico, registrado_por: meuId });
+      if (error) return toast('Não foi possível registrar: ' + error.message);
+    }
+    const pres = lista.find(p => p.cliente_id === c.id && p.status === 'confirmado');
+    if (pres) {
+      if (E.demo) pres.status = 'atendido';
+      else await E.sb.from('presencas').update({ status: 'atendido' }).eq('id', pres.id);
+    }
+    aberto = null; await carregar();
+    const { P, usados } = info(c);
+    toast(tipo === 'plano' && P ? `${c.nome.split(' ')[0]}: ${usados} de ${P.limite} usados` : `Avulso registrado para ${c.nome.split(' ')[0]}`);
+    const el = $('c-' + c.id); if (el) { el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 900); }
+  }
+
+  $('vPainel').addEventListener('click', async e => {
+    const b = e.target.closest('button[data-a]'); if (!b) return;
+    const a = b.dataset.a, c = clientes.find(x => x.id === b.dataset.id);
+    if (a === 'fechar') { aberto = null; return render(); }
+    if (a === 'atendido') {
+      const { P, usados } = info(c);
+      if (P && usados < P.limite) { b.disabled = true; return registrar(c, 'plano', P.servico); }
+      aberto = { id: c.id, tipo: 'avulsoLista' }; return render();
+    }
+    if (a === 'aceitar' || a === 'recusar') {
+      const p = lista.find(x => String(x.id) === b.dataset.p);
+      const dados = a === 'aceitar' ? { aceito: true } : { status: 'recusado' };
+      if (E.demo) Object.assign(p, dados); else { const { error } = await E.sb.from('presencas').update(dados).eq('id', p.id); if (error) return toast('Erro: ' + error.message); }
+      await carregar(); return toast(a === 'aceitar' ? 'Presença confirmada' : 'Recusado. O cliente vai ver o aviso na área dele.');
+    }
+    if (a === 'faltou') {
+      const p = lista.find(x => String(x.id) === b.dataset.p);
+      if (E.demo) p.status = 'faltou'; else { const { error } = await E.sb.from('presencas').update({ status: 'faltou' }).eq('id', p.id); if (error) return toast('Erro: ' + error.message); }
+      await carregar(); return toast('Marcado como falta');
+    }
+    if (a === 'porLista') {
+      if (E.demo) E.demoDB.presencas.push({ id: E.demoDB.seq++, cliente_id: c.id, status: 'confirmado', aceito: true, criado_em: new Date().toISOString() });
+      else { const { error } = await E.sb.from('presencas').upsert({ cliente_id: c.id, dia: E.hojeISO(), status: 'confirmado', aceito: true, criado_em: new Date().toISOString() }, { onConflict: 'cliente_id,dia' }); if (error) return toast('Erro: ' + error.message); }
+      await carregar(); return toast(`${c.nome.split(' ')[0]} entrou na lista de hoje`);
+    }
+    if (a === 'editar' || a === 'avulso') { aberto = aberto && aberto.id === c.id && aberto.tipo === a ? null : { id: c.id, tipo: a }; return render(); }
+    b.disabled = true;
+    if (a === 'plano') return registrar(c, 'plano', info(c).P.servico);
+    if (a === 'regAvulso') return registrar(c, 'avulso', b.dataset.s);
+    if (a === 'desfazer') {
+      const ult = usos.find(u => u.cliente_id === c.id); if (!ult) return;
+      if (E.demo) E.demoDB.usos.splice(E.demoDB.usos.indexOf(ult), 1);
+      else { const { error } = await E.sb.from('usos').delete().eq('id', ult.id); if (error) return toast('Erro: ' + error.message); }
+      await carregar(); toast(`Desfeito: ${ult.servico} de ${E.fmtData(ult.data)}`);
+    }
+  });
+
+  $('lista').addEventListener('submit', async e => {
+    e.preventDefault();
+    const f = e.target, c = clientes.find(x => x.id === f.dataset.form);
+    const plano = f.plano.value || null;
+    const dados = { plano, inicio: plano ? (f.inicio.value || E.hojeISO()) : null, ativo: !!plano && f.ativo.checked };
+    if (E.demo) Object.assign(c, dados);
+    else { const { error } = await E.sb.from('clientes').update(dados).eq('id', c.id); if (error) return toast('Erro: ' + error.message); }
+    aberto = null; await carregar();
+    toast(plano ? (dados.ativo ? `${c.nome.split(' ')[0]} agora é assinante` : 'Assinatura pausada') : 'Plano removido');
+  });
+
+  $('busca').addEventListener('input', render);
+  $('filtros').addEventListener('click', e => {
+    const b = e.target.closest('button[data-f]'); if (!b) return;
+    filtro = b.dataset.f;
+    document.querySelectorAll('#filtros button').forEach(x => x.setAttribute('aria-selected', x === b));
+    render();
+  });
+
+  /* ---------- login ---------- */
+  async function entrarPainel() {
+    if (!E.demo) {
+      const { data: { user } } = await E.sb.auth.getUser();
+      if (!user) return show('vAuth');
+      meuId = user.id;
+      const { data } = await E.sb.from('clientes').select('admin').eq('id', user.id).single();
+      if (!data || !data.admin) { show('vAuth'); return aviso('Esta conta não tem acesso ao painel.', true); }
+    }
+    show('vPainel'); $('sair').classList.remove('hide'); carregar();
+    if (!E.demo) setInterval(() => { if (!aberto && !document.hidden) carregar(); }, 60000);
+  }
+  $('fAuth').addEventListener('submit', async e => {
+    e.preventDefault();
+    if (E.demo) return entrarPainel();
+    $('bAuth').disabled = true; aviso('Aguarde…');
+    const { error } = await E.sb.auth.signInWithPassword({ email: $('email').value.trim(), password: $('senha').value });
+    $('bAuth').disabled = false;
+    if (error) return aviso(/Invalid login/i.test(error.message) ? 'E-mail ou senha incorretos.' : error.message, true);
+    aviso(''); entrarPainel();
+  });
+  $('sair').onclick = async () => { if (!E.demo) await E.sb.auth.signOut(); $('sair').classList.add('hide'); show('vAuth'); };
+
+  if (E.demo) entrarPainel();
+  else E.sb.auth.getSession().then(({ data }) => { if (data.session) entrarPainel(); });
+}
+</script>
+</body>
+</html>
