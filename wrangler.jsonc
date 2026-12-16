@@ -1,0 +1,9 @@
+{
+  // Site estático da Enyto Barbearia servido pelo Cloudflare Workers (static assets)
+  "name": "enyto-barbearia",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": ".",
+    "not_found_handling": "404-page"
+  }
+}

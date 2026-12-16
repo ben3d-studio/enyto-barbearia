@@ -1,0 +1,7 @@
+.git
+.assetsignore
+wrangler.jsonc
+LEIA-ME.md
+supabase
+google-agenda
+.gitignore
