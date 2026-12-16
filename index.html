@@ -93,8 +93,12 @@ nav .btn{min-height:42px;padding:0 18px;font-size:14px}
 .svc p{margin:0;color:var(--mute)}
 .svc .price{font:800 40px Montserrat,sans-serif;margin-top:auto;padding-top:8px}
 .svc .price small{font-size:18px;color:var(--g);margin-right:4px}
+.pay{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center}
+.btn.sm{min-height:44px;padding:0 18px;font-size:14px}
+.hide{display:none!important}
 .svc a{align-self:flex-start;color:var(--g);font-weight:600;text-decoration:none}
 .svc a:hover{text-decoration:underline}
+.svc .btn{color:#04140a;text-decoration:none!important}
 
 /* club */
 .club{background:linear-gradient(160deg,#0b2416,#070908 70%)}
@@ -251,14 +255,14 @@ nav.min{padding-block:6px;background:rgba(7,9,8,.97)}
         <h3>Corte</h3>
         <p>Corte masculino na máquina e na tesoura, com acabamento e finalização.</p>
         <div class="price"><small>R$</small>40</div>
-        <a class="wa" data-msg="Olá! Quero agendar um corte (R$ 40)." href="#agendar">Agendar corte</a>
+        <div class="pay"><a class="wa" data-msg="Olá! Quero entrar na lista para um corte (R$ 40)." href="#agendar">Entrar na lista</a><a class="btn sm hide" data-pag="pagamentoAvulsoCorte" target="_blank" rel="noopener" href="#">Pagar pelo site · R$ 40</a></div>
       </article>
       <article class="rv">
         <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7c0-3 3-5 7-5s7 2 7 5v3c0 6-3.5 11-7 11S5 16 5 10z"/><path d="M8.5 15.5c1 1 2.2 1.5 3.5 1.5s2.5-.5 3.5-1.5"/></svg></div>
         <h3>Combo corte + barba</h3>
         <p>Corte completo e barba desenhada, aparada e finalizada na mesma visita.</p>
         <div class="price"><small>R$</small>50</div>
-        <a class="wa" data-msg="Olá! Quero agendar o combo corte + barba (R$ 50)." href="#agendar">Agendar combo</a>
+        <div class="pay"><a class="wa" data-msg="Olá! Quero entrar na lista para o combo corte + barba (R$ 50)." href="#agendar">Entrar na lista</a><a class="btn sm hide" data-pag="pagamentoAvulsoCombo" target="_blank" rel="noopener" href="#">Pagar pelo site · R$ 50</a></div>
       </article>
     </div>
   </div>
@@ -416,7 +420,9 @@ nav.min{padding-block:6px;background:rgba(7,9,8,.97)}
   /* com o link da InfinitePay configurado, o botão do plano vai direto para o pagamento */
   document.querySelectorAll('a[data-pag]').forEach(a => {
     const link = CFG[a.dataset.pag];
-    if (link) { a.href = link; a.querySelector('svg')?.remove(); a.lastChild.textContent = a.dataset.pag === 'pagamentoCorte' ? 'Assinar e pagar · R$ 120' : 'Assinar e pagar · R$ 150'; }
+    if (!link) return;
+    a.href = link; a.target = '_blank'; a.rel = 'noopener'; a.classList.remove('hide');
+    if (a.dataset.pag === 'pagamentoCorte' || a.dataset.pag === 'pagamentoCombo') { a.querySelector('svg')?.remove(); a.lastChild.textContent = a.dataset.pag === 'pagamentoCorte' ? 'Assinar e pagar · R$ 120' : 'Assinar e pagar · R$ 150'; }
   });
 
   const pad = n => String(n).padStart(2,'0');

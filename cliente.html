@@ -224,7 +224,9 @@
           <p class="mute">Seu cadastro está feito e suas visitas aparecem no histórico. No Enyto Club você paga um valor fixo e tem 4 atendimentos por mês: corte por R$ 120 ou corte + barba por R$ 150.</p>
           <div class="acoes">
             <a class="btn" target="_blank" rel="noopener" href="${E.wa(`Olá! Sou ${cli.nome} e quero assinar o Enyto Club.`)}"><svg><use href="#wa"/></svg>Quero assinar</a>
-            <a class="btn ghost" target="_blank" rel="noopener" href="${E.wa(`Olá! Sou ${cli.nome} e quero agendar um horário avulso.`)}">Agendar avulso</a>
+            <a class="btn ghost" target="_blank" rel="noopener" href="${E.wa(`Olá! Sou ${cli.nome} e quero agendar um horário avulso.`)}">Avisar pelo WhatsApp</a>
+            ${E.cfg.pagamentoAvulsoCorte ? `<a class="btn ghost" target="_blank" rel="noopener" href="${E.esc(E.cfg.pagamentoAvulsoCorte)}">Pagar corte · R$ 40</a>` : ''}
+            ${E.cfg.pagamentoAvulsoCombo ? `<a class="btn ghost" target="_blank" rel="noopener" href="${E.esc(E.cfg.pagamentoAvulsoCombo)}">Pagar combo · R$ 50</a>` : ''}
           </div>
         </div>`;
     }
