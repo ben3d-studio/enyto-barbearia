@@ -5,8 +5,8 @@ window.ENYTO = {
   instagram: '',       // ex.: 'enytobarbearia'
   pagamentoCorte: 'https://invoice.infinitepay.io/plans/enyto/dixu187pEx',  // link de pagamento da InfinitePay do Plano Corte (R$ 120)
   pagamentoCombo: 'https://invoice.infinitepay.io/plans/enyto/M43GJfuHUN',  // link de pagamento da InfinitePay do Plano Combo (R$ 150)
-  pagamentoAvulsoCorte: '',  // link de pagamento da InfinitePay do corte avulso (R$ 40)
-  pagamentoAvulsoCombo: '',  // link de pagamento da InfinitePay do combo avulso (R$ 50)
+  pagamentoAvulsoCorte: 'https://link.infinitepay.io/enyto/VC1DLTAtUg-5zdqsEDiqr-40,00',  // link de pagamento da InfinitePay do corte avulso (R$ 40)
+  pagamentoAvulsoCombo: 'https://link.infinitepay.io/enyto/VC1DLTAtUg-BcVtqsGKBG-50,00',  // link de pagamento da InfinitePay do combo avulso (R$ 50)
   supabaseUrl: '',     // Supabase > Project Settings > API > Project URL
   supabaseKey: '',     // Supabase > Project Settings > API > anon public key
 
