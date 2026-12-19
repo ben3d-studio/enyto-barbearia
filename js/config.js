@@ -8,8 +8,8 @@ window.ENYTO = {
   pagamentoCombo: 'https://invoice.infinitepay.io/plans/enyto/M43GJfuHUN',  // link de pagamento da InfinitePay do Plano Combo (R$ 150)
   pagamentoAvulsoCorte: 'https://link.infinitepay.io/enyto/VC1DLTAtUg-5zdqsEDiqr-40,00',  // link de pagamento da InfinitePay do corte avulso (R$ 40)
   pagamentoAvulsoCombo: 'https://link.infinitepay.io/enyto/VC1DLTAtUg-BcVtqsGKBG-50,00',  // link de pagamento da InfinitePay do combo avulso (R$ 50)
-  supabaseUrl: '',     // Supabase > Project Settings > API > Project URL
-  supabaseKey: '',     // Supabase > Project Settings > API > anon public key
+  supabaseUrl: 'https://cqsedetlogykuofwbsgp.supabase.co',     // Supabase > Project Settings > API > Project URL
+  supabaseKey: 'sb_publishable_O-FaUbCIQVfYSOKshKb4Bw_39mKEVvU',     // Supabase > Project Settings > API > anon public key
 
   // Para o Google: use EXATAMENTE o mesmo endereço do Perfil da Empresa no Google
   endereco: {
