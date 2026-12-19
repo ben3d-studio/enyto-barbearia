@@ -14,10 +14,10 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta property="og:title" content="Enyto Barbearia">
 <meta property="og:description" content="Corte, barba e a assinatura Enyto Club. Agende pelo WhatsApp.">
-<meta property="og:image" content="https://barbeariadoenyto.com.br/img/enio.jpg">
-<meta property="og:image:width" content="780">
-<meta property="og:image:height" content="750">
-<meta property="og:image:alt" content="Ênio, barbeiro da Enyto Barbearia">
+<meta property="og:image" content="https://barbeariadoenyto.com.br/img/enyto-club.jpg">
+<meta property="og:image:width" content="1080">
+<meta property="og:image:height" content="1920">
+<meta property="og:image:alt" content="Assinatura Enyto Club da Enyto Barbearia">
 <meta property="og:url" content="https://barbeariadoenyto.com.br/">
 <link rel="canonical" href="https://barbeariadoenyto.com.br/">
 <link rel="icon" href="img/favicon.ico" sizes="48x48">
@@ -27,7 +27,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,500;0,700;0,800;1,800;1,900&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <script type="application/ld+json" id="ld">
-{"@context":"https://schema.org","@type":"BarberShop","@id":"https://barbeariadoenyto.com.br/#barbearia","name":"Enyto Barbearia","alternateName":"Barbearia do Enyto","description":"Barbearia do Ênio: corte, barba e assinatura mensal Enyto Club. Atendimento de segunda a sexta a partir das 20h, por lista de presença.","url":"https://barbeariadoenyto.com.br/","logo":"https://barbeariadoenyto.com.br/img/logo.png","image":["https://barbeariadoenyto.com.br/img/enio.jpg","https://barbeariadoenyto.com.br/img/enyto-club.jpg"],"priceRange":"R$ 40 - R$ 150","currenciesAccepted":"BRL","founder":{"@type":"Person","name":"Ênio"},"makesOffer":[
+{"@context":"https://schema.org","@type":"BarberShop","@id":"https://barbeariadoenyto.com.br/#barbearia","name":"Enyto Barbearia","alternateName":"Barbearia do Enyto","description":"Barbearia do Ênio: corte, barba e assinatura mensal Enyto Club. Atendimento de segunda a sexta a partir das 20h, por lista de presença.","url":"https://barbeariadoenyto.com.br/","logo":"https://barbeariadoenyto.com.br/img/logo.png","image":["https://barbeariadoenyto.com.br/img/enyto-club.jpg","https://barbeariadoenyto.com.br/img/hero-e.png"],"priceRange":"R$ 40 - R$ 150","currenciesAccepted":"BRL","founder":{"@type":"Person","name":"Ênio"},"makesOffer":[
 {"@type":"Offer","name":"Corte","price":"40.00","priceCurrency":"BRL"},
 {"@type":"Offer","name":"Combo corte + barba","price":"50.00","priceCurrency":"BRL"},
 {"@type":"Offer","name":"Enyto Club: Plano Corte Mensal (4 cortes)","price":"120.00","priceCurrency":"BRL"},
@@ -77,9 +77,11 @@ nav .btn{min-height:42px;padding:0 18px;font-size:14px}
 .facts{display:flex;flex-wrap:wrap;gap:28px;margin-top:38px;padding-top:24px;border-top:1px solid var(--line)}
 .facts div{font:800 28px Montserrat,sans-serif}
 .facts small{display:block;font:500 14px Inter,sans-serif;color:var(--mute)}
-.photo{position:relative;align-self:stretch;display:flex;align-items:flex-end}
-.photo img{width:100%;border-radius:28px 28px 0 0;mask-image:linear-gradient(180deg,#000 75%,transparent);-webkit-mask-image:linear-gradient(180deg,#000 75%,transparent)}
-.photo .tag{position:absolute;left:-14px;bottom:56px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 16px;display:flex;gap:12px;align-items:center;box-shadow:0 14px 40px rgba(0,0,0,.5)}
+.photo{position:relative;align-self:center;display:grid;place-items:center;padding:clamp(24px,4vw,56px) 0 clamp(56px,7vw,96px)}
+.photo::before{content:"";position:absolute;inset:4% 6%;border-radius:50%;background:radial-gradient(circle,rgba(46,209,106,.35) 0%,rgba(11,122,64,.18) 40%,transparent 68%)}
+.photo picture{position:relative;display:grid;place-items:center;width:100%}
+.photo picture img{position:relative;width:min(86%,460px);height:auto;filter:drop-shadow(0 24px 40px rgba(0,0,0,.6))}
+.photo .tag{position:absolute;left:4%;bottom:24px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 16px;display:flex;gap:12px;align-items:center;box-shadow:0 14px 40px rgba(0,0,0,.5)}
 .photo .tag img{width:38px;border-radius:0;mask-image:none;-webkit-mask-image:none}
 .photo .tag b{font:700 15px Montserrat,sans-serif;display:block}
 .photo .tag span{font-size:13px;color:var(--mute)}
@@ -239,7 +241,7 @@ nav.min{padding-block:6px;background:rgba(7,9,8,.97)}
       </div>
     </div>
     <div class="photo">
-      <img src="img/enio.jpg" alt="Ênio, barbeiro da Enyto Barbearia" width="780" height="750">
+      <picture><source srcset="img/hero-e.webp" type="image/webp"><img src="img/hero-e.png" alt="Logo da Enyto Barbearia" width="900" height="808"></picture>
       <div class="tag"><img src="img/logo.png" alt=""><div><b>Ênio</b><span>Mais de 10 anos de profissão</span></div></div>
     </div>
   </div>
