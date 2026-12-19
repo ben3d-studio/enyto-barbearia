@@ -131,3 +131,11 @@ grant execute on function public.entrar_na_lista(), public.sair_da_lista(), publ
 -- DEPOIS que o Ênio fizer o cadastro dele pelo site, rode só a linha abaixo
 -- trocando o e-mail, para ele virar administrador:
 -- update public.clientes set admin = true where id = (select id from auth.users where email = 'email-do-enio@exemplo.com');
+
+-- ===== Permissões (projetos novos do Supabase não liberam as tabelas sozinhos) =====
+grant usage on schema public to anon, authenticated;
+grant select, update on public.clientes to authenticated;
+grant select, insert, delete on public.usos to authenticated;
+grant select, insert, update, delete on public.presencas to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
+grant execute on function public.eh_admin() to authenticated;
