@@ -17,11 +17,11 @@
   if (!ios && !android) return;
 
   document.head.insertAdjacentHTML('beforeend', `<style>
-.inst{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;background:#0a0f0c;border:1px solid #2a5a3e;border-radius:18px;padding:14px 16px;margin:0 0 20px}
+.inst{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;background:var(--inset);border:1px solid var(--lv);border-radius:18px;padding:14px 16px;margin:0 0 20px}
 .painel .inst{margin:0}
 .inst span{flex:1 1 190px}
-#comoInstalar{color:var(--ink);background:var(--card);border:1px solid #2a5a3e;border-radius:24px;padding:24px;width:min(440px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto}
-#comoInstalar::backdrop{background:rgba(0,0,0,.72)}
+#comoInstalar{color:var(--ink);background:var(--card);border:1px solid var(--lv);border-radius:24px;padding:24px;width:min(440px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto}
+#comoInstalar::backdrop{background:rgb(0 0 0/calc(.72*var(--sombra)))}
 #comoInstalar h2{font-size:24px;font-weight:800;line-height:1.15}
 #comoInstalar ol{margin:18px 0;padding-left:24px;display:grid;gap:12px}
 #comoInstalar li::marker{color:var(--g);font-weight:700}
