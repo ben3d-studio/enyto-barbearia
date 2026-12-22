@@ -87,6 +87,9 @@ main{max-width:1240px}
 @media(max-width:620px){.addf{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.addf .btn{grid-column:1/-1}}
 .fidl{display:grid;gap:10px;border-top:1px solid var(--line);padding-top:12px}
 .fidl .ren strong{color:var(--g)}
+.fidl .uso b{white-space:nowrap}
+.fidl .fbarra{flex:1;margin-right:9px}
+.conta{display:grid;gap:6px}
 .boxfid{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px 20px;margin-bottom:22px}
 .boxfid summary{cursor:pointer;font-weight:600;min-height:32px}
 .boxfid form{margin-top:10px}
@@ -208,9 +211,10 @@ main{max-width:1240px}
     <details class="boxfid anim hide" id="boxFid"><summary>Cartão fidelidade: <span id="fidResumo"></span></summary>
       <form class="ed" id="fFid">
         <label class="chk full"><input name="ligado" type="checkbox"> Cartão ligado para os avulsos</label>
-        <label>Serviços pagos para ganhar<input name="meta" type="number" inputmode="numeric" min="2" max="12" required></label>
-        <label>Cada carimbo vale (dias)<input name="validade" type="number" inputmode="numeric" min="30" max="365" required></label>
-        <label class="full">O que ele ganha<input name="premio" minlength="3" maxlength="60" required></label>
+        <label>Barba grátis ao juntar (R$)<input name="premio_barba" type="number" inputmode="numeric" min="25" max="2000" required></label>
+        <label>Corte grátis ao juntar (R$)<input name="premio_corte" type="number" inputmode="numeric" min="40" max="2000" required></label>
+        <div class="full conta" id="fidConta" aria-live="polite"></div>
+        <label class="full">Cada valor somado vale (dias)<input name="validade" type="number" inputmode="numeric" min="30" max="365" required></label>
         <div class="full"><span class="mute">Dias em que o prêmio pode ser usado</span><div class="acts" id="fidDias"></div></div>
         <span class="mute full">Mudar aqui vale também para os cartões que já começaram.</span>
         <div class="acts full"><button class="btn sm" type="submit">Salvar cartão</button></div>
@@ -443,7 +447,7 @@ main{max-width:1240px}
     const { P, usados } = info(c);
     return `<div class="conf"><span class="mute">${P && susp(c) ? 'Assinatura em atraso, uso do plano suspenso. ' : P && usouHoje(c) ? 'Já usou o plano hoje, e o regulamento permite 1 por dia. ' : ''}Como registrar este atendimento?</span><div class="acts">
       ${P && !susp(c) && usados < P.limite ? `<button class="btn sm" data-a="fim" data-t="plano" data-s="${E.esc(P.servico)}">Pelo plano: ${E.esc(P.servico)}</button>` : ''}
-      ${premioHoje(c) ? `<button class="btn sm" data-a="fim" data-t="premio" data-s="${E.esc(fid.cfg.premio)}">Prêmio do cartão: ${E.esc(fid.cfg.premio)}</button>` : ''}
+      ${premioHoje(c) ? cartao(c).prontos.map(q => `<button class="btn sm" data-a="fim" data-t="premio" data-s="${q.nome}">Prêmio do cartão: ${q.nome}</button>`).join('') : ''}
       ${V.botoes(vou, c, 'fim')}<button class="btn sm" data-a="fim" data-t="avulso" data-s="Corte">Avulso: Corte · R$ 40</button>
       <button class="btn sm" data-a="fim" data-t="avulso" data-s="Corte + barba">Avulso: Corte + barba · R$ 50</button>
       <button class="btn ghost sm" data-a="fechar">Cancelar</button></div></div>`;
@@ -453,9 +457,9 @@ main{max-width:1240px}
     const g = fid.cfg, f = $('fFid');
     $('boxFid').classList.toggle('hide', !g);
     if (!g) return;
-    $('fidResumo').textContent = g.ligado ? `paga ${g.meta}, ganha: ${g.premio}` : 'desligado';
+    $('fidResumo').textContent = g.ligado ? `barba com ${F.reais(g.premio_barba)}, corte com ${F.reais(g.premio_corte)}` : 'desligado';
     if (f.contains(document.activeElement)) return;
-    f.ligado.checked = g.ligado; f.meta.value = g.meta; f.premio.value = g.premio; f.validade.value = g.validade_dias;
+    f.ligado.checked = g.ligado; f.premio_barba.value = g.premio_barba; f.premio_corte.value = g.premio_corte; f.validade.value = g.validade_dias; $('fidConta').innerHTML = L.conta(g);
     f.querySelectorAll('[name=dia]').forEach(x => { x.checked = g.dias.includes(+x.value); });
   }
 
@@ -519,7 +523,7 @@ main{max-width:1240px}
     if (P) h += `<div class="uso"><b>${usados}<small>/${lim}</small></b><div class="dots">${Array.from({ length: lim }, (_, i) => `<i class="${i < usados ? 'u' : ''}"></i>`).join('')}</div></div>
       <div class="ren">Ciclo de ${E.fmtData(ci.de)} · renova em ${E.fmtData(ci.ate)}</div>
       <div class="ren">Desde ${E.fmtData(c.inicio)}${c.pago_ate ? ` · ${F.situacao(c) === 'ok' ? `pago até ${E.fmtData(F.soma(c.pago_ate, -1))}` : `venceu em ${E.fmtData(c.pago_ate)}`}` : 'pago_ate' in c ? ' · pagamento sem controle: abra <b>Plano</b> e salve' : ''}${!aceites ? '' : A.aceitou(aceites, c.id, c.plano) ? ` · regulamento aceito em ${E.fmtData(A.aceitou(aceites, c.id, c.plano).criado_em)}` : ' · ainda não aceitou o regulamento'}</div>`;
-    if (st) h += L.linha(fid.cfg, st, c.id);
+    if (st) h += L.linha(fid.cfg, st, c.id, aberto && aberto.id === c.id && aberto.tipo === 'somar');
     const k = acordo(c);
     if (k) h += `<div class="ren">Combinado: <b style="color:var(--ink)">${E.esc(k.descricao)} · ${k.pessoas > 1 ? F.pessoas(k.pessoas) + ' · ' : ''}${F.reais(k.valor)}</b></div>`;
     h += `<div class="acts">`;
@@ -531,7 +535,7 @@ main{max-width:1240px}
     if (combinados) h += `<button class="btn ghost sm" data-a="acordo" data-id="${E.esc(c.id)}">${k ? 'Editar combinado' : 'Preço combinado'}</button>`;
     if (ult) h += `<button class="btn ghost sm" data-a="desfazer" data-id="${E.esc(c.id)}" title="Apaga o último registro">Desfazer último</button>`;
     h += `</div>`;
-    if (aberto && aberto.id === c.id && aberto.tipo !== 'fim') h += aberto.tipo === 'editar' ? editor(c) : aberto.tipo === 'repete' ? repete(c) : aberto.tipo === 'acordo' ? editorAcordo(c) : aberto.tipo === 'porLista' ? escolhaFila(c) : escolhaAvulso(c);
+    if (aberto && aberto.id === c.id && aberto.tipo !== 'fim' && aberto.tipo !== 'somar') h += aberto.tipo === 'editar' ? editor(c) : aberto.tipo === 'repete' ? repete(c) : aberto.tipo === 'acordo' ? editorAcordo(c) : aberto.tipo === 'porLista' ? escolhaFila(c) : escolhaAvulso(c);
     return h + `</div></article>`;
   }
 
@@ -546,7 +550,7 @@ main{max-width:1240px}
       <label class="chk full"><input name="ativo" type="checkbox" ${c.ativo || !c.plano ? 'checked' : ''}> Assinatura ativa (desmarque para pausar)</label>
       <div class="acts full"><button class="btn sm" type="submit">Salvar</button><button class="btn ghost sm" type="button" data-a="fechar">Cancelar</button></div>
     </form>`;
-  const escolhaAvulso = c => `<div class="conf"><span class="mute">Qual serviço avulso?${fid.cfg && fid.cfg.ligado && !F.club(c) ? ' O carimbo entra sozinho.' : ''}</span><div class="acts">
+  const escolhaAvulso = c => `<div class="conf"><span class="mute">Qual serviço avulso?${fid.cfg && fid.cfg.ligado && !F.club(c) ? ' O valor soma sozinho no cartão fidelidade.' : ''}</span><div class="acts">
       ${V.botoes(vou, c, 'regAvulso')}<button class="btn sm" data-a="regAvulso" data-s="Corte" data-id="${E.esc(c.id)}">Corte · R$ 40</button>
       <button class="btn sm" data-a="regAvulso" data-s="Corte + barba" data-id="${E.esc(c.id)}">Corte + barba · R$ 50</button>
       <button class="btn ghost sm" data-a="fechar">Cancelar</button></div></div>`;
@@ -648,9 +652,9 @@ main{max-width:1240px}
       if (!quem.semCadastro && !cobre && (P || !p.servico || premioHoje(quem))) { aberto = { id: p.id, tipo: 'fim' }; return renderNoite(); }
       return mexer(b, () => F.concluir(p, 'atendido', cobre ? 'plano' : 'avulso', cobre ? P.servico : F.SERV[p.servico]), chamado);
     }
-    if (a === 'editar' || a === 'avulso' || a === 'porLista' || a === 'acordo') { aberto = aberto && aberto.id === c.id && aberto.tipo === a ? null : { id: c.id, tipo: a }; return render(); }
-    if (a === 'carimbar') return mexer(b, () => L.carimbar(c.id), () => `Carimbo extra para ${c.nome.split(' ')[0]}`);
-    if (a === 'tirarCarimbo') return mexer(b, () => L.tirar(cartao(c).extra), () => 'Carimbo extra retirado');
+    if (a === 'editar' || a === 'avulso' || a === 'porLista' || a === 'acordo' || a === 'somar') { aberto = aberto && aberto.id === c.id && aberto.tipo === a ? null : { id: c.id, tipo: a }; return render(); }
+    if (a === 'carimbar') return mexer(b, () => L.somar(c.id, +b.dataset.v), () => `${F.reais(b.dataset.v)} somados no cartão de ${c.nome.split(' ')[0]}`);
+    if (a === 'tirarCarimbo') return mexer(b, () => L.tirar(cartao(c).extra), () => 'Valor retirado do cartão');
     if (a === 'mensal') {
       const dia = $('mp-' + c.id).value;
       if (!dia || dia > E.hojeISO()) return toast('Confira a data do pagamento');
@@ -658,7 +662,7 @@ main{max-width:1240px}
     }
     if (a === 'plano' && usouHoje(c)) { aberto = { id: c.id, tipo: 'repete' }; return render(); }
     b.disabled = true;
-    if (a === 'premio') return registrar(c, 'premio', fid.cfg.premio);
+    if (a === 'premio') return registrar(c, 'premio', b.dataset.s);
     if (a === 'plano' || a === 'planoMesmo') return registrar(c, 'plano', info(c).P.servico);
     if (a === 'regAvulso') return registrar(c, 'avulso', b.dataset.s);
     if (a === 'desfazer') {
@@ -720,12 +724,13 @@ main{max-width:1240px}
   });
 
   $('fidDias').innerHTML = L.DIAS.map(d => `<label class="chk"><input type="checkbox" name="dia" value="${d.v}"> ${d.n}</label>`).join('');
+  $('fFid').addEventListener('input', e => { const f = e.currentTarget; $('fidConta').innerHTML = L.conta({ premio_barba: f.premio_barba.value, premio_corte: f.premio_corte.value }); });
   $('fFid').addEventListener('submit', e => {
     e.preventDefault();
     const f = e.target, b = f.querySelector('button'), dias = [...f.querySelectorAll('[name=dia]:checked')].map(x => +x.value);
     if (!dias.length) return toast('Marque pelo menos um dia');
     b.focus();
-    mexer(b, () => L.config({ ligado: f.ligado.checked, meta: +f.meta.value, premio: f.premio.value.trim(), dias, validade_dias: +f.validade.value }), () => 'Cartão fidelidade salvo').finally(() => { b.disabled = false; });
+    mexer(b, () => L.config({ ligado: f.ligado.checked, premio_barba: +f.premio_barba.value, premio_corte: +f.premio_corte.value, dias, validade_dias: +f.validade.value }), () => 'Cartão fidelidade salvo').finally(() => { b.disabled = false; });
   });
 
   $('busca').addEventListener('input', render);

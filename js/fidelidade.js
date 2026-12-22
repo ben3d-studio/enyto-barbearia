@@ -13,21 +13,32 @@
     return `${n.slice(0, -1).join(', ')} ou ${n[n.length - 1]}`;
   };
 
-  /* a mesma conta de fidelidade_uso() no banco: só carimbo não gasto e dentro da validade */
+  /* o texto do prêmio é o que fica gravado na visita, e o banco reconhece por ele */
+  L.PREMIOS = [{ k: 'premio_barba', nome: 'Barba grátis', o: 'uma barba grátis', vale: 25 }, { k: 'premio_corte', nome: 'Corte grátis', o: 'um corte grátis', vale: 40 }];
+
+  /* a mesma conta de fidelidade_uso() no banco: só o que não foi gasto e está dentro da validade */
   L.estado = (carimbos, cfg, id) => {
     const hoje = mais(F.dia(), 0), v = carimbos
-      .filter(c => c.cliente_id === id && !c.premio_id && mais(c.dia, cfg.validade_dias) >= hoje)
+      .filter(c => c.cliente_id === id && Number(c.saldo) > 0 && mais(c.dia, cfg.validade_dias) >= hoje)
       .sort((a, b) => a.dia.localeCompare(b.dia) || a.id - b.id);
-    const pronto = v.length >= cfg.meta, ref = v[pronto ? v.length - cfg.meta : 0];
-    const ate = ref ? mais(ref.dia, cfg.validade_dias) : null;
-    /* o prêmio só vale em alguns dias da semana: conta até o último dia em que ainda dá para usar */
-    let usar = pronto ? new Date(ate) : null;
-    while (usar && usar >= hoje && !cfg.dias.includes(usar.getDay())) usar.setDate(usar.getDate() - 1);
-    if (usar && usar < hoje) usar = null;
-    const fim = pronto ? usar : ate;
-    return { usar, resta: fim ? Math.round((fim - hoje) / 864e5) : null, total: v.length, n: Math.min(v.length, cfg.meta), sobra: Math.max(0, v.length - cfg.meta), pronto,
-      hojeVale: cfg.dias.includes(semana()), ate,
-      extra: v.filter(c => !c.uso_id).pop() || null };
+    const total = v.reduce((s, c) => s + Number(c.saldo), 0);
+    const premios = L.PREMIOS.map(p => ({ ...p, custo: cfg[p.k], falta: Math.max(0, cfg[p.k] - total), pronto: total >= cfg[p.k] })).sort((a, b) => a.custo - b.custo);
+    /* até quando o valor ainda alcança cada prêmio: soma do mais novo para o mais antigo */
+    premios.filter(p => p.pronto).forEach(p => {
+      let s = 0, i = v.length;
+      while (s < p.custo) s += Number(v[--i].saldo);
+      p.ate = mais(v[i].dia, cfg.validade_dias);
+      /* o prêmio só vale em alguns dias da semana: conta até o último dia em que ainda dá para usar */
+      let usar = new Date(p.ate);
+      while (usar >= hoje && !cfg.dias.includes(usar.getDay())) usar.setDate(usar.getDate() - 1);
+      p.usar = usar < hoje ? null : usar;
+    });
+    const prontos = premios.filter(p => p.pronto), melhor = prontos[prontos.length - 1] || null;
+    const ate = melhor ? melhor.ate : v[0] ? mais(v[0].dia, cfg.validade_dias) : null, usar = melhor ? melhor.usar : null, fim = melhor ? usar : ate;
+    return { total, premios, prontos, melhor, pronto: !!melhor, prox: premios.find(p => !p.pronto) || null, ate, usar,
+      resta: fim ? Math.round((fim - hoje) / 864e5) : null,
+      vence: v.filter(c => c.dia === v[0].dia).reduce((s, c) => s + Number(c.saldo), 0),   // o que sai do cartão primeiro
+      hojeVale: cfg.dias.includes(semana()), extra: v.filter(c => !c.uso_id && Number(c.saldo) === Number(c.valor)).pop() || null };
   };
   L.mostra = (cfg, cli, st) => !!(cfg && cfg.ligado && (!F.club(cli) || st.pronto));
 
@@ -37,46 +48,64 @@
   L.prazo = st => {
     if (!st.ate) return '';
     const n = st.resta, num = `<b>${n}</b><span>${n === 1 ? 'dia' : 'dias'}</span>`, data = d => `${F.semana(F.iso(d))}, ${E.fmtData(d)}`;
-    if (st.pronto && !st.usar) return `<div class="prazo perto"><p>Seu prêmio vence em ${data(st.ate)}, e até lá não tem mais dia de usar. <strong>Fale com o barbeiro.</strong></p></div>`;
-    const txt = st.pronto ? n === 0 ? '<strong>Hoje é o último dia</strong> para usar seu prêmio.' : n === 1 ? `<strong>Amanhã é o último dia</strong> para usar seu prêmio (${data(st.usar)}).` : `para usar seu prêmio.<small>O último dia é ${data(st.usar)}.</small>`
-      : n === 0 ? '<strong>Seu carimbo mais antigo vence hoje.</strong> Depois de hoje, ele sai do cartão.' : n === 1 ? `<strong>Seu carimbo mais antigo vence amanhã</strong> (${data(st.ate)}).` : `para o seu carimbo mais antigo vencer.<small>Ele vale até ${data(st.ate)}.</small>`;
+    const premio = st.melhor && `${st.melhor.nome.split(' ')[0].toLowerCase()} grátis`, seu = st.melhor && (st.melhor.k === 'premio_barba' ? 'sua ' : 'seu ') + premio, vence = F.reais(st.vence);
+    if (st.pronto && !st.usar) return `<div class="prazo perto"><p>O valor para ${seu} vence em ${data(st.ate)}, e até lá não tem mais dia de usar. <strong>Fale com o barbeiro.</strong></p></div>`;
+    const txt = st.pronto ? n === 0 ? `<strong>Hoje é o último dia</strong> para usar ${seu}.` : n === 1 ? `<strong>Amanhã é o último dia</strong> para usar ${seu} (${data(st.usar)}).` : `para usar ${seu}.<small>O último dia é ${data(st.usar)}.</small>`
+      : n === 0 ? `<strong>${vence} vencem hoje.</strong> Depois de hoje, saem do cartão.` : n === 1 ? `<strong>${vence} vencem amanhã</strong> (${data(st.ate)}).` : `para ${vence} vencerem.<small>Valem até ${data(st.ate)}.</small>`;
     return `<div class="prazo ${n <= L.PERTO ? 'perto' : ''}">${n > 1 ? `<div class="n">${num}</div>` : ''}<p>${txt}</p></div>`;
+  };
+
+  /* a barra vai até o prêmio mais caro, com uma marca em cada prêmio */
+  const barra = st => {
+    const fim = st.premios[st.premios.length - 1].custo, pc = x => Math.min(100, x / fim * 100);
+    return `<div class="fbarra" role="img" aria-label="${F.reais(st.total)} juntados de ${F.reais(fim)}"><i style="width:${pc(st.total)}%"></i>${st.premios.map(p => `<b class="${p.pronto ? 'ok' : ''}" style="left:${pc(p.custo)}%"></b>`).join('')}</div>`;
   };
 
   /* o cartão que o cliente vê */
   L.cartao = (cfg, st) => {
-    const falta = cfg.meta - st.n, premio = E.esc(cfg.premio), dias = L.diasTxt(cfg.dias);
-    const casas = Array.from({ length: cfg.meta }, (_, i) => i < st.n
-      ? `<li class="c" style="--r:${[-9, 6, -4, 10, -7][i % 5]}deg;--d:${i * .09}s"><img src="img/logo.png" alt=""></li>` : `<li>${i + 1}</li>`).join('');
-    return `<div class="card fid ${st.pronto ? 'pronto' : ''}"><h2>Cartão fidelidade<b>${st.pronto ? `${premio}: liberado!` : falta === 1 ? `Falta só 1 para ganhar` : `Faltam ${falta} para ganhar`}</b></h2>
-      <ol class="casas" aria-label="${st.n} de ${cfg.meta} carimbos">${casas}<li class="premio"><span>${st.pronto ? '✓ ' : ''}${premio}</span></li></ol>
+    const dias = L.diasTxt(cfg.dias), p = st.prontos, x = st.prox;
+    const titulo = p.length > 1 ? 'Prêmio liberado: escolha o seu!' : p.length ? `${p[0].nome}: ${p[0].k === 'premio_barba' ? 'liberada' : 'liberado'}!` : `Faltam ${F.reais(x.falta)} para ganhar ${x.o}`;
+    return `<div class="card fid ${st.pronto ? 'pronto' : ''}"><h2>Cartão fidelidade<b>${titulo}</b></h2>
+      <div class="junto"><img src="img/logo.png" alt=""><p><b>${F.reais(st.total)}</b><span>${st.total ? 'juntados no seu cartão' : 'Seu próximo serviço já começa a somar'}</span></p></div>
+      ${barra(st)}
+      <ul class="trocas">${st.premios.map(q => `<li class="${q.pronto ? 'ok' : ''}"><span><b>${q.nome}</b><small>com ${F.reais(q.custo)}</small></span><strong>${q.pronto ? '✓ pode usar' : `faltam ${F.reais(q.falta)}`}</strong></li>`).join('')}</ul>
       ${L.prazo(st)}
-      <p>${st.pronto ? `Use ${dias}. É só avisar o barbeiro.${st.sobra ? ` E você já tem ${st.sobra} ${st.sobra > 1 ? 'carimbos' : 'carimbo'} no próximo cartão.` : ''}`
-        : `A cada ${cfg.meta} serviços avulsos pagos, você ganha: <strong>${premio}</strong>.`}</p>
-      <small>1 serviço avulso pago = 1 carimbo. Cada carimbo vale ${cfg.validade_dias} dias. O prêmio pode ser usado ${dias}.</small></div>`;
+      <p>${st.pronto ? `Use ${dias}. É só avisar o barbeiro. ${p.length > 1 ? 'Você escolhe um prêmio, e o' : x ? `Se preferir, continue juntando para ganhar ${x.o}. O` : 'O'} que sobrar continua no cartão.`
+        : 'Cada serviço avulso soma no cartão o valor que você pagou.'}</p>
+      <small>Cada valor vale ${cfg.validade_dias} dias a partir da visita. O prêmio pode ser usado ${dias}.</small></div>`;
   };
 
-  /* linha do cartão na ficha do cliente, no painel */
-  L.linha = (cfg, st, id) => {
-    const b = (a, t, cls = 'ghost ') => `<button class="btn ${cls}sm" data-a="${a}" data-id="${E.esc(id)}">${t}</button>`;
-    return `<div class="fidl"><div class="uso"><b>${st.n}<small>/${cfg.meta}</small></b><div class="dots">${Array.from({ length: cfg.meta }, (_, i) => `<i class="${i < st.n ? 'u' : ''}"></i>`).join('')}</div></div>
-      <div class="ren">${st.pronto ? `<strong>Prêmio liberado</strong> ${st.usar ? `até ${E.fmtData(st.usar)}, ${st.resta === 0 ? 'último dia hoje' : `vence ${L.emDias(st.resta)}`}` : `até ${E.fmtData(st.ate)}, sem dia de uso até lá`}${st.hojeVale ? '' : ` · vale ${L.diasTxt(cfg.dias)}`}${st.sobra ? ` · mais ${st.sobra} no próximo cartão` : ''}` : `Cartão fidelidade${st.ate ? ` · carimbo mais antigo vence ${L.emDias(st.resta)}` : ''}`}</div>
-      <div class="acts">${st.pronto && st.hojeVale ? b('premio', `Usar prêmio: ${E.esc(cfg.premio)}`, '') : ''}${b('carimbar', 'Carimbo extra')}${st.extra ? b('tirarCarimbo', 'Tirar extra') : ''}</div></div>`;
+  /* linha do cartão na ficha do cliente, no painel. somar = mostrar a escolha do serviço da visita antiga */
+  L.linha = (cfg, st, id, somar) => {
+    const b = (a, t, cls = 'ghost ', x = '') => `<button class="btn ${cls}sm" data-a="${a}" data-id="${E.esc(id)}" ${x}>${t}</button>`;
+    return `<div class="fidl"><div class="uso"><b>${F.reais(st.total)}</b>${barra(st)}</div>
+      <div class="ren">${st.pronto ? `<strong>Pode ganhar: ${st.prontos.map(p => p.nome.split(' ')[0].toLowerCase()).join(' ou ')}</strong> ${st.usar ? `até ${E.fmtData(st.usar)}, ${st.resta === 0 ? 'último dia hoje' : `vence ${L.emDias(st.resta)}`}` : `até ${E.fmtData(st.ate)}, sem dia de uso até lá`}${st.hojeVale ? '' : ` · vale ${L.diasTxt(cfg.dias)}`}`
+        : `Cartão fidelidade · faltam ${F.reais(st.prox.falta)} para ${st.prox.nome.split(' ')[0].toLowerCase()}${st.ate ? ` · ${F.reais(st.vence)} vencem ${L.emDias(st.resta)}` : ''}`}</div>
+      <div class="acts">${st.hojeVale ? st.prontos.map(p => b('premio', `Usar: ${p.nome} · ${F.reais(p.custo)}`, '', `data-s="${p.nome}"`)).join('') : ''}${b('somar', 'Somar visita antiga')}${st.extra ? b('tirarCarimbo', `Tirar ${F.reais(st.extra.valor)} somados`) : ''}</div>
+      ${somar ? `<div class="conf"><span class="mute">Qual serviço ele já pagou antes?</span><div class="acts">${Object.keys(F.VALOR).map(k => b('carimbar', `${F.SERV[k]} · ${F.PRECO[k]}`, '', `data-v="${F.VALOR[k]}"`)).join('')}<button class="btn ghost sm" data-a="fechar">Cancelar</button></div></div>` : ''}</div>`;
   };
+
+  /* no painel: quanto cada regra devolve ao cliente. Acima de 25% avisa */
+  L.conta = v => L.PREMIOS.map(p => {
+    const c = +v[p.k]; if (!(c >= p.vale)) return '';
+    const d = Math.round(p.vale / c * 100);
+    return `<span class="${d > 25 ? 'aviso2' : 'mute'}">${p.nome} com ${F.reais(c)}: você devolve ${d}% do que ele pagou${d > 25 ? '. É muito desconto para os seus preços' : ''}.</span>`;
+  }).join('');
 
   /* ---------- dados ---------- */
   const ok = r => { if (r.error) throw new Error(r.error.message); return r.data; };
   if (E.demo) {
-    D.fidelidade = { ligado: true, meta: 5, premio: 'Corte grátis', dias: [1, 2, 3], validade_dias: 120 };
+    D.fidelidade = { ligado: true, premio_barba: 140, premio_corte: 200, dias: [1, 2, 3], validade_dias: 120 };
     const iso = n => { const d = mais(F.dia(), -n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
-    D.carimbos = [45, 30, 15].map((n, i) => ({ id: i + 1, cliente_id: 'd4', uso_id: n === 15 ? 0 : null, premio_id: null, dia: iso(n) }));
+    D.carimbos = [45, 30, 15].map((n, i) => ({ id: i + 1, cliente_id: 'd4', uso_id: n === 15 ? 0 : null, valor: 40, saldo: 40, dia: iso(n) }));
+    D.gastos = [];
   }
-  /* sem o fidelidade.sql no banco, o cartão só não aparece */
+  /* sem o fidelidade-valor.sql no banco, o cartão só não aparece */
   L.carregar = async id => {
     if (E.demo) return { cfg: D.fidelidade, carimbos: D.carimbos };
     try {
       const cfg = ok(await E.sb.from('fidelidade_config').select('*').eq('id', 1).single());
-      let q = E.sb.from('carimbos').select('*').is('premio_id', null).gte('dia', new Date(Date.now() - (cfg.validade_dias + 2) * 864e5).toISOString().slice(0, 10));
+      let q = E.sb.from('carimbos').select('*').gt('saldo', 0).gte('dia', new Date(Date.now() - (cfg.validade_dias + 2) * 864e5).toISOString().slice(0, 10));
       if (id) q = q.eq('cliente_id', id);
       return { cfg, carimbos: ok(await q) };
     } catch (e) { return { cfg: null, carimbos: [] }; }
@@ -86,9 +115,9 @@
     else ok(await E.sb.from('fidelidade_config').update(dados).eq('id', 1));
   };
   const seq = () => 1 + D.carimbos.reduce((m, c) => Math.max(m, c.id), 0);
-  L.carimbar = async id => {
-    if (E.demo) D.carimbos.push({ id: seq(), cliente_id: id, uso_id: null, premio_id: null, dia: F.dia() });
-    else ok(await E.sb.from('carimbos').insert({ cliente_id: id }));
+  L.somar = async (id, valor) => {
+    if (E.demo) D.carimbos.push({ id: seq(), cliente_id: id, uso_id: null, valor, saldo: valor, dia: F.dia() });
+    else ok(await E.sb.from('carimbos').insert({ cliente_id: id, valor }));
   };
   L.tirar = async c => {
     if (E.demo) D.carimbos.splice(D.carimbos.indexOf(c), 1);
@@ -97,15 +126,19 @@
 
   /* demonstração: o que o banco faz sozinho ao registrar e ao desfazer uma visita */
   E.demoUso = u => {
-    const cfg = D.fidelidade;
-    if (u.tipo === 'avulso' && cfg.ligado && !F.club(D.clientes.find(c => c.id === u.cliente_id))) D.carimbos.push({ id: seq(), cliente_id: u.cliente_id, uso_id: u.id, premio_id: null, dia: F.dia() });
-    if (u.tipo === 'premio') D.carimbos.filter(c => c.cliente_id === u.cliente_id && !c.premio_id && mais(c.dia, cfg.validade_dias) >= mais(F.dia(), 0))
-      .sort((a, b) => a.dia.localeCompare(b.dia) || a.id - b.id).slice(0, cfg.meta).forEach(c => { c.premio_id = u.id; });
+    const cfg = D.fidelidade, valor = E.ficha.valor(u);
+    if (u.tipo === 'avulso' && cfg.ligado && valor && !F.club(D.clientes.find(c => c.id === u.cliente_id))) D.carimbos.push({ id: seq(), cliente_id: u.cliente_id, uso_id: u.id, valor, saldo: valor, dia: F.dia() });
+    if (u.tipo === 'premio') {
+      let falta = cfg[L.PREMIOS.find(p => p.nome === u.servico).k];
+      D.carimbos.filter(c => c.cliente_id === u.cliente_id && c.saldo > 0 && mais(c.dia, cfg.validade_dias) >= mais(F.dia(), 0))
+        .sort((a, b) => a.dia.localeCompare(b.dia) || a.id - b.id).forEach(c => { const v = Math.min(c.saldo, falta); if (v) { c.saldo -= v; falta -= v; D.gastos.push({ premio_id: u.id, carimbo: c, valor: v }); } });
+    }
     D.usos.unshift(u);
   };
   E.demoDesfazer = u => {
     D.usos.splice(D.usos.indexOf(u), 1);
     D.carimbos = D.carimbos.filter(c => c.uso_id !== u.id);
-    D.carimbos.forEach(c => { if (c.premio_id === u.id) c.premio_id = null; });
+    D.gastos.filter(g => g.premio_id === u.id).forEach(g => { g.carimbo.saldo += g.valor; });
+    D.gastos = D.gastos.filter(g => g.premio_id !== u.id);
   };
 })();

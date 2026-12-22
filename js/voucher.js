@@ -67,7 +67,7 @@
       return `<div class="card vch"><h2>Seu voucher está valendo<b>${V.txt(v)} de desconto</b></h2>
         <ul>${linha('corte', 'Corte')}${linha('combo', 'Corte + barba')}</ul>
         <p>${regra(v)}. O desconto entra sozinho quando você entra na fila, e você paga na barbearia.${v.de ? ` Indicação de <strong>${E.esc(v.de)}</strong>.` : ''}</p>
-        ${m.carimbo ? '<p>A visita com voucher também vale <strong>1 carimbo</strong> no cartão fidelidade.</p>' : ''}<small>Código ${E.esc(v.codigo)}</small></div>`;
+        ${m.carimbo ? '<p>O que você pagar com o voucher também <strong>soma no seu cartão fidelidade</strong>.</p>' : ''}<small>Código ${E.esc(v.codigo)}</small></div>`;
     }
     if (club) {
       const l = m.dar.filter(v => ['aberto', 'ativado'].includes(v.status)), usado = m.dar.find(v => v.status === 'usado');
@@ -128,7 +128,7 @@
       const grupo = s => d.lista.filter(v => s.includes(V.situacao(v))).sort((a, b) => b.id - a.id), vivos = grupo(['aberto', 'ativado']), usados = grupo(['usado']), fim = grupo(['vencido', 'cancelado']);
       const kpi = (n, t) => `<div><b>${n}</b><span>${t}</span></div>`;
       el.innerHTML = `<div class="top"><h1>Vouchers</h1></div>
-        ${fid && !fid.ligado ? '<p class="aviso2" style="margin:0 0 18px">O cartão fidelidade está desligado. Ligue em Fila e clientes para o convidado ganhar o carimbo.</p>' : ''}
+        ${fid && !fid.ligado ? '<p class="aviso2" style="margin:0 0 18px">O cartão fidelidade está desligado. Ligue em Fila e clientes para a visita do convidado somar no cartão dele.</p>' : ''}
         <div class="noite vmes"><div class="cab"><div><h2>Um para cada assinante</h2><span class="mute">${V.txt(g)} de desconto: corte por ${F.reais(V.preco(g, 'corte'))} e corte + barba por ${F.reais(V.preco(g, 'combo'))}.</span></div>
           ${novos.length ? `<button class="btn" type="button" data-v="mes">Criar ${novos.length === 1 ? `para ${E.esc(novos[0].nome.split(' ')[0])}` : `os ${novos.length} que faltam`}</button>` : `<span class="chip on">${club.length ? 'Todos já têm o deste mês' : 'Nenhum assinante em dia'}</span>`}</div></div>
         <details class="boxfid" id="vNovo" ${criado ? 'open' : ''}><summary>Criar um voucher com código e desconto seus</summary>
