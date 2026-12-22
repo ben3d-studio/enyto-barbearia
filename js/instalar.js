@@ -2,6 +2,8 @@
    Os botões ficam no HTML escondidos, dentro de um elemento com data-instalar, e só aparecem no celular, fora do app já instalado.
    Não usa service worker de propósito: assim o app sempre abre a versão atual do site e nada fica guardado velho no aparelho. */
 (function () {
+  /* instala sempre pelo endereço sem www, o mesmo do comum.js: senão o app abre num endereço e a área do cliente em outro, com a barra do navegador */
+  if (location.hostname.startsWith('www.')) return location.replace(location.href.replace('//www.', '//'));
   const ua = navigator.userAgent;
   const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
   const android = /Android/.test(ua);
