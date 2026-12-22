@@ -38,6 +38,8 @@
   if (E.demo) {
     D.config = { min_corte: 30, min_combo: 30, fechada_dia: null };
     D.combinados = [{ cliente_id: 'd4', descricao: 'Corte dos gêmeos', servico: 'corte', pessoas: 2, valor: 60, minutos: 30 }];
+    D.clientes.forEach((c, i) => { c.nascimento = ['1994-03-12', '1990-07-25', '1988-11-03', '1999-01-18'][i]; });
+    D.pagamentos = [{ id: 1, cliente_id: 'd4', tipo: 'combo', valor: 50, status: 'aberto', criado_em: new Date(Date.now() - 40 * 6e4).toISOString() }];
     D.senha = 3;
     D.presencas = [
       { id: 101, senha: 1, ordem: 101, cliente_id: 'd4', servico: 'combo', status: 'confirmado', aceito: true, chamado_em: new Date(Date.now() - 22 * 6e4).toISOString(), criado_em: new Date(Date.now() - 3 * 36e5).toISOString() },
@@ -99,13 +101,47 @@
     ok(await E.sb.auth.resetPasswordForEmail(email, { redirectTo: new URL('cliente.html', location.href).href }));
   };
 
+  /* ---------- cadastro e pagamentos ---------- */
+  F.telOk = t => { const n = t.replace(/\D/g, '').length; return n >= 10 && n <= 13; };
+  F.nascOk = d => /^\d{4}-\d{2}-\d{2}$/.test(d) && d >= '1900-01-01' && d <= E.hojeISO();
+  F.completar = async (telefone, nascimento) => {
+    if (E.demo) return void Object.assign(D.clientes[0], { telefone, nascimento });
+    ok(await E.sb.rpc('completar_cadastro', { p_telefone: telefone, p_nascimento: nascimento }));
+  };
+  F.PAGAR = {
+    corte: { nome: 'Corte avulso', valor: 40, link: 'pagamentoAvulsoCorte' },
+    combo: { nome: 'Corte + barba avulso', valor: 50, link: 'pagamentoAvulsoCombo' },
+    plano_corte: { nome: 'Plano Corte', valor: 120, link: 'pagamentoCorte', plano: true },
+    plano_combo: { nome: 'Plano Combo', valor: 150, link: 'pagamentoCombo', plano: true }
+  };
+  /* null = o banco ainda não tem pagamentos. Sem id: os de todos (painel) */
+  F.pagamentos = async id => {
+    if (E.demo) return D.pagamentos.filter(g => !id || g.cliente_id === id);
+    const desde = new Date(Date.now() - 60 * 864e5).toISOString();
+    let q = E.sb.from('pagamentos').select('*').gte('criado_em', desde).order('criado_em');
+    if (id) q = q.eq('cliente_id', id);
+    const r = await q;
+    return falta(r.error) ? null : ok(r);
+  };
+  F.pagar = async tipo => {
+    if (E.demo) { D.pagamentos = D.pagamentos.filter(g => !(g.cliente_id === EU && g.tipo === tipo && g.status === 'aberto')); D.pagamentos.push({ id: Date.now(), cliente_id: EU, tipo, valor: F.PAGAR[tipo].valor, status: 'aberto', criado_em: new Date().toISOString() }); return; }
+    const r = await E.sb.rpc('iniciar_pagamento', { p_tipo: tipo });
+    if (!falta(r.error)) ok(r);
+  };
+  F.conferir = async (g, pago, data) => {
+    if (!E.demo) return ok(await E.sb.rpc('conferir_pagamento', { p_id: g.id, p_pago: pago, p_data: data || null }));
+    Object.assign(g, { status: pago ? 'pago' : 'cancelado', pago_em: pago ? data : null });
+    const c = D.clientes.find(x => x.id === g.cliente_id), pl = g.tipo.slice(6);
+    if (pago && F.PAGAR[g.tipo].plano) Object.assign(c, { inicio: c.ativo && c.plano === pl && c.inicio ? c.inicio : data, plano: pl, ativo: true });
+  };
+
   /* ---------- cliente ---------- */
   F.estado = async () => {
     if (!E.demo) {
       if (!semCombinado) {
         const r = await E.sb.rpc('fila_agora');
         if (!falta(r.error)) return ok(r);
-        semCombinado = true;              // combinados.sql ainda não rodou: a fila funciona sem ele
+        semCombinado = true;              // clientes.sql ainda não rodou: a fila funciona sem ele
       }
       return ok(await E.sb.rpc('fila_hoje'));
     }

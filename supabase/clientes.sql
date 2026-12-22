@@ -1,4 +1,4 @@
--- ===== Preço combinado por cliente e ajuda com o cadastro =====
+-- ===== Clientes: preço combinado, dados do cadastro e pagamentos =====
 -- Ex.: a mãe entra na fila uma vez só para os dois filhos e já vê R$ 60 em vez de R$ 80.
 -- Rode no Supabase > SQL Editor DEPOIS do fila.sql. Só acrescenta e pode rodar mais de uma vez.
 
@@ -115,5 +115,98 @@ grant execute on function public.emails_dos_clientes() to authenticated;
 
 revoke execute on function public.entrar_combinado(uuid), public.fila_agora(), public.combinado_mudou(), public.fila_limpa_combinado() from public, anon;
 grant execute on function public.entrar_combinado(uuid), public.fila_agora() to authenticated;
+
+-- ===== Data de nascimento no cadastro =====
+alter table public.clientes add column if not exists nascimento date;
+
+-- lê a data que veio do cadastro; data inválida vira vazio, para nunca travar o cadastro
+create or replace function public.data_nascimento(p text) returns date
+language plpgsql stable set search_path = public as $$
+declare d date;
+begin
+  if p is null or p !~ '^\d{4}-\d{2}-\d{2}$' then return null; end if;
+  d := p::date;
+  return case when d between date '1900-01-01' and current_date then d end;
+exception when others then return null;
+end $$;
+
+create or replace function public.novo_cliente() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.clientes (id, nome, telefone, nascimento)
+  values (new.id,
+          coalesce(new.raw_user_meta_data->>'nome', ''),
+          coalesce(new.raw_user_meta_data->>'telefone', ''),
+          data_nascimento(new.raw_user_meta_data->>'nascimento'));
+  return new;
+end $$;
+
+-- quem se cadastrou pelo site novo antes deste arquivo rodar
+update public.clientes c set nascimento = public.data_nascimento(u.raw_user_meta_data->>'nascimento')
+  from auth.users u where u.id = c.id and c.nascimento is null and u.raw_user_meta_data ? 'nascimento';
+
+-- cliente antigo completa o que falta. A data só entra se estiver vazia; depois, só o barbeiro muda
+create or replace function public.completar_cadastro(p_telefone text, p_nascimento date) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'Faça login primeiro'; end if;
+  if length(regexp_replace(coalesce(p_telefone, ''), '\D', '', 'g')) not between 10 and 13 then raise exception 'Confira o WhatsApp com DDD'; end if;
+  if data_nascimento(p_nascimento::text) is null then raise exception 'Confira a data de nascimento'; end if;
+  update clientes set telefone = left(trim(p_telefone), 30), nascimento = coalesce(nascimento, p_nascimento) where id = auth.uid();
+end $$;
+
+-- ===== Pagamentos pelo site =====
+-- A InfinitePay não avisa o site. O toque em Pagar fica aqui como "aberto" e o barbeiro confere e marca.
+create table if not exists public.pagamentos (
+  id bigint generated always as identity primary key,
+  cliente_id uuid not null references public.clientes on delete cascade,
+  tipo text not null check (tipo in ('corte','combo','plano_corte','plano_combo')),
+  valor numeric(8,2) not null,
+  status text not null default 'aberto' check (status in ('aberto','pago','cancelado')),
+  criado_em timestamptz not null default now(),
+  pago_em date
+);
+create unique index if not exists pagamentos_um_aberto on public.pagamentos (cliente_id, tipo) where status = 'aberto';
+alter table public.pagamentos enable row level security;
+drop policy if exists "cliente ve os seus, admin ve todos" on public.pagamentos;
+create policy "cliente ve os seus, admin ve todos" on public.pagamentos
+  for select to authenticated using (cliente_id = auth.uid() or public.eh_admin());
+revoke all on public.pagamentos from anon, authenticated;
+grant select on public.pagamentos to authenticated;
+
+-- avisa o painel na hora
+drop trigger if exists fila_mexeu on public.pagamentos;
+create trigger fila_mexeu after insert or update on public.pagamentos
+  for each statement execute function public.fila_mexeu();
+
+create or replace function public.iniciar_pagamento(p_tipo text) returns void
+language plpgsql security definer set search_path = public as $$
+declare v numeric := case p_tipo when 'corte' then 40 when 'combo' then 50 when 'plano_corte' then 120 when 'plano_combo' then 150 end;
+begin
+  if auth.uid() is null then raise exception 'Faça login primeiro'; end if;
+  if v is null then raise exception 'Escolha o que vai pagar'; end if;
+  insert into pagamentos (cliente_id, tipo, valor) values (auth.uid(), p_tipo, v)
+  on conflict (cliente_id, tipo) where status = 'aberto' do update set criado_em = now(), valor = excluded.valor;
+end $$;
+
+-- o barbeiro conferiu na InfinitePay. Plano pago já fica ativo; quem só renova mantém a data de adesão
+create or replace function public.conferir_pagamento(p_id bigint, p_pago boolean, p_data date default null) returns void
+language plpgsql security definer set search_path = public as $$
+declare g pagamentos; pl text; dia date := coalesce(p_data, (now() at time zone 'America/Recife')::date);
+begin
+  if not eh_admin() then raise exception 'Só o barbeiro pode conferir pagamento'; end if;
+  if dia > (now() at time zone 'America/Recife')::date then raise exception 'A data do pagamento não pode ser no futuro'; end if;
+  update pagamentos set status = case when p_pago then 'pago' else 'cancelado' end, pago_em = case when p_pago then dia end
+    where id = p_id and status = 'aberto' returning * into g;
+  if not found or not p_pago or g.tipo not like 'plano%' then return; end if;
+  pl := substr(g.tipo, 7);
+  update clientes set inicio = case when ativo and plano = pl and inicio is not null then inicio else dia end, plano = pl, ativo = true
+    where id = g.cliente_id;
+end $$;
+
+revoke execute on function public.data_nascimento(text), public.completar_cadastro(text, date), public.iniciar_pagamento(text),
+  public.conferir_pagamento(bigint, boolean, date) from public, anon;
+grant execute on function public.completar_cadastro(text, date), public.iniciar_pagamento(text),
+  public.conferir_pagamento(bigint, boolean, date) to authenticated;
 
 notify pgrst, 'reload schema';

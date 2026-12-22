@@ -86,6 +86,11 @@
 .hoje.vez .bilhete>div+div{border-color:#2ed16a88}
 .hoje.vez .bilhete .num{color:var(--g)}
 .hoje.vez p{color:#04140a;font-size:19px;font-weight:600}
+#boxPag h3{font-size:20px;margin-bottom:6px}
+#boxPag p{margin:0 0 14px}
+.pags{display:grid;gap:10px}
+.pags .btn{justify-content:space-between;width:100%}
+.pags .btn span+span{white-space:nowrap}
 .semplano h2{font-size:22px;margin-bottom:8px}
 .semplano p{margin:0 0 16px}
 </style>
@@ -111,8 +116,10 @@
     <form id="fAuth" class="card" novalidate>
       <label class="cad hide">Nome completo<input id="nome" autocomplete="name"></label>
       <label class="cad hide">WhatsApp<input id="tel" type="tel" autocomplete="tel" inputmode="tel" placeholder="(11) 91234-5678"></label>
+      <label class="cad hide">Data de nascimento<input id="nasc" type="date" autocomplete="bday" min="1900-01-01"></label>
       <label>E-mail<input id="email" type="email" autocomplete="email" inputmode="email"></label>
       <label id="lSenha">Senha<input id="senha" type="password" autocomplete="current-password" minlength="6"></label>
+      <p class="cad hide mute" style="margin:0;font-size:14px">A data de nascimento é para a barbearia lembrar do seu aniversário. A gente pode te chamar pelo WhatsApp que você informar.</p>
       <div class="msg" id="mAuth" aria-live="polite"></div>
       <button class="btn" id="bAuth" type="submit">Entrar</button>
       <button class="btn ghost sm" id="bEsqueci" type="button">Esqueci minha senha</button>
@@ -133,7 +140,9 @@
   <section class="painel hide" id="vPainel">
     <div class="oi anim"><h1 id="ola">Olá</h1><span class="mute" id="desde"></span></div>
     <div id="boxLista" class="anim lista"></div>
+    <div id="boxFalta" class="lista hide"></div>
     <div id="boxPlano" class="anim"></div>
+    <div class="card anim" id="boxPag"></div>
     <div class="card anim" style="animation-delay:.12s">
       <h3 style="font-size:20px;margin-bottom:6px">Histórico de visitas</h3>
       <ul class="hist" id="hist"></ul>
@@ -147,7 +156,7 @@
 <script src="js/fila.js"></script>
 <script>
 {
-  const E = window.EnytoApp, $ = id => document.getElementById(id);
+  const E = window.EnytoApp, F = E.fila, $ = id => document.getElementById(id);
   let modo = 'entrar';
   const show = v => ['vAuth','vNova','vPainel'].forEach(x => $(x).classList.toggle('hide', x !== v));
   const aviso = (el, t, err) => { $(el).textContent = t; $(el).classList.toggle('err', !!err); };
@@ -182,10 +191,11 @@
     }
     usos.sort((a, b) => new Date(b.data) - new Date(a.data));
     render(cli, usos);
+    if (irPagar) { irPagar = false; setTimeout(() => $('boxPag').scrollIntoView({ block: 'center' }), 600); }
   }
 
   /* ---------- fila da noite, ao vivo ---------- */
-  const F = E.fila, titulo = document.title;
+  const titulo = document.title;
   let cliAtual = null, coberto = [], escolha = 'corte', mexeu = false, erroFila = '', eraVez = null, parar = null;
   async function renderLista() {
     let st;
@@ -270,7 +280,7 @@
       if (p && !parar) escolha = p;
     }
     renderLista();
-    if (!parar) parar = F.aoVivo(renderLista);
+    if (!parar) parar = F.aoVivo(() => { renderPag(assinante); return renderLista(); });
     show('vPainel'); $('sair').classList.remove('hide');
     const primeiro = (cli.nome || '').split(' ')[0];
     $('ola').innerHTML = (primeiro ? `Olá, ${E.esc(primeiro)}` : 'Olá') + (F.club(cli) ? F.COROA : '');
@@ -300,18 +310,49 @@
         <div class="card semplano">
           <h2>Você ainda não é assinante</h2>
           <p class="mute">Seu cadastro está feito e suas visitas aparecem no histórico. No Enyto Club você paga um valor fixo e tem 4 atendimentos por mês: corte por R$ 120 ou corte + barba por R$ 150.</p>
-          <div class="acoes">
-            <a class="btn" target="_blank" rel="noopener" href="${E.wa(`Olá! Sou ${cli.nome} e quero assinar o Enyto Club.`)}"><svg><use href="#wa"/></svg>Quero assinar</a>
-            <a class="btn ghost" target="_blank" rel="noopener" href="${E.wa(`Olá! Sou ${cli.nome} e quero agendar um horário avulso.`)}">Avisar pelo WhatsApp</a>
-            ${E.cfg.pagamentoAvulsoCorte ? `<a class="btn ghost" target="_blank" rel="noopener" href="${E.esc(E.cfg.pagamentoAvulsoCorte)}">Pagar corte · R$ 40</a>` : ''}
-            ${E.cfg.pagamentoAvulsoCombo ? `<a class="btn ghost" target="_blank" rel="noopener" href="${E.esc(E.cfg.pagamentoAvulsoCombo)}">Pagar combo · R$ 50</a>` : ''}
-          </div>
+          <div class="acoes"><a class="btn ghost" target="_blank" rel="noopener" href="${E.wa(`Olá! Sou ${cli.nome} e tenho uma dúvida.`)}"><svg><use href="#wa"/></svg>Tirar dúvida no WhatsApp</a></div>
         </div>`;
     }
+    renderPag(!!P);
+    const falta = 'nascimento' in cli && (!cli.nascimento || !F.telOk(cli.telefone || ''));
+    $('boxFalta').classList.toggle('hide', !falta);
+    $('boxFalta').innerHTML = falta ? `<form class="card" id="fFalta" novalidate><h3 style="font-size:20px">Complete seu cadastro</h3>
+      <label>WhatsApp<input id="fTel" type="tel" inputmode="tel" autocomplete="tel" value="${E.esc(cli.telefone || '')}"></label>
+      ${cli.nascimento ? '' : '<label>Data de nascimento<input id="fNasc" type="date" autocomplete="bday" min="1900-01-01"></label>'}
+      <p class="mute" style="margin:0;font-size:14px">A data de nascimento é para a barbearia lembrar do seu aniversário. A gente pode te chamar pelo WhatsApp que você informar.</p>
+      <div class="msg" id="mFalta" aria-live="polite"></div><button class="btn" type="submit">Salvar</button></form>` : '';
     $('hist').innerHTML = usos.length
       ? usos.map(u => `<li><span>${E.esc(u.servico)} <span class="mute">· ${u.tipo === 'avulso' ? 'avulso' : 'plano'}</span></span><span class="mute">${E.fmtData(u.data)}</span></li>`).join('')
       : '<li class="mute">Nenhuma visita registrada ainda.</li>';
   }
+
+  /* ---------- pagamento: fica registrado quem tocou em pagar ---------- */
+  let assinante = false;
+  async function renderPag(sim) {
+    assinante = sim;
+    let meus = [];
+    try { meus = await F.pagamentos(cliAtual.id) || []; } catch (e) { /* os botões continuam valendo */ }
+    const abertos = meus.filter(g => g.status === 'aberto');
+    const botoes = Object.entries(F.PAGAR).filter(([, p]) => E.cfg[p.link] && !(assinante && p.plano))
+      .sort(([, a], [, b]) => !!b.plano - !!a.plano)
+      .map(([k, p]) => `<a class="btn ${p.plano ? '' : 'ghost'}" data-pagar="${k}" target="_blank" rel="noopener" href="${E.esc(E.cfg[p.link])}"><span>${p.plano ? `Assinar ${p.nome}` : `Pagar ${p.nome.replace(' avulso', '').toLowerCase()}`}</span><span>${F.reais(p.valor)}${p.plano ? '/mês' : ''}</span></a>`).join('');
+    $('boxPag').classList.toggle('hide', !botoes);
+    $('boxPag').innerHTML = `<h3>Pagamento</h3>${abertos.map(g => `<p class="msg">${F.PAGAR[g.tipo].nome}, ${F.reais(g.valor)}: aguardando o barbeiro conferir o pagamento.</p>`).join('')}
+      <p class="mute">O pagamento abre na InfinitePay. Depois, o barbeiro confere e confirma aqui. Se preferir, pague na barbearia.</p><div class="pags">${botoes}</div><p class="msg err" id="mPag"></p>`;
+  }
+  /* o link abre normalmente; aqui só anota quem está pagando */
+  $('boxPag').addEventListener('click', async e => {
+    const a = e.target.closest('[data-pagar]'); if (!a) return;
+    try { await F.pagar(a.dataset.pagar); await renderPag(assinante); }
+    catch (err) { $('mPag').textContent = 'Não conseguimos anotar seu pagamento. Depois de pagar, avise o barbeiro pelo WhatsApp.'; }
+  });
+  $('boxFalta').addEventListener('submit', async e => {
+    e.preventDefault();
+    const tel = $('fTel').value.trim(), nasc = $('fNasc') ? $('fNasc').value : cliAtual.nascimento;
+    if (!F.telOk(tel)) return aviso('mFalta', 'Confira o WhatsApp com DDD.', true);
+    if (!F.nascOk(nasc)) return aviso('mFalta', 'Confira a data de nascimento.', true);
+    try { await F.completar(tel, nasc); await carregar(); } catch (err) { aviso('mFalta', err.message, true); }
+  });
 
   /* ---------- entrar / cadastrar ---------- */
   $('fAuth').addEventListener('submit', async e => {
@@ -320,11 +361,13 @@
     if (!/^\S+@\S+\.\S+$/.test(email)) return aviso('mAuth', 'Confira o e-mail.', true);
     if (senha.length < 6) return aviso('mAuth', 'A senha precisa ter pelo menos 6 caracteres.', true);
     if (modo === 'cad' && $('nome').value.trim().length < 3) return aviso('mAuth', 'Digite seu nome completo.', true);
+    if (modo === 'cad' && !F.telOk($('tel').value)) return aviso('mAuth', 'Confira o WhatsApp com DDD.', true);
+    if (modo === 'cad' && !F.nascOk($('nasc').value)) return aviso('mAuth', 'Confira a data de nascimento.', true);
     if (E.demo) return carregar();
     $('bAuth').disabled = true; aviso('mAuth', 'Aguarde…');
     try {
       if (modo === 'cad') {
-        const { data, error } = await E.sb.auth.signUp({ email, password: senha, options: { data: { nome: $('nome').value.trim(), telefone: $('tel').value.trim() }, emailRedirectTo: location.href.split('#')[0] } });
+        const { data, error } = await E.sb.auth.signUp({ email, password: senha, options: { data: { nome: $('nome').value.trim(), telefone: $('tel').value.trim(), nascimento: $('nasc').value }, emailRedirectTo: location.href.split('#')[0] } });
         if (error) throw error;
         if (!data.session) { aviso('mAuth', 'Cadastro criado! Enviamos um link para o seu e-mail. Clique nele para confirmar e depois entre aqui.'); setModo('entrar'); $('mAuth').textContent = 'Cadastro criado! Confirme pelo link que enviamos ao seu e-mail e depois entre aqui.'; return; }
       } else {
@@ -357,7 +400,9 @@
 
   $('sair').onclick = async () => { if (parar) { parar(); parar = null; } eraVez = null; document.title = titulo; $('boxLista').innerHTML = ''; $('boxLista').dataset.h = ''; if (!E.demo) await E.sb.auth.signOut(); $('sair').classList.add('hide'); show('vAuth'); };
 
-  if (location.hash === '#cadastro') setModo('cad');   // link do site para quem é novo
+  /* links do site: #cadastro para quem é novo, #pagar para ir ao pagamento depois de entrar */
+  if (['#cadastro', '#pagar'].includes(location.hash)) setModo('cad');
+  let irPagar = location.hash === '#pagar';
   if (E.demo) show('vAuth');
   else {
     E.sb.auth.onAuthStateChange(ev => { if (ev === 'PASSWORD_RECOVERY') show('vNova'); });

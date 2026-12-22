@@ -103,6 +103,7 @@ main{max-width:1240px}
         <label>Corte + barba (minutos)<input id="tCombo" type="number" inputmode="numeric" min="5" max="180" required></label>
         <button class="btn sm" type="submit">Salvar tempos</button></form></details>
     </div>
+    <div class="noite anim hide" id="boxPag"></div>
     <div class="kpis anim" id="kpis"></div>
     <div class="bar anim">
       <input id="busca" type="search" placeholder="Buscar por nome ou telefone" aria-label="Buscar cliente">
@@ -124,7 +125,7 @@ main{max-width:1240px}
 <script>
 {
   const E = window.EnytoApp, F = E.fila, $ = id => document.getElementById(id);
-  let clientes = [], usos = [], lista = [], config = null, combinados = null, emails = null, filtro = 'todos', aberto = null, meuId = null;
+  let clientes = [], usos = [], lista = [], config = null, combinados = null, emails = null, pagos = null, filtro = 'todos', aberto = null, meuId = null;
   const show = v => ['vAuth','vPainel'].forEach(x => $(x).classList.toggle('hide', x !== v));
   const aviso = (t, err) => { $('mAuth').textContent = t; $('mAuth').classList.toggle('err', !!err); };
   let tt; const toast = t => { $('toast').textContent = t; $('toast').classList.add('on'); clearTimeout(tt); tt = setTimeout(() => $('toast').classList.remove('on'), 2600); };
@@ -133,7 +134,7 @@ main{max-width:1240px}
 
   /* ---------- dados ---------- */
   async function carregar() {
-    if (E.demo) { clientes = E.demoDB.clientes; usos = E.demoDB.usos; combinados = await F.combinados(); emails = await F.emails(); return carregarFila(true); }
+    if (E.demo) { clientes = E.demoDB.clientes; usos = E.demoDB.usos; combinados = await F.combinados(); emails = await F.emails(); pagos = await F.pagamentos(); return carregarFila(true); }
     const desde = new Date(); desde.setDate(desde.getDate() - 70);
     const [r1, r2] = await Promise.all([
       E.sb.from('clientes').select('*').order('nome'),
@@ -141,7 +142,7 @@ main{max-width:1240px}
     ]);
     if (r1.error || r2.error) return toast('Erro ao carregar: ' + (r1.error || r2.error).message);
     clientes = r1.data; usos = r2.data;
-    [combinados, emails] = await Promise.all([F.combinados(), F.emails()].map(p => p.catch(() => null)));
+    [combinados, emails, pagos] = await Promise.all([F.combinados(), F.emails(), F.pagamentos()].map(p => p.catch(() => null)));
     await carregarFila(true);
   }
   /* só a fila: é o que roda ao vivo, sem mexer no que está aberto nos cartões */
@@ -150,7 +151,8 @@ main{max-width:1240px}
     catch (e) { toast('Erro ao carregar a fila: ' + e.message); if (tudo) render(); return; }
     if (!tudo && !E.demo && lista.some(p => p.cliente_id && !clientes.some(c => c.id === p.cliente_id))) return carregar();
     if (!$('fTempo').contains(document.activeElement)) { $('tCorte').value = config.min_corte; $('tCombo').value = config.min_combo; }
-    tudo ? render() : renderNoite();
+    if (!tudo) { try { pagos = await F.pagamentos(); } catch (e) { /* fica com os que já tinha */ } }
+    tudo ? render() : (renderNoite(), renderPag());
   }
 
   const info = c => {
@@ -163,7 +165,7 @@ main{max-width:1240px}
 
   const dono = p => clientes.find(c => c.id === p.cliente_id) || { id: p.cliente_id, nome: p.nome || 'Cliente', telefone: '', semCadastro: !p.cliente_id };
   const acordo = c => (combinados || []).find(x => x.cliente_id === c.id);
-  const detalhe = (c, p) => { const { P, usados } = info(c); return `${p.senha ? `Senha ${F.senha(p.senha)} · ` : ''}${p.descricao || F.SERV[p.servico] || 'Serviço a combinar'}${p.pessoas > 1 ? ` · ${F.pessoas(p.pessoas)}` : ''}${p.valor != null ? ` · ${F.reais(p.valor)}` : ''} · ${P ? `Enyto Club ${usados}/${P.limite}` : c.semCadastro ? 'sem cadastro' : 'avulso'}`; };
+  const detalhe = (c, p) => { const { P, usados } = info(c); return `${p.senha ? `Senha ${F.senha(p.senha)} · ` : ''}${p.descricao || F.SERV[p.servico] || 'Serviço a combinar'}${p.pessoas > 1 ? ` · ${F.pessoas(p.pessoas)}` : ''}${p.valor != null ? ` · ${F.reais(p.valor)}` : ''} · ${P ? `Enyto Club ${usados}/${P.limite}` : c.semCadastro ? 'sem cadastro' : 'avulso'}${p.cliente_id ? pagoHoje(p) : ''}`; };
   function renderNoite() {
     if (!config) { $('noite').innerHTML = '<h2>Fila de hoje</h2><span class="mute">Não foi possível carregar a fila.</span>'; return; }
     const l = F.esperando(lista), cad = F.naCadeira(lista), feitos = lista.filter(p => p.status === 'atendido').length;
@@ -195,8 +197,22 @@ main{max-width:1240px}
       <button class="btn ghost sm" data-a="fechar">Cancelar</button></div></div>`;
   };
 
+  /* quem tocou em pagar no site: conferir no aplicativo da InfinitePay e marcar */
+  function renderPag() {
+    const l = (pagos || []).filter(g => g.status === 'aberto');
+    $('boxPag').classList.toggle('hide', !l.length);
+    const h = `<h2>Pagamentos para conferir</h2><span class="mute">Estes clientes tocaram em pagar no site. Confira na InfinitePay antes de marcar.</span>
+      <ol>${l.map(g => { const c = clientes.find(x => x.id === g.cliente_id) || { nome: 'Cliente', telefone: '' };
+        return `<li><span class="nm">${E.esc(c.nome)}<small>${F.PAGAR[g.tipo].nome} · ${F.reais(g.valor)} · ${E.fmtHora(g.criado_em)}${c.telefone ? ' · ' + E.esc(c.telefone) : ''}</small></span>
+        <label style="font-size:14px;font-weight:500">Pago em<input type="date" id="pg-${E.esc(g.id)}" value="${E.hojeISO()}" max="${E.hojeISO()}"></label>
+        <button class="btn sm" data-a="pago" data-g="${E.esc(g.id)}">${F.PAGAR[g.tipo].plano ? 'Recebi, ativar plano' : 'Recebi'}</button><button class="btn ghost sm" data-a="naoPago" data-g="${E.esc(g.id)}">Não pagou</button></li>`; }).join('')}</ol>`;
+    if ($('boxPag').dataset.h !== h) { $('boxPag').innerHTML = h; $('boxPag').dataset.h = h; }
+  }
+  /* pagamento do dia, para mostrar ao lado do nome na fila */
+  const pagoHoje = p => { const g = (pagos || []).filter(x => x.cliente_id === p.cliente_id && !F.PAGAR[x.tipo].plano && x.status !== 'cancelado' && (x.pago_em || E.fmtData(x.criado_em).split('/').reverse().join('-')) === E.hojeISO()).pop(); return !g ? '' : g.status === 'pago' ? ' · pagou pelo site' : ' · pagamento a conferir'; };
+
   function render() {
-    renderNoite();
+    renderNoite(); renderPag();
     const ativos = clientes.filter(c => c.ativo && c.plano);
     const receita = ativos.reduce((s, c) => s + (c.plano === 'combo' ? 150 : 120), 0);
     const hojeISO = E.hojeISO();
@@ -221,7 +237,7 @@ main{max-width:1240px}
     const { P, meus, ci, usados } = info(c);
     const lim = P ? P.limite : 0, cheio = P && usados >= lim;
     const ult = meus[0];
-    let h = `<article class="cli" id="c-${E.esc(c.id)}"><header><div><h3>${E.esc(c.nome || 'Sem nome')}${F.club(c) ? F.COROA : ''}</h3><div class="tel">${E.esc(c.telefone || 'sem telefone')}</div></div>
+    let h = `<article class="cli" id="c-${E.esc(c.id)}"><header><div><h3>${E.esc(c.nome || 'Sem nome')}${F.club(c) ? F.COROA : ''}</h3><div class="tel">${E.esc(c.telefone || 'sem telefone')}${c.nascimento ? ` · faz aniversário em ${c.nascimento.slice(8, 10)}/${c.nascimento.slice(5, 7)}` : ''}</div></div>
       <span class="chip ${P ? (cheio ? 'full' : 'on') : ''}">${P ? (cheio ? 'Plano completo' : P.nome.replace('Plano ', '')) : 'Avulso'}</span></header>`;
     if (P) h += `<div class="uso"><b>${usados}<small>/${lim}</small></b><div class="dots">${Array.from({ length: lim }, (_, i) => `<i class="${i < usados ? 'u' : ''}"></i>`).join('')}</div></div>
       <div class="ren">Ciclo de ${E.fmtData(ci.de)} · renova em ${E.fmtData(ci.ate)}</div>`;
@@ -257,6 +273,7 @@ main{max-width:1240px}
     return `<form class="ed" data-dados="${E.esc(c.id)}">
       <label class="full">Nome<input name="nome" maxlength="80" required value="${E.esc(c.nome)}"></label>
       <label class="full">WhatsApp<input name="telefone" type="tel" inputmode="tel" maxlength="30" value="${E.esc(c.telefone)}"></label>
+      ${'nascimento' in c ? `<label class="full">Data de nascimento<input name="nascimento" type="date" min="1900-01-01" max="${E.hojeISO()}" value="${E.esc(c.nascimento || '')}"></label>` : ''}
       ${email ? `<span class="mute full" style="overflow-wrap:anywhere">Entra com o e-mail <b style="color:var(--ink)">${E.esc(email)}</b></span>` : ''}
       <div class="acts full"><button class="btn sm" type="submit">Salvar</button>${email ? `<button class="btn ghost sm" type="button" data-a="senha" data-id="${E.esc(c.id)}">Enviar link de nova senha</button>` : ''}<button class="btn ghost sm" type="button" data-a="fechar">Cancelar</button></div>
     </form>`;
@@ -312,6 +329,11 @@ main{max-width:1240px}
     if (a === 'fecharFila') { const f = config.fechada_dia === F.dia(); return mexer(b, () => F.config({ fechada_dia: f ? null : F.dia() }), () => f ? 'Fila aberta' : 'Fila fechada para novos. Quem já está continua.'); }
     if (a === 'naFilaAcordo') return mexer(b, () => F.entrarCombinado(c.id), () => `${c.nome.split(' ')[0]} entrou na fila`);
     if (a === 'senha') return mexer(b, () => F.linkSenha(emails[c.id]), () => `Link enviado para ${emails[c.id]}`);
+    if (a === 'pago' || a === 'naoPago') {
+      const g = pagos.find(x => String(x.id) === b.dataset.g), sim = a === 'pago', dia = $('pg-' + g.id).value;
+      if (sim && (!dia || dia > E.hojeISO())) return toast('Confira a data do pagamento');
+      return mexer(b, () => F.conferir(g, sim, sim ? dia : null), () => sim ? 'Pagamento marcado' : 'Tirado da lista');
+    }
     if (a === 'tirarAcordo') return mexer(b, () => F.tirarCombinado(c.id), () => 'Combinado removido');
     if (a === 'naFila') return mexer(b, () => F.colocar({ cliente_id: c.id }, b.dataset.s), () => `${c.nome.split(' ')[0]} entrou na fila`);
     if (['finalizar', 'fim', 'faltou', 'subir', 'descer', 'tirar', 'voltar'].includes(a)) {
@@ -345,7 +367,7 @@ main{max-width:1240px}
     const f = e.target;
     if (f.dataset.dados) {
       const nome = f.nome.value.trim(); if (!nome) return f.nome.focus();
-      return mexer(f.querySelector('[type=submit]'), () => F.salvarDados(f.dataset.dados, { nome, telefone: f.telefone.value.trim() }), () => 'Dados salvos');
+      return mexer(f.querySelector('[type=submit]'), () => F.salvarDados(f.dataset.dados, { nome, telefone: f.telefone.value.trim(), ...(f.nascimento ? { nascimento: f.nascimento.value || null } : {}) }), () => 'Dados salvos');
     }
     if (f.dataset.acordo) return mexer(f.querySelector('[type=submit]'), () => F.salvarCombinado({ cliente_id: f.dataset.acordo, descricao: f.descricao.value.trim(), servico: f.servico.value, pessoas: +f.pessoas.value, valor: +f.valor.value, minutos: +f.minutos.value }), () => 'Combinado salvo');
     const c = clientes.find(x => x.id === f.dataset.form);
