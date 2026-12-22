@@ -1,6 +1,6 @@
 /* Instalar o site no celular, como app.
    Os botões ficam no HTML escondidos, dentro de um elemento com data-instalar, e só aparecem no celular, fora do app já instalado.
-   Não usa service worker de propósito: assim o app sempre abre a versão atual do site e nada fica guardado velho no aparelho. */
+   O sw.js serve só para os avisos da fila (js/avisos.js) e não guarda página nenhuma, de propósito: assim o app sempre abre a versão atual do site. */
 (function () {
   const ua = navigator.userAgent;
   const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);

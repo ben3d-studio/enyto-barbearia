@@ -177,6 +177,7 @@
     <div class="oi anim"><h1 id="ola">Olá</h1><span class="mute" id="desde"></span></div>
     <div id="boxLista" class="anim lista"></div>
     <div id="boxFalta" class="lista hide"></div>
+    <div id="boxAvisos" class="card avisos hide"></div>
     <div class="inst" data-instalar hidden><span><b>Deixe a Enyto junto dos seus apps</b> e acompanhe a fila com um toque.</span><button class="btn sm" type="button" data-instalar-ja>Instalar no celular</button><button class="btn ghost sm" type="button" data-instalar-nao>Agora não</button></div>
     <div id="boxPlano" class="anim"></div>
     <div id="boxFid" class="anim hide"></div>
@@ -193,6 +194,7 @@
 <script src="js/config.js"></script>
 <script src="js/supabase.js"></script>
 <script src="js/comum.js"></script>
+<script src="js/avisos.js"></script>
 <script src="js/fila.js"></script>
 <script src="js/fidelidade.js"></script>
 <script src="js/assinatura.js"></script>
@@ -377,7 +379,7 @@
       coberto = !resta ? [] : p === 'combo' ? ['corte', 'combo'] : ['corte'];
       if (p && !parar) escolha = p;
     }
-    renderLista();
+    renderLista(); E.avisos.cliente($('boxAvisos'));
     if (!parar) parar = F.aoVivo(() => { renderPag(assinante); return renderLista(); });
     show('vPainel'); $('sair').classList.remove('hide');
     const primeiro = (cli.nome || '').split(' ')[0];
