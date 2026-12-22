@@ -18,6 +18,8 @@
 | `supabase/preferencia.sql` | Assinante só passa na frente quando o barbeiro confirma, e opção de mostrar a senha (rodar depois do `datas.sql`; repetir se rodar o `fila.sql`) |
 | `supabase/ficha.sql` | Ficha do cliente: valor das visitas, desativar e excluir cadastro |
 | `supabase/senha.sql` | Senha provisória para o cliente que esqueceu (rodar por último) |
+| `supabase/notificacoes.sql` | Avisos da fila no celular (rodar por último, depois do `datas.sql`) |
+| `sw.js`, `js/avisos.js` | Recebem e ligam os avisos da fila no celular. O `servidor.js` é quem envia |
 | `app.webmanifest`, `painel.webmanifest` | Nome, ícone e tela inicial do app instalado: um para os clientes, outro para o painel |
 | `js/instalar.js` | Botão **Instalar no celular** e atualização do app quando ele volta a ser aberto |
 | `regulamento.html` | Regulamento do Enyto Club. Se mudar o texto, mude também `VERSAO` em `js/assinatura.js` |
@@ -30,7 +32,7 @@ Enquanto o `config.js` estiver sem as chaves do Supabase, a área do cliente e o
 ## 1. Banco de dados (Supabase, plano gratuito)
 
 1. Crie uma conta em supabase.com com o e-mail da barbearia e clique em **New project**. Escolha a região **South America (São Paulo)** e guarde a senha do banco.
-2. Abra **SQL Editor**, cole todo o conteúdo de `supabase/banco.sql` e clique em **Run**. Depois faça o mesmo com `supabase/fila.sql`, `supabase/clientes.sql`, `supabase/fidelidade.sql`, `supabase/assinatura.sql`, `supabase/datas.sql`, `supabase/avisos.sql`, `supabase/preferencia.sql`, `supabase/ficha.sql` e, por último, `supabase/senha.sql`.
+2. Abra **SQL Editor**, cole todo o conteúdo de `supabase/banco.sql` e clique em **Run**. Depois faça o mesmo, nesta ordem, com `supabase/fila.sql`, `supabase/clientes.sql`, `supabase/fidelidade.sql`, `supabase/assinatura.sql`, `supabase/datas.sql`, `supabase/avisos.sql`, `supabase/ficha.sql`, `supabase/senha.sql`, `supabase/preferencia.sql`, `supabase/notificacoes.sql`, `supabase/vouchers.sql` e `supabase/gestao.sql`.
 3. Vá em **Project Settings → API** e copie:
    - **Project URL** → cole em `supabaseUrl` no `js/config.js`
    - **anon public** → cole em `supabaseKey` no `js/config.js`
@@ -89,6 +91,7 @@ O link do painel (`admin.html`) aparece dentro de cada evento.
 - **Ficha do cliente:** abra a linha do cliente e toque em **Ver ficha**. Mostra quanto ele deixou, visitas, intervalo, carimbos e histórico, e deixa corrigir nome, WhatsApp e nascimento. Cadastro falso sem visita nem pagamento pode ser **excluído**; quem já tem histórico só pode ser **desativado** (e reativado depois, em **Desativados**). O valor soma avulsos e mensalidades marcadas em **Recebi**. Precisa do `supabase/ficha.sql`, que roda por último.
 - **Login do cliente:** entra uma vez e continua logado naquele celular, até tocar em **Sair**. O `servidor.js` guarda uma cópia do login num cookie do site, porque o iPhone apaga o que a página salva depois de 7 dias sem visita. O navegador de dentro do Instagram guarda um login separado.
 - **Instalar no celular:** o site e o painel têm um botão que põe o ícone junto dos outros apps. No Android instala na hora; no iPhone mostra o passo a passo do Safari. São dois apps: **Enyto** (fundo escuro), para os clientes, e **Painel Enyto** (fundo verde), para você. No iPhone, pode pedir para entrar uma vez, porque o app guarda o login separado do Safari. O app usa sempre a versão atual do site: publicou, mudou.
+- **Avisos no celular:** o cliente toca em **Ligar avisos** na área dele e recebe, mesmo com o site fechado, quantas pessoas faltam, quando é o próximo e quando chega a vez. O aviso nunca mostra o nome de outro cliente. No iPhone, só funciona com o site instalado na tela inicial (iOS 16.4 ou mais novo). Para começar: rode `supabase/notificacoes.sql`, publique o site, abra o painel e toque em **Ligar avisos**, em **Avisos no celular do cliente**. O botão cria a chave dos avisos sozinho e serve também para desligar. É de graça, e o celular sem internet recebe só o último aviso.
 - **Cliente esqueceu a senha:** na ficha dele, toque em **Criar senha provisória** e em **Enviar no WhatsApp**. Ao entrar com ela, o site pede para ele criar a própria. Para o cliente resolver sozinho por e-mail, é preciso ligar um envio próprio no Supabase (Authentication → SMTP), porque o envio padrão só atende e-mails da equipe do projeto.
 - **Preço combinado:** no cartão do cliente, toque em **Preço combinado** e preencha o que é, quantas pessoas, valor total e tempo total. Ex.: a mãe entra na fila uma vez para os dois filhos e já vê o valor acertado.
 - **Senha (001, 002…):** continua sendo gerada, mas nasce escondida. Para mostrar no bilhete e na fila, marque **Mostrar a senha** no painel, abaixo de **Tempo de cada serviço**. Pode ligar e desligar quando quiser.

@@ -188,6 +188,9 @@ main{max-width:1240px}
         <label class="full">O cliente pode marcar até quantos dias antes<input name="antecedencia" type="number" inputmode="numeric" min="0" max="60" required></label>
         <span class="mute full">Com 0, a fila é só do próprio dia.</span>
         <div class="acts full"><button class="btn sm" type="submit">Salvar</button></div></form></details>
+    <details class="boxfid anim hide" id="boxAvisos"><summary>Avisos no celular do cliente: <span id="avResumo"></span></summary>
+      <p class="mute">Quem ligar os avisos na área dele recebe no celular quantas pessoas faltam, quando é o próximo e quando chega a vez, mesmo com o site fechado. Sai sozinho quando você chama, finaliza ou muda a fila.</p>
+      <button class="btn sm" type="button" id="bAvisos"></button></details>
     <div class="noite anim hide" id="boxPag"></div>
     <div class="kpis anim" id="kpis"></div>
     <details class="boxfid anim hide" id="boxFid"><summary>Cartão fidelidade: <span id="fidResumo"></span></summary>
@@ -218,6 +221,7 @@ main{max-width:1240px}
 <script src="js/config.js"></script>
 <script src="js/supabase.js"></script>
 <script src="js/comum.js"></script>
+<script src="js/avisos.js"></script>
 <script src="js/fila.js"></script>
 <script src="js/fidelidade.js"></script>
 <script src="js/assinatura.js"></script>
@@ -232,8 +236,23 @@ main{max-width:1240px}
   if (E.demo) $('demoTag').classList.remove('hide');
   $('hoje').textContent = 'Hoje, ' + E.fmtData(new Date());
 
+  /* ---------- avisos no celular do cliente ---------- */
+  async function renderAvisos() {
+    const a = await E.avisos.painel().catch(() => null);
+    $('boxAvisos').classList.toggle('hide', !a); if (!a) return;
+    $('avResumo').textContent = a.ligado ? `ligados · ${a.clientes === 1 ? '1 cliente recebe' : `${a.clientes} clientes recebem`}` : 'desligados';
+    $('bAvisos').textContent = a.ligado ? 'Desligar avisos' : 'Ligar avisos'; $('bAvisos').dataset.liga = a.ligado ? '' : '1';
+    $('bAvisos').classList.toggle('ghost', a.ligado);
+  }
+  $('bAvisos').onclick = async () => {
+    const liga = !!$('bAvisos').dataset.liga; $('bAvisos').disabled = true;
+    try { await E.avisos.ligar(liga); toast(liga ? 'Avisos ligados' : 'Avisos desligados'); } catch (e) { toast('Não deu certo: ' + e.message); }
+    await renderAvisos(); $('bAvisos').disabled = false;
+  };
+
   /* ---------- dados ---------- */
   async function carregar() {
+    renderAvisos();
     if (E.demo) { clientes = E.demoDB.clientes; usos = E.demoDB.usos; combinados = await F.combinados(); emails = await F.emails(); pagos = await F.pagamentos(); aceites = await A.aceites(); fid = await L.carregar(); return carregarFila(true); }
     const desde = new Date(); desde.setDate(desde.getDate() - 70);
     const [r1, r2, r3] = await Promise.all([

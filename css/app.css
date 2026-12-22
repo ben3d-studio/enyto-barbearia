@@ -84,6 +84,12 @@ ul.hist li:last-child{border-bottom:0}
 .faq details p{margin:0 0 14px;color:var(--mute)}
 .faq .btn{margin-top:16px}
 .dica{font-weight:500;font-size:14px;color:var(--am)}.dica.ok{color:var(--g)}.dica:empty{display:none}
+.avisos{grid-column:1/-1;display:grid;gap:12px}
+.avisos>div{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between}
+.avisos .txt{flex:1 1 260px}
+.avisos h3{font-size:20px;font-weight:800;margin:0 0 4px}
+.avisos p{margin:0;max-width:52ch}
+.avisos:has([data-instalar-ja])+.inst{display:none!important}   /* iPhone: um botão de instalar só */
 .cx{display:grid;gap:14px;border-color:var(--lv)}
 .cx h3{font-size:20px}
 .cx p{margin:0}
