@@ -161,7 +161,7 @@ main{max-width:1240px}
     </div>
     <details class="boxfid anim hide" id="boxDias"><summary>Próximas noites: <span id="diasResumo"></span></summary>
       <div id="dias"></div>
-      <form class="ed" id="fData"><fieldset class="full fecha"><legend>Fechar datas</legend><span class="mute">Toque em todas as que quer fechar.</span><div id="fechaDias"></div></fieldset>
+      <form class="ed" id="fData"><fieldset class="full fecha"><legend>Fechar datas</legend><span class="mute">Toque em uma data para fechar só ela, ou em várias para fechar todas com o mesmo motivo.</span><div id="fechaDias"></div></fieldset>
         <label>Outra data<input id="fechaOutra" type="date"></label>
         <label>Motivo<select name="situacao"><option value="folga">Não vou atender</option><option value="lotada">Lotou, sem mais gente</option></select></label>
         <div class="full hide" id="fechaMsg"><label>Mensagem para o cliente (opcional)<input name="mensagem" maxlength="120" placeholder="Ex.: Fechado devido ao feriado" autocomplete="off"></label>
@@ -314,7 +314,7 @@ main{max-width:1240px}
     const foco = document.activeElement && document.activeElement.id;
     if ($('fechaDias').dataset.h !== h) { $('fechaDias').innerHTML = h; $('fechaDias').dataset.h = h; if (foco && foco.startsWith('fd-') && $(foco)) $(foco).focus({ preventScroll: true }); }
     $('fechaMsg').classList.toggle('hide', !agenda.mensagens); $('fechaOutra').min = F.dia();
-    const n = marcadas.size; $('bFecha').disabled = !n; $('bFecha').textContent = n > 1 ? `Fechar ${n} datas` : 'Fechar a data';
+    const n = marcadas.size; $('bFecha').disabled = !n; $('bFecha').textContent = n > 1 ? `Fechar ${n} datas juntas` : n ? `Fechar só ${F.dm([...marcadas][0])}` : 'Escolha a data';
   }
   $('fechaDias').addEventListener('change', e => { e.target.checked ? marcadas.add(e.target.value) : marcadas.delete(e.target.value); renderFecha(); });
   $('fechaOutra').addEventListener('change', e => {
