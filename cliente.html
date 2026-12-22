@@ -148,6 +148,7 @@
       <button type="button" role="tab" id="tEntrar" aria-selected="true">Entrar</button>
       <button type="button" role="tab" id="tCad" aria-selected="false">Criar cadastro</button>
     </div>
+    <p class="msg hide" id="mVou" style="margin:0"></p>
     <form id="fAuth" class="card" novalidate>
       <label class="cad hide">Nome completo<input id="nome" autocomplete="name"></label>
       <label class="cad hide">WhatsApp<input id="tel" type="tel" autocomplete="tel" inputmode="tel" placeholder="(81) 91234-5678"></label>
@@ -178,6 +179,7 @@
   <section class="painel hide" id="vPainel">
     <div class="oi anim"><h1 id="ola">Olá</h1><span class="mute" id="desde"></span></div>
     <div id="boxLista" class="anim lista"></div>
+    <div id="boxVou" class="anim lista hide"></div>
     <div id="boxFalta" class="lista hide"></div>
     <div id="boxAvisos" class="card avisos hide"></div>
     <div class="inst" data-instalar hidden><span><b>Deixe a Enyto junto dos seus apps</b> e acompanhe a fila com um toque.</span><button class="btn sm" type="button" data-instalar-ja>Instalar no celular</button><button class="btn ghost sm" type="button" data-instalar-nao>Agora não</button></div>
@@ -201,9 +203,10 @@
 <script src="js/fidelidade.js"></script>
 <script src="js/assinatura.js"></script>
 <script src="js/caixinha.js"></script>
+<script src="js/voucher.js"></script>
 <script>
 {
-  const E = window.EnytoApp, F = E.fila, A = E.assinatura, $ = id => document.getElementById(id);
+  const E = window.EnytoApp, F = E.fila, A = E.assinatura, V = E.voucher, $ = id => document.getElementById(id);
   let modo = 'entrar';
   const show = v => ['vAbre','vAuth','vNova','vPainel'].forEach(x => $(x).classList.toggle('hide', x !== v));
   const aviso = (el, t, err) => { $(el).textContent = t; $(el).classList.toggle('err', !!err); };
@@ -253,9 +256,33 @@
     if (cli.trocar_senha) return novaSenha('provisoria');
     usos.sort((a, b) => new Date(b.data) - new Date(a.data));
     const [fid, ac] = await Promise.all([E.fidelidade.carregar(cli.id), A.aceites(cli.id).catch(() => null)]);
-    aceites = ac; render(cli, usos, fid);
+    aceites = ac; await carregarVou(cli, !usos.length); render(cli, usos, fid);
     if (irPagar) { irPagar = false; setTimeout(() => $('boxPag').scrollIntoView({ block: 'center' }), 600); }
   }
+
+  /* ---------- voucher ---------- */
+  let vou = null, vouEst = {};
+  async function carregarVou(cli, novo) {
+    vou = await V.meus(cli.id).catch(() => null);
+    vouEst.novo = novo;
+    const cod = vou && V.guardado();                                        // veio pelo link: ativa sozinho
+    if (cod) try { vouEst.erro = await V.ativar(cod, cli.id); vouEst.codigo = vouEst.erro ? cod : ''; V.guardado(''); vou = await V.meus(cli.id); } catch (e) { /* sem internet: tenta na próxima vez */ }
+  }
+  function renderVou() {
+    const h = vou ? V.caixa(vou, F.club(cliAtual), vouEst) : '', box = $('boxVou');
+    if (box.dataset.h === h) return;
+    box.dataset.h = h; box.innerHTML = h; box.classList.toggle('hide', !h);
+    box.classList.toggle('antes', !!vou && !F.club(cliAtual) && (!!vou.meu || !!vouEst.novo || !!vouEst.erro));
+  }
+  $('boxVou').addEventListener('submit', async e => {
+    e.preventDefault();
+    const cod = $('codVou').value.trim(), b = e.target.querySelector('button'); if (!cod) return $('codVou').focus();
+    b.disabled = true;
+    try { vouEst.erro = await V.ativar(cod, cliAtual.id); vouEst.codigo = vouEst.erro ? cod : ''; vou = await V.meus(cliAtual.id) || vou; }
+    catch (err) { vouEst.erro = 'Não deu certo agora. Confira a internet e tente de novo.'; vouEst.codigo = cod; }
+    $('boxVou').dataset.h = ''; renderVou(); renderPag(assinante); renderLista();
+  });
+  $('boxVou').addEventListener('click', e => { const b = e.target.closest('[data-copia]'); if (b) { const t = b.textContent; V.copiar(b.dataset.copia, m => { b.textContent = m; setTimeout(() => { b.textContent = t; }, 2500); }); } });
 
   /* ---------- fila da noite, ao vivo ---------- */
   const titulo = document.title;
@@ -266,6 +293,7 @@
       if (!$('boxLista').innerHTML) pintar('<div class="hoje"><div><h2>Fila da noite</h2><p>Não foi possível carregar a fila agora. Atualize a página em instantes.</p></div></div>');
       return;
     }
+    if (parar && vou && vou.meu) { vou = await V.meus(cliAtual.id).catch(() => null) || vou; renderVou(); }   // o barbeiro pode ter mudado ou cancelado
     const antes = statusEu; statusEu = st.eu ? st.eu.status : '';
     if (antes === 'confirmado' && statusEu === 'atendido') return carregar().then(() => scrollTo({ top: 0, behavior: 'smooth' }));   // agradecimento, carimbo ou uso do plano novo
     const eu = st.eu, vez = !!eu && eu.status === 'confirmado' && eu.chamado;
@@ -354,7 +382,7 @@
     const conta = hoje ? (n ? `<strong>${F.pessoas(n)}</strong> na sua frente, ${prev.t} <strong>${prev.v}</strong>.` : `Ninguém na sua frente. Atendimento a partir das ${E.HORA}.`)
       : `${noite.pessoas ? `Por enquanto, <strong>${F.pessoas(noite.pessoas)}</strong> na lista dessa noite.` : 'Ninguém na lista dessa noite ainda.'} Atendimento a partir das ${E.HORA}.`;
     return topo + guardadas + `<div class="hoje"><div><h2>${hoje ? 'O que vai fazer hoje?' : `O que vai fazer ${F.semana(escolhaDia)}, ${F.dm(escolhaDia)}?`}</h2><p>${hoje && eu && eu.status === 'faltou' ? 'Chamamos e você não estava. Se já chegou, entre de novo. ' : ''}${conta}${pref}</p></div>
-      <form id="fFila">${dias(st, livres, escolhaDia)}<fieldset class="serv" aria-label="Serviço">${combinado(st.combinado)}${Object.keys(F.SERV).map(k => `<label><input type="radio" name="servico" id="sv-${k}" value="${k}" ${sel === k ? 'checked' : ''}><span>${F.SERV[k]}<small>cerca de ${F.dur(st['min_' + k])}</small></span><b>${coberto.includes(k) ? 'No seu plano' : F.PRECO[k]}</b></label>`).join('')}</fieldset>
+      <form id="fFila">${dias(st, livres, escolhaDia)}<fieldset class="serv" aria-label="Serviço">${combinado(st.combinado)}${Object.keys(F.SERV).map(k => `<label><input type="radio" name="servico" id="sv-${k}" value="${k}" ${sel === k ? 'checked' : ''}><span>${F.SERV[k]}<small>cerca de ${F.dur(st['min_' + k])}</small></span><b>${coberto.includes(k) ? 'No seu plano' : V.precoFila(vou, k, hoje ? F.dia() : escolhaDia)}</b></label>`).join('')}</fieldset>${V.foraDoDia(vou, hoje ? F.dia() : escolhaDia)}
       ${F.club(cliAtual) ? '' : '<p class="prefere"><span aria-hidden="true">👑</span><span><b>Assinante do Enyto Club tem preferência na fila.</b> O barbeiro pode passar um assinante na sua frente, mesmo que ele chegue depois. <a href="index.html#club">Conhecer os planos</a></span></p>'}
       <button class="btn vou" id="bVou" type="submit">${hoje ? 'Entrar na fila' : `Entrar na fila de ${F.dm(escolhaDia)}`}</button></form>${erro()}</div>`;
   }
@@ -432,7 +460,7 @@
     }
     if (E.caixinha.visitou(usos)) E.caixinha.mostrar($('boxLista'));
     $('boxFaq').innerHTML = A.faq();
-    renderPag(!!P);
+    renderVou(); renderPag(!!P);
     const falta = 'nascimento' in cli && (!cli.nascimento || !F.telSalvo(cli.telefone));
     $('boxFalta').classList.toggle('hide', !falta);
     $('boxFalta').innerHTML = falta ? `<form class="card" id="fFalta" novalidate><h3 style="font-size:20px">Complete seu cadastro</h3>
@@ -454,12 +482,12 @@
     let meus = [];
     try { meus = await F.pagamentos(cliAtual.id) || []; } catch (e) { /* os botões continuam valendo */ }
     const abertos = meus.filter(g => g.status === 'aberto');
-    const botoes = Object.entries(F.PAGAR).filter(([, p]) => E.cfg[p.link] && !(assinante && p.plano))
+    const botoes = Object.entries(F.PAGAR).filter(([, p]) => E.cfg[p.link] && !(assinante && p.plano) && !(vou && vou.meu && !p.plano))
       .sort(([, a], [, b]) => !!b.plano - !!a.plano)
       .map(([k, p]) => `<a class="btn ${p.plano ? '' : 'ghost'}" data-pagar="${k}" ${p.plano && precisaAceite(k) ? 'data-termo="1"' : ''} target="_blank" rel="noopener" href="${E.esc(E.cfg[p.link])}"><span>${p.plano ? `Assinar ${p.nome}` : `Pagar ${p.nome.replace(' avulso', '').toLowerCase()}`}</span><span>${F.reais(p.valor)}${p.plano ? '/mês' : ''}</span></a>`).join('');
     $('boxPag').classList.toggle('hide', !botoes);
     $('boxPag').innerHTML = `<h3>Pagamento</h3>${abertos.map(g => `<p class="msg">${F.PAGAR[g.tipo].nome}, ${F.reais(g.valor)}: aguardando o barbeiro conferir o pagamento.</p>`).join('')}
-      <p class="mute">O pagamento abre na InfinitePay. Depois, o barbeiro confere e confirma aqui. Se preferir, pague na barbearia.</p><div class="pags">${botoes}</div><div id="termo">${querPlano ? termoPag() : ''}</div><p class="msg err" id="mPag"></p>`;
+      ${vou && vou.meu ? `<p class="msg">Com o voucher, pague na barbearia: ${F.reais(V.preco(vou.meu, 'corte'))} no corte ou ${F.reais(V.preco(vou.meu, 'combo'))} no corte + barba.</p>` : ''}<p class="mute">O pagamento abre na InfinitePay. Depois, o barbeiro confere e confirma aqui. Se preferir, pague na barbearia.</p><div class="pags">${botoes}</div><div id="termo">${querPlano ? termoPag() : ''}</div><p class="msg err" id="mPag"></p>`;
   }
   /* o link abre normalmente; aqui só anota quem está pagando */
   $('boxPag').addEventListener('click', async e => {
@@ -558,11 +586,14 @@
     } finally { $('bNova').disabled = false; }
   });
 
-  $('sair').onclick = async () => { if (parar) { parar(); parar = null; } eraVez = null; statusEu = undefined; document.title = titulo; $('boxLista').innerHTML = ''; $('boxLista').dataset.h = ''; if (!E.demo) await E.sair(); $('sair').classList.add('hide'); show('vAuth'); };
+  $('sair').onclick = async () => { if (parar) { parar(); parar = null; } eraVez = null; statusEu = undefined; document.title = titulo; $('boxLista').innerHTML = ''; $('boxLista').dataset.h = ''; vouEst = {}; $('boxVou').dataset.h = ''; if (!E.demo) await E.sair(); $('sair').classList.add('hide'); show('vAuth'); };
 
   /* links do site: #cadastro para quem é novo, #pagar para ir ao pagamento depois de entrar */
   if (['#cadastro', '#pagar'].includes(location.hash)) setModo('cad');
   let irPagar = location.hash === '#pagar';
+  /* #voucher=CÓDIGO: guarda o código, e o desconto entra depois do cadastro */
+  if (V.doLink()) { V.guardado(V.doLink()); setModo('cad'); history.replaceState(null, '', location.pathname + location.search); }
+  if (V.guardado()) { $('mVou').textContent = `Voucher ${V.guardado()} guardado. Faça seu cadastro, ou entre se já tiver, e o desconto entra sozinho.`; $('mVou').classList.remove('hide'); }
   if (E.demo) show('vAuth');
   else {
     E.sb.auth.onAuthStateChange(ev => { if (ev === 'PASSWORD_RECOVERY') novaSenha('link'); });
