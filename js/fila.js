@@ -1,0 +1,113 @@
+/* Fila online: conversa com o banco e calcula a espera. Usado por cliente.html e admin.html */
+(function () {
+  const E = window.EnytoApp, F = E.fila = {};
+  F.SERV = { corte: 'Corte', combo: 'Corte + barba' };
+  F.PRECO = { corte: 'R$ 40', combo: 'R$ 50' };
+  F.ABRE = 20;                       // atendimento a partir das 20h
+  const pad = n => String(n).padStart(2, '0');
+
+  /* a noite vai até as 4h, igual a dia_da_fila() no banco */
+  F.dia = () => { const d = new Date(Date.now() - 4 * 36e5); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+  F.antesDeAbrir = () => { const h = new Date().getHours(); return h >= 4 && h < F.ABRE; };
+  F.pessoas = n => n === 1 ? '1 pessoa' : `${n} pessoas`;
+  F.dur = m => { m = Math.ceil(m / 5) * 5; return m < 60 ? `${m} min` : `${Math.floor(m / 60)}h${m % 60 ? pad(m % 60) : ''}`; };
+
+  /* minutos até chegar a vez: resto de quem está na cadeira + quem está na frente */
+  F.minutos = (cfg, cadeira, frente) => {
+    const t = s => s === 'combo' ? cfg.min_combo : cfg.min_corte;
+    const resto = cadeira ? Math.max(3, t(cadeira.servico) - Math.max(0, Math.floor((Date.now() - new Date(cadeira.desde)) / 6e4))) : 0;
+    return resto + frente.reduce((s, p) => s + t(p.servico), 0);
+  };
+  /* antes das 20h mostra o horário previsto; depois, quanto falta */
+  F.previsao = (min, temCadeira) => {
+    if (F.antesDeAbrir() && !temCadeira) { const h = F.ABRE * 60 + Math.ceil(min / 5) * 5; return { v: `${pad(Math.floor(h / 60) % 24)}h${h % 60 ? pad(h % 60) : ''}`, t: 'horário previsto' }; }
+    return { v: min ? F.dur(min) : 'agora', t: 'espera aproximada' };
+  };
+
+  const ok = r => { if (r.error) throw new Error(r.error.message); return r.data; };
+  const D = E.demoDB;
+
+  if (E.demo) {
+    D.config = { min_corte: 30, min_combo: 30, fechada_dia: null };
+    D.presencas = [
+      { id: 101, cliente_id: 'd4', servico: 'combo', status: 'confirmado', aceito: true, chamado_em: new Date(Date.now() - 22 * 6e4).toISOString(), criado_em: new Date(Date.now() - 3 * 36e5).toISOString() },
+      { id: 102, cliente_id: 'd2', servico: 'corte', status: 'confirmado', aceito: true, chamado_em: null, criado_em: new Date(Date.now() - 2 * 36e5).toISOString() },
+      { id: 103, cliente_id: null, nome: 'Marcos', servico: 'corte', status: 'confirmado', aceito: true, chamado_em: null, criado_em: new Date(Date.now() - 36e5).toISOString() }
+    ];
+  }
+  const EU = 'd1';
+  const ordem = (a, b) => a.criado_em.localeCompare(b.criado_em) || a.id - b.id;
+  F.esperando = l => l.filter(p => p.status === 'confirmado' && !p.chamado_em).sort(ordem);
+  F.naCadeira = l => l.find(p => p.status === 'confirmado' && p.chamado_em) || null;
+
+  /* ---------- cliente ---------- */
+  F.estado = async () => {
+    if (!E.demo) return ok(await E.sb.rpc('fila_hoje'));
+    const c = F.naCadeira(D.presencas), eu = D.presencas.find(p => p.cliente_id === EU);
+    return { dia_util: true, aberta: D.config.fechada_dia !== F.dia(), ...D.config,
+      cadeira: c && { servico: c.servico, desde: c.chamado_em },
+      fila: F.esperando(D.presencas).map(p => ({ servico: p.servico, eu: p.cliente_id === EU })),
+      eu: eu ? { status: eu.status, servico: eu.servico, chamado: !!eu.chamado_em } : null };
+  };
+  F.entrar = async servico => {
+    if (!E.demo) return ok(await E.sb.rpc('entrar_na_fila', { p_servico: servico }));
+    D.presencas = D.presencas.filter(p => p.cliente_id !== EU);
+    D.presencas.push({ id: Date.now(), cliente_id: EU, servico, status: 'confirmado', aceito: true, chamado_em: null, criado_em: new Date().toISOString() });
+  };
+  F.sair = async () => {
+    if (!E.demo) return ok(await E.sb.rpc('sair_da_fila'));
+    D.presencas = D.presencas.filter(p => p.cliente_id !== EU);
+  };
+
+  /* ---------- barbeiro ---------- */
+  F.painel = async () => {
+    if (E.demo) return { lista: D.presencas, config: D.config };
+    const [l, c] = await Promise.all([
+      E.sb.from('presencas').select('*').eq('dia', F.dia()).order('criado_em'),
+      E.sb.from('fila_config').select('*').eq('id', 1).single()
+    ]);
+    return { lista: ok(l), config: ok(c) };
+  };
+  F.chamar = async () => {
+    if (!E.demo) return ok(await E.sb.rpc('fila_chamar'));
+    if (F.naCadeira(D.presencas)) return;
+    const p = F.esperando(D.presencas)[0]; if (p) p.chamado_em = new Date().toISOString();
+  };
+  F.concluir = async (p, resultado, tipo, servico) => {
+    if (!E.demo) return ok(await E.sb.rpc('fila_concluir', { p_id: p.id, p_resultado: resultado, p_tipo: tipo || null, p_servico: servico || null }));
+    p.status = resultado;
+    if (resultado === 'atendido' && p.cliente_id) D.usos.unshift({ id: D.seq++, cliente_id: p.cliente_id, tipo, servico, data: new Date().toISOString() });
+    await F.chamar();
+  };
+  F.subir = async p => {
+    if (!E.demo) return ok(await E.sb.rpc('fila_subir', { p_id: p.id }));
+    const l = F.esperando(D.presencas), i = l.indexOf(p);
+    if (i > 0) [l[i - 1].criado_em, p.criado_em] = [p.criado_em, l[i - 1].criado_em];
+  };
+  F.mudar = async (p, dados) => {
+    if (E.demo) Object.assign(p, dados);
+    else ok(await E.sb.from('presencas').update(dados).eq('id', p.id));
+  };
+  /* quem = { cliente_id } ou { nome } (chegou sem cadastro) */
+  F.colocar = async (quem, servico) => {
+    const novo = { ...quem, dia: F.dia(), servico, status: 'confirmado', aceito: true, chamado_em: null, criado_em: new Date().toISOString() };
+    if (E.demo) { if (quem.cliente_id) D.presencas = D.presencas.filter(p => p.cliente_id !== quem.cliente_id); D.presencas.push({ id: Date.now(), ...novo }); return; }
+    ok(await (quem.cliente_id ? E.sb.from('presencas').upsert(novo, { onConflict: 'cliente_id,dia' }) : E.sb.from('presencas').insert(novo)));
+  };
+  F.config = async dados => {
+    if (E.demo) Object.assign(D.config, dados);
+    else ok(await E.sb.from('fila_config').update(dados).eq('id', 1));
+  };
+
+  /* chama fn quando a fila anda: na hora pelo Supabase, e a cada 15 s como garantia.
+     Devolve uma função que para de ouvir. */
+  F.aoVivo = fn => {
+    let fila = Promise.resolve(), espera = false;
+    const vai = () => { if (espera) return; espera = true; fila = fila.then(() => { espera = false; return fn(); }).catch(() => {}); };
+    const t = setInterval(() => { if (!document.hidden) vai(); }, 15000);
+    const volta = () => { if (!document.hidden) vai(); };
+    document.addEventListener('visibilitychange', volta);
+    const canal = E.demo ? null : E.sb.channel('fila').on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'fila_config' }, vai).subscribe();
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', volta); if (canal) E.sb.removeChannel(canal); };
+  };
+})();
