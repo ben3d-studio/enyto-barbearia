@@ -54,6 +54,7 @@
 .serv input{width:20px;height:20px;min-height:0;padding:0;flex:none;accent-color:var(--g)}
 .serv span{flex:1}
 .serv small{display:block;font-weight:400;color:var(--mute);font-size:14px}
+.serv s{font-weight:500;font-size:14px;color:var(--mute);margin-right:4px}
 .serv b{font:800 17px Montserrat,sans-serif;color:var(--g);text-align:right}
 .bilhete{--x:42%;flex:1 1 100%;display:grid;grid-template-columns:var(--x) minmax(0,1fr);background:var(--g);color:#04140a;border-radius:20px;
   -webkit-mask:radial-gradient(circle 12px at var(--x) 0,#0000 96%,#000) top/100% 51% no-repeat,radial-gradient(circle 12px at var(--x) 100%,#0000 96%,#000) bottom/100% 51% no-repeat;
@@ -102,7 +103,7 @@
   <!-- entrar / cadastrar -->
   <section class="auth anim" id="vAuth">
     <h1>Área do cliente</h1>
-    <p class="mute" style="margin:0">Entre na fila da noite, acompanhe a sua vez ao vivo, veja quantos atendimentos do plano já usou no mês e veja seu histórico.</p>
+    <p class="mute" style="margin:0">Primeiro faça seu cadastro, só na primeira vez. Depois é só entrar, escolher o serviço e pegar seu lugar na fila.</p>
     <div class="tabs" role="tablist">
       <button type="button" role="tab" id="tEntrar" aria-selected="true">Entrar</button>
       <button type="button" role="tab" id="tCad" aria-selected="false">Criar cadastro</button>
@@ -185,7 +186,7 @@
 
   /* ---------- fila da noite, ao vivo ---------- */
   const F = E.fila, titulo = document.title;
-  let cliAtual = null, coberto = [], escolha = 'corte', erroFila = '', eraVez = null, parar = null;
+  let cliAtual = null, coberto = [], escolha = 'corte', mexeu = false, erroFila = '', eraVez = null, parar = null;
   async function renderLista() {
     let st;
     try { st = await F.estado(); } catch (e) {
@@ -205,10 +206,18 @@
   let novoAte = 0;
   const barras = n => { let h = '', x = 0, r = n * 7919 + 13; while (x < 96) { r = (r * 1103515245 + 12345) % 2147483648; const w = 1 + (r >> 8) % 3; h += `M${x} 0h${w}v10h-${w}z`; x += w + 1 + (r >> 12) % 2; } return `<svg class="barras" viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true"><path fill="currentColor" d="${h}"/></svg>`; };
   const bilhete = (eu, lugar) => `<div class="bilhete ${Date.now() < novoAte ? 'sai' : ''}"><div><span>Sua senha</span><b class="num">${F.senha(eu.senha) || '•'}</b>${lugar ? `<span><strong>${lugar}º da fila</strong></span>` : ''}</div>
-    <div><b class="quem">${E.esc(cliAtual.nome || 'Cliente')}${F.club(cliAtual) ? F.COROA : ''}</b><span>${E.esc(F.SERV[eu.servico] || 'Atendimento')}</span>${barras(eu.senha || 0)}</div></div>`;
+    <div><b class="quem">${E.esc(cliAtual.nome || 'Cliente')}${F.club(cliAtual) ? F.COROA : ''}</b><span>${E.esc(F.oQue(eu))}${eu.pessoas > 1 ? ` · ${F.pessoas(eu.pessoas)}` : ''}</span>${eu.valor != null ? `<span><strong>${F.reais(eu.valor)}</strong></span>` : ''}${barras(eu.senha || 0)}</div></div>`;
+  /* preço acertado com este cliente: já vem marcado */
+  let temCombinado = false;
+  const marcado = () => temCombinado && !mexeu ? 'combinado' : escolha === 'combinado' && !temCombinado ? 'corte' : escolha;
+  const combinado = k => {
+    if (!k) return '';
+    const cheio = F.VALOR[k.servico] * k.pessoas;
+    return `<label><input type="radio" name="servico" id="sv-combinado" value="combinado" ${marcado() === 'combinado' ? 'checked' : ''}><span>${E.esc(k.descricao)}<small>${k.pessoas > 1 ? `${F.pessoas(k.pessoas)}, ` : ''}cerca de ${F.dur(k.minutos)}</small></span><b>${cheio > k.valor ? `<s>${F.reais(cheio)}</s> ` : ''}${F.reais(k.valor)}</b></label>`;
+  };
   /* da cadeira até você; com muita gente, resume o meio */
   function trilha(st, i) {
-    const ponto = p => `<li><i>${F.senha(p.senha) || '•'}</i>${p.club ? `<span>${F.COROA}</span>` : ''}</li>`;
+    const ponto = p => `<li><i>${F.senha(p.senha) || '•'}</i>${p.club || p.pessoas > 1 ? `<span>${p.pessoas > 1 ? F.pessoas(p.pessoas) : ''}${p.club ? F.COROA : ''}</span>` : ''}</li>`;
     const meio = st.fila.slice(0, i), corta = meio.length > 3;
     return `<ol class="trilha" aria-label="Fila até você"><li class="${st.cadeira ? 'on' : ''}"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3v9h10M7 12l-1 4h12v-6M12 16v5M8 21h8"/></svg></i>${st.cadeira ? F.senha(st.cadeira.senha) || 'Cadeira' : 'Livre'}</li>${(corta ? meio.slice(0, 1) : meio).map(ponto).join('')}${corta ? `<li><i>+${meio.length - 2}</i></li>${ponto(meio[meio.length - 1])}` : ''}<li class="eu"><i>${F.senha(st.fila[i].senha) || '•'}</i>Você</li></ol>`;
   }
@@ -219,9 +228,9 @@
     if (eu && eu.status === 'recusado') return `<div class="hoje"><div><h2>Hoje não vai dar</h2><p>O barbeiro não vai conseguir te atender hoje. Fale com a gente no WhatsApp para combinar outro dia.</p></div><a class="btn" target="_blank" rel="noopener" href="${E.wa(`Olá! Sou ${cliAtual.nome}. Vi que hoje não vai dar, qual outro dia fica bom?`)}">Falar no WhatsApp</a></div>`;
     const i = st.fila.findIndex(p => p.eu);
     if (i >= 0) {
-      const frente = i + (st.cadeira ? 1 : 0), prev = F.previsao(F.minutos(st, st.cadeira, st.fila.slice(0, i)), !!st.cadeira);
+      const naFrente = F.gente(st.fila.slice(0, i)), frente = naFrente + (st.cadeira ? st.cadeira.pessoas || 1 : 0), prev = F.previsao(F.minutos(st, st.cadeira, st.fila.slice(0, i)), !!st.cadeira);
       const nota = i ? 'Pode esperar onde quiser. Esta tela atualiza sozinha.' : F.antesDeAbrir() && !st.cadeira ? `Você é o próximo. O atendimento começa às ${E.HORA}.` : 'Você é o próximo. Pode vir chegando e deixe esta tela aberta para ver a chamada.';
-      return `<div class="hoje ok">${bilhete(eu, i + 1)}
+      return `<div class="hoje ok">${bilhete(eu, naFrente + 1)}
         <div class="frente"><span>Na sua frente</span><b>${F.pessoas(frente)}</b></div>
         <div class="frente q"><span>${prev.t[0].toUpperCase() + prev.t.slice(1)}</span><b>${prev.v}</b></div>
         ${trilha(st, i)}
@@ -230,10 +239,12 @@
     }
     if (!st.dia_util) return `<div class="hoje"><div><h2>Fila da noite</h2><p>A fila abre de segunda a sexta. O atendimento é a partir das ${E.HORA}, por ordem de chegada na fila.</p></div></div>`;
     if (!st.aberta) return `<div class="hoje"><div><h2>A fila de hoje está fechada</h2><p>Não estamos recebendo mais ninguém hoje. Amanhã ela abre de novo, se for dia de semana.</p></div></div>`;
-    const frente = st.fila.slice(0, st.entrada ?? st.fila.length), n = frente.length + (st.cadeira ? 1 : 0), prev = F.previsao(F.minutos(st, st.cadeira, frente), !!st.cadeira);
+    const frente = st.fila.slice(0, st.entrada ?? st.fila.length), n = F.gente(frente) + (st.cadeira ? st.cadeira.pessoas || 1 : 0), prev = F.previsao(F.minutos(st, st.cadeira, frente), !!st.cadeira);
     const pref = F.club(cliAtual) && st.fila.length > frente.length ? ' Assinante entra na frente dos avulsos.' : '';
+    temCombinado = !!st.combinado;
+    const sel = marcado();
     return `<div class="hoje"><div><h2>O que vai fazer hoje?</h2><p>${eu && eu.status === 'faltou' ? 'Chamamos e você não estava. Se já chegou, entre de novo. ' : ''}${n ? `<strong>${F.pessoas(n)}</strong> na sua frente, ${prev.t} <strong>${prev.v}</strong>.` : `Ninguém na sua frente. Atendimento a partir das ${E.HORA}.`}${pref}</p></div>
-      <form id="fFila"><fieldset class="serv" aria-label="Serviço">${Object.keys(F.SERV).map(k => `<label><input type="radio" name="servico" id="sv-${k}" value="${k}" ${escolha === k ? 'checked' : ''}><span>${F.SERV[k]}<small>cerca de ${F.dur(st['min_' + k])}</small></span><b>${coberto.includes(k) ? 'No seu plano' : F.PRECO[k]}</b></label>`).join('')}</fieldset>
+      <form id="fFila"><fieldset class="serv" aria-label="Serviço">${combinado(st.combinado)}${Object.keys(F.SERV).map(k => `<label><input type="radio" name="servico" id="sv-${k}" value="${k}" ${sel === k ? 'checked' : ''}><span>${F.SERV[k]}<small>cerca de ${F.dur(st['min_' + k])}</small></span><b>${coberto.includes(k) ? 'No seu plano' : F.PRECO[k]}</b></label>`).join('')}</fieldset>
       <button class="btn vou" id="bVou" type="submit">Entrar na fila</button></form>${erro()}</div>`;
   }
   const erro = () => erroFila ? `<p class="msg err" style="flex:1 1 100%">${E.esc(erroFila)}</p>` : '';
@@ -244,10 +255,10 @@
   }
   $('boxLista').addEventListener('change', e => {
     if (e.target.name !== 'servico') return;
-    escolha = e.target.value;
+    escolha = e.target.value; mexeu = true;
     $('boxLista').dataset.h = '';
   });
-  $('boxLista').addEventListener('submit', e => { e.preventDefault(); agir($('bVou'), async () => { await F.entrar(escolha); novoAte = Date.now() + 1500; }); });
+  $('boxLista').addEventListener('submit', e => { e.preventDefault(); agir($('bVou'), async () => { const s = marcado(); await (s === 'combinado' ? F.entrarCombinado() : F.entrar(s)); novoAte = Date.now() + 1500; }); });
   $('boxLista').addEventListener('click', e => { if (e.target.id === 'bSair') agir(e.target, F.sair); });
 
   function render(cli, usos) {
@@ -346,6 +357,7 @@
 
   $('sair').onclick = async () => { if (parar) { parar(); parar = null; } eraVez = null; document.title = titulo; $('boxLista').innerHTML = ''; $('boxLista').dataset.h = ''; if (!E.demo) await E.sb.auth.signOut(); $('sair').classList.add('hide'); show('vAuth'); };
 
+  if (location.hash === '#cadastro') setModo('cad');   // link do site para quem é novo
   if (E.demo) show('vAuth');
   else {
     E.sb.auth.onAuthStateChange(ev => { if (ev === 'PASSWORD_RECOVERY') show('vNova'); });

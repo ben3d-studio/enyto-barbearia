@@ -10,6 +10,7 @@
 | `js/config.js` | **O único arquivo que você precisa editar**: WhatsApp, Instagram e as chaves do Supabase |
 | `supabase/banco.sql` | Cria o banco de dados (rodar uma vez) |
 | `supabase/fila.sql` | Acrescenta a fila online ao banco (rodar depois do `banco.sql`) |
+| `supabase/combinados.sql` | Preço combinado por cliente (rodar depois do `fila.sql`) |
 | `google-agenda/Codigo.gs` | Manda a lista da noite para o Google Agenda da barbearia |
 
 Enquanto o `config.js` estiver sem as chaves do Supabase, a área do cliente e o painel abrem em **modo demonstração**, com clientes de exemplo.
@@ -71,6 +72,8 @@ O link do painel (`admin.html`) aparece dentro de cada evento.
 - **Cliente com cadastro:** de segunda a sexta, entra em `cliente.html`, escolhe o serviço e toca em **Entrar na fila**. Recebe um bilhete com a senha do dia (não muda se a ordem mudar) e vê quantos estão na frente e a espera, tudo ao vivo. A tela fica verde quando chega a vez.
 - **Cliente sem cadastro:** manda pelo WhatsApp ou chega na hora. No painel, escreva o nome em **Chegou sem cadastro** e toque em **Colocar na fila**.
 - **Você:** toque em **Chamar agora** para começar e, a cada corte, em **Finalizar e chamar o próximo**. Se o cliente tem plano que cobre o serviço, já desconta dos 4 do mês; se não, registra como avulso. **Não apareceu** pula a pessoa, **Subir** e **Descer** mudam a ordem e **Fechar a fila** para de receber gente só naquele dia.
+- **Dados do cliente:** em **Editar dados** você corrige nome e WhatsApp, vê o e-mail do cadastro e envia o link de nova senha.
+- **Preço combinado:** no cartão do cliente, toque em **Preço combinado** e preencha o que é, quantas pessoas, valor total e tempo total. Ex.: a mãe entra na fila uma vez para os dois filhos e já vê o valor acertado.
 - **Preferência:** assinante com plano ativo entra na frente dos avulsos, atrás dos outros assinantes. A ordem que você mudar no painel vale mais.
 - **Tempo de cada serviço:** ajuste no painel. A espera que o cliente vê sai daí. A noite vai até as 4h, então a fila não some à meia-noite.
 - **Assinatura:** o cliente paga pela InfinitePay. Depois do pagamento, no painel, toque em **Ativar plano**, escolha o plano e a data de adesão. O ciclo renova sozinho no mesmo dia de cada mês. Se o pagamento parar, desmarque **Assinatura ativa**.
