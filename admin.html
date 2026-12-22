@@ -27,12 +27,19 @@ main{max-width:1240px}
 .bar{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:16px}
 .bar input{flex:1 1 240px}
 .bar .tabs{flex:0 1 380px}
-.lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:14px}
-.cli{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px;display:grid;gap:12px;transition:border-color .3s,transform .3s}
+.lista{display:grid;gap:8px}
+.cli{background:var(--card);border:1px solid var(--line);border-radius:16px;transition:border-color .3s,transform .3s}
+.cli:has([aria-expanded=true]){border-color:var(--lv)}
 .cli.flash{border-color:var(--g);transform:scale(1.01)}
-.cli header{display:flex;gap:12px;align-items:start;justify-content:space-between}
-.cli h3{font-size:18px;font-weight:800}
-.cli .tel{font-size:14px;color:var(--mute)}
+.cli h3{margin:0;font-weight:inherit;line-height:1.3}
+.linha{display:flex;align-items:center;gap:10px 12px;width:100%;min-height:60px;padding:10px 14px;border:0;border-radius:16px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.linha .q{flex:1;min-width:0;font:800 16px/1.3 Montserrat,sans-serif;overflow-wrap:anywhere}
+.linha small{display:block;font:400 14px/1.4 Inter,sans-serif;color:var(--mute)}
+.linha .seta{flex:none;width:22px;height:22px;color:var(--mute);transition:transform .2s}
+.linha[aria-expanded=true] .seta{transform:rotate(180deg);color:var(--g)}
+.linha:hover .seta{color:var(--g)}
+.linha:focus-visible{outline:2px solid var(--g);outline-offset:-2px}
+.mais{display:grid;gap:12px;padding:12px 14px 16px;margin:0 2px;border-top:1px solid var(--line)}
 .chip{flex:none;font:700 12px Montserrat,sans-serif;border-radius:999px;padding:5px 10px;background:var(--trilho);color:var(--mute);white-space:nowrap}
 .chip.on{background:var(--gd);color:var(--g)}
 .chip.full{background:var(--amf);color:var(--am)}
@@ -53,11 +60,12 @@ main{max-width:1240px}
 .noite h2{font-size:clamp(22px,3vw,28px);font-weight:800;margin-bottom:4px}
 .noite ol{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:8px}
 .noite li{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;background:rgb(var(--bgc)/.55);border:1px solid var(--line);border-radius:16px;padding:10px 14px}
-.noite li.feito{opacity:.55}
-.noite .n{font:900 24px Montserrat,sans-serif;color:var(--g);width:40px;flex:none}
+.noite .n{font:900 22px Montserrat,sans-serif;color:var(--g);width:34px;flex:none}
 .noite .nm{flex:1 1 160px;font-weight:600}
 .noite .nm small{display:block;font-weight:400;color:var(--mute);font-size:14px}
 .noite li .conf{flex-basis:100%;border:0;padding:0}
+#noite li{display:block;padding:0}
+#noite li:has([aria-expanded=true]){border-color:var(--lv)}
 .cab{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between}
 .agora{display:flex;flex-wrap:wrap;gap:14px 20px;align-items:center;margin-top:16px;padding:18px 20px;border-radius:18px;background:rgb(var(--bgc)/.55);border:1.5px solid var(--g)}
 .agora>div:first-child{flex:1 1 220px}
@@ -122,8 +130,6 @@ main{max-width:1240px}
 .fhis small{display:block;color:var(--mute)}.fhis .pg b{color:var(--g)}
 .fsenha{font:800 30px/1.2 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em;color:var(--g);user-select:all}
 .btn.perigo{background:#b3261e;color:#fff}
-.cli h3 button{all:unset;cursor:pointer;text-decoration:underline;text-decoration-color:var(--lv);text-underline-offset:4px}
-.cli h3 button:focus-visible{outline:2px solid var(--g);outline-offset:3px}
 .vazio{grid-column:1/-1;text-align:center;color:var(--mute);padding:40px 0}
 </style>
 </head>
@@ -280,6 +286,9 @@ main{max-width:1240px}
   const usouHoje = c => usos.some(u => u.cliente_id === c.id && u.tipo === 'plano' && F.iso(new Date(new Date(u.data) - 4 * 36e5)) === F.dia());
   const acordo = c => (combinados || []).find(x => x.cliente_id === c.id);
   const detalhe = (c, p) => { const { P, usados } = info(c); return `${p.senha ? `Senha ${F.senha(p.senha)} · ` : ''}${p.descricao || F.SERV[p.servico] || 'Serviço a combinar'}${p.pessoas > 1 ? ` · ${F.pessoas(p.pessoas)}` : ''}${p.valor != null ? ` · ${F.reais(p.valor)}` : ''} · ${P ? `Enyto Club ${susp(c) ? 'em atraso' : `${usados}/${P.limite}`}` : c.semCadastro ? 'sem cadastro' : 'avulso'}${p.cliente_id && !(p.dia > F.dia()) ? pagoHoje(p) : ''}`; };
+  /* linha que abre as opções, uma por vez: na fila de hoje e na lista de clientes */
+  const SETA = '<svg class="seta" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+  let naFilaAberto = null, expandido = null;
   function renderNoite() {
     if (!config) { $('noite').innerHTML = '<h2>Fila de hoje</h2><span class="mute">Não foi possível carregar a fila.</span>'; return; }
     const l = F.esperando(lista), cad = F.naCadeira(lista), feitos = lista.filter(p => p.status === 'atendido').length;
@@ -299,7 +308,9 @@ main{max-width:1240px}
     else h += '<p class="mute" style="margin:14px 0 0">Ninguém na fila. Quem entrar pelo celular aparece aqui na hora.</p>';
     if (l.length) h += `<ol>${l.map((p, i) => {
       const c = dono(p), prev = F.previsao(F.minutos(config, cad && { servico: cad.servico, minutos: cad.minutos, desde: cad.chamado_em }, l.slice(0, i).filter(x => F.vale(x, config))), !!cad);
-      return `<li><span class="n">${i + 1}º</span><span class="nm">${E.esc(c.nome)}${F.club(c) ? F.COROA : ''}<small>${E.esc(detalhe(c, p))} · ${prev.t} ${prev.v}${c.telefone ? ' · ' + E.esc(c.telefone) : ''}${espera(p) ? ' · <b style="color:var(--am)">ainda não confirmou</b>' : ''}</small></span>${espera(p) ? `<button class="btn sm" data-a="vem" data-p="${E.esc(p.id)}">Ele vem</button>${lembrar(c)}` : ''}${i ? `<button class="btn ghost sm" data-a="subir" data-p="${E.esc(p.id)}" aria-label="Subir ${E.esc(c.nome)}">Subir</button>` : ''}${i < l.length - 1 ? `<button class="btn ghost sm" data-a="descer" data-p="${E.esc(p.id)}" aria-label="Descer ${E.esc(c.nome)}">Descer</button>` : ''}<button class="btn ghost sm" data-a="tirar" data-p="${E.esc(p.id)}" aria-label="Tirar ${E.esc(c.nome)}">Tirar</button></li>`;
+      const abre = naFilaAberto === p.id, id = E.esc(p.id), nome = E.esc(c.nome);
+      return `<li><button class="linha" type="button" data-a="abreFila" data-p="${id}" aria-expanded="${abre}"><span class="n">${i + 1}º</span><span class="q">${nome}${F.club(c) ? F.COROA : ''}<small>${p.senha ? `Senha ${F.senha(p.senha)} · ` : ''}${E.esc(F.oQue(p))}${p.pessoas > 1 ? ` · ${F.pessoas(p.pessoas)}` : ''} · ${prev.t.split(' ')[0]} ${prev.v}${espera(p) ? ' · <b style="color:var(--am)">sem confirmar</b>' : ''}</small></span>${SETA}</button>${abre ? `<div class="mais"><div class="ren">${E.esc(detalhe(c, p))} · ${prev.t} ${prev.v}${c.telefone ? ' · ' + E.esc(c.telefone) : ''}</div>
+        <div class="acts">${espera(p) ? `<button class="btn sm" data-a="vem" data-p="${id}">Ele vem</button>${lembrar(c)}` : ''}${i ? `<button class="btn ghost sm" data-a="subir" data-p="${id}">Subir</button>` : ''}${i < l.length - 1 ? `<button class="btn ghost sm" data-a="descer" data-p="${id}">Descer</button>` : ''}<button class="btn ghost sm" data-a="tirar" data-p="${id}">Tirar da fila</button></div></div>` : ''}</li>`;
     }).join('')}</ol>`;
     if (fora.length) h += `<div class="fora"><span class="mute">Saíram da fila:</span>${fora.map(p => `<button class="btn ghost sm" data-a="voltar" data-p="${E.esc(p.id)}">Pôr ${E.esc(dono(p).nome.split(' ')[0])} de volta</button>`).join('')}</div>`;
     if ($('noite').dataset.h !== h) { $('noite').innerHTML = h; $('noite').dataset.h = h; }
@@ -434,17 +445,19 @@ main{max-width:1240px}
     return `<span class="chip ${P ? (F.situacao(c) !== 'ok' || cheio ? 'full' : 'on') : ''}">${F.situacao(c) === 'pausada' ? 'Pausada' : P ? (susp(c) ? 'Em atraso' : F.situacao(c) === 'aberta' ? 'Vencida' : cheio ? 'Plano completo' : P.nome.replace('Plano ', '')) : 'Avulso'}</span>`;
   };
   function card(c) {
-    if (c.desativado_em) return `<article class="cli" id="c-${E.esc(c.id)}"><header><div><h3>${E.esc(c.nome || 'Sem nome')}</h3><div class="tel">${E.esc(c.telefone || 'sem telefone')}</div></div><span class="chip full">Desativado</span></header><div class="acts"><button class="btn sm" data-a="ficha" data-id="${E.esc(c.id)}">Ver ficha</button></div></article>`;
     const { P, meus, ci, usados } = info(c);
     const lim = P ? P.limite : 0, cheio = P && usados >= lim;
     const ult = meus[0];
-    let h = `<article class="cli" id="c-${E.esc(c.id)}"><header><div><h3><button type="button" data-a="ficha" data-id="${E.esc(c.id)}">${E.esc(c.nome || 'Sem nome')}</button>${F.club(c) ? F.COROA : ''}</h3><div class="tel">${E.esc(c.telefone || 'sem telefone')}${c.nascimento ? ` · faz aniversário em ${c.nascimento.slice(8, 10)}/${c.nascimento.slice(5, 7)}` : ''}</div></div>
-      ${chip(c)}</header>`;
+    const off = !!c.desativado_em, st = off ? null : cartao(c), abre = expandido === c.id;
+    const resumo = off ? (c.telefone || 'sem telefone') : P ? `${usados} de ${lim} usados` : ult ? `Última visita em ${E.fmtData(ult.data)}` : 'Sem visita nos últimos 70 dias';
+    let h = `<article class="cli" id="c-${E.esc(c.id)}"><h3><button class="linha" type="button" data-a="abre" data-id="${E.esc(c.id)}" aria-expanded="${abre}"><span class="q">${E.esc(c.nome || 'Sem nome')}${!off && F.club(c) ? F.COROA : ''}<small>${E.esc(resumo)}${st && st.pronto ? ' · prêmio pronto' : ''}</small></span>${off ? '<span class="chip full">Desativado</span>' : chip(c)}${SETA}</button></h3>`;
+    if (!abre) return h + '</article>';
+    h += '<div class="mais">';
+    if (off) return h + `<div class="acts"><button class="btn sm" data-a="ficha" data-id="${E.esc(c.id)}">Ver ficha</button></div></div></article>`;
+    h += `<div class="ren">${E.esc(c.telefone || 'sem telefone')}${c.nascimento ? ` · faz aniversário em ${c.nascimento.slice(8, 10)}/${c.nascimento.slice(5, 7)}` : ''}</div>`;
     if (P) h += `<div class="uso"><b>${usados}<small>/${lim}</small></b><div class="dots">${Array.from({ length: lim }, (_, i) => `<i class="${i < usados ? 'u' : ''}"></i>`).join('')}</div></div>
       <div class="ren">Ciclo de ${E.fmtData(ci.de)} · renova em ${E.fmtData(ci.ate)}</div>
       <div class="ren">Desde ${E.fmtData(c.inicio)}${c.pago_ate ? ` · ${F.situacao(c) === 'ok' ? `pago até ${E.fmtData(F.soma(c.pago_ate, -1))}` : `venceu em ${E.fmtData(c.pago_ate)}`}` : 'pago_ate' in c ? ' · pagamento sem controle: abra <b>Plano</b> e salve' : ''}${!aceites ? '' : A.aceitou(aceites, c.id, c.plano) ? ` · regulamento aceito em ${E.fmtData(A.aceitou(aceites, c.id, c.plano).criado_em)}` : ' · ainda não aceitou o regulamento'}</div>`;
-    else h += `<div class="ren">${meus.length ? `Última visita em ${E.fmtData(meus[0].data)}` : 'Nenhuma visita nos últimos 70 dias'}</div>`;
-    const st = cartao(c);
     if (st) h += L.linha(fid.cfg, st, c.id);
     const k = acordo(c);
     if (k) h += `<div class="ren">Combinado: <b style="color:var(--ink)">${E.esc(k.descricao)} · ${k.pessoas > 1 ? F.pessoas(k.pessoas) + ' · ' : ''}${F.reais(k.valor)}</b></div>`;
@@ -458,7 +471,7 @@ main{max-width:1240px}
     if (ult) h += `<button class="btn ghost sm" data-a="desfazer" data-id="${E.esc(c.id)}" title="Apaga o último registro">Desfazer último</button>`;
     h += `</div>`;
     if (aberto && aberto.id === c.id && aberto.tipo !== 'fim') h += aberto.tipo === 'editar' ? editor(c) : aberto.tipo === 'repete' ? repete(c) : aberto.tipo === 'acordo' ? editorAcordo(c) : aberto.tipo === 'porLista' ? escolhaFila(c) : escolhaAvulso(c);
-    return h + `</article>`;
+    return h + `</div></article>`;
   }
 
   const temPago = () => clientes.some(c => 'pago_ate' in c);   // o assinatura.sql já rodou
@@ -533,6 +546,7 @@ main{max-width:1240px}
     const b = e.target.closest('button[data-a]'); if (!b) return;
     const a = b.dataset.a, c = clientes.find(x => x.id === b.dataset.id);
     if (a === 'fechar') { aberto = null; return render(); }
+    if (a === 'abre') { expandido = expandido === c.id ? null : c.id; aberto = null; render(); return $('c-' + c.id).querySelector('.linha').focus({ preventScroll: true }); }
     if (a === 'ficha') { location.hash = 'cliente=' + c.id; return; }
     if (a === 'voltarLista') return fechaFicha();
     if (a === 'fichaTudo') { ficha.tudo = true; return renderFicha(); }
@@ -540,6 +554,7 @@ main{max-width:1240px}
     if (a === 'desativarSim' || a === 'reativar') { const sim = a !== 'reativar'; return mexer(b, async () => { await K.desativar(c, sim); ficha.confirma = null; }, () => sim ? 'Cadastro desativado' : 'Cadastro reativado'); }
     if (a === 'excluirSim') return mexer(b, async () => { await K.excluir(c); fechaFicha(); }, () => `Cadastro de ${c.nome || 'sem nome'} excluído`);
     const p = b.dataset.p ? lista.find(x => String(x.id) === b.dataset.p) : F.naCadeira(lista);
+    if (a === 'abreFila') { naFilaAberto = naFilaAberto === p.id ? null : p.id; renderNoite(); return $('noite').querySelector(`.linha[data-p="${b.dataset.p}"]`).focus({ preventScroll: true }); }
     if (a === 'chamar') return mexer(b, F.chamar, chamado);
     if (a === 'msgFecha' || (a === 'noite' && b.dataset.s === 'msg')) { msgDia = a === 'noite' ? b.dataset.d : null; renderDias(); if (msgDia) $('msgTexto').focus(); return; }
     if (a === 'noite') { const s = b.dataset.s; return mexer(b, () => F.fecharNoite(b.dataset.d, s || null), () => `${F.dm(b.dataset.d)}: ${s === 'folga' ? 'você não atende' : s ? 'fechada para novos' : 'aberta'}`); }
