@@ -23,6 +23,11 @@
   /* a noite vai até as 4h, igual a dia_da_fila() no banco */
   F.dia = () => { const d = new Date(Date.now() - 4 * 36e5); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
   F.antesDeAbrir = () => { const h = new Date().getHours(); return h >= 4 && h < F.ABRE; };
+  /* quem reservou a noite e não confirmou perde o lugar às 20h, igual a fila_agora() no banco */
+  F.vale = (p, cfg) => p.aceito !== false || !cfg.confirmar_no_dia || F.antesDeAbrir();
+  const SEM = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+  F.semana = iso => SEM[new Date(iso + 'T12:00').getDay()];
+  F.dm = iso => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
   F.pessoas = n => n === 1 ? '1 pessoa' : `${n} pessoas`;
   F.dur = m => { m = Math.ceil(m / 5) * 5; return m < 60 ? `${m} min` : `${Math.floor(m / 60)}h${m % 60 ? pad(m % 60) : ''}`; };
 
@@ -48,6 +53,14 @@
     D.pagamentos = [{ id: 1, cliente_id: 'd4', tipo: 'combo', valor: 50, status: 'aberto', criado_em: new Date(Date.now() - 40 * 6e4).toISOString() }];
     D.clientes.forEach(c => { c.pago_ate = c.inicio ? F.proximo(c.inicio, F.dia()) : null; });
     D.senha = 3;
+    Object.assign(D.config, { confirmar_no_dia: true, antecedencia: 15 });
+    const util = Array.from({ length: 15 }, (_, i) => F.soma(F.dia(), i + 1)).filter(d => !['sáb', 'dom'].includes(F.semana(d)));
+    D.noites = [{ dia: util[2], situacao: 'folga' }];
+    D.futuras = [
+      { id: 201, dia: util[0], senha: 1, ordem: 1, cliente_id: 'd3', servico: 'corte', status: 'confirmado', aceito: false },
+      { id: 202, dia: util[5], senha: 1, ordem: 1, cliente_id: 'd2', servico: 'corte', status: 'confirmado', aceito: false },
+      { id: 203, dia: util[5], senha: 2, ordem: 2, cliente_id: 'd4', servico: 'corte', descricao: 'Corte dos gêmeos', pessoas: 2, valor: 60, minutos: 30, status: 'confirmado', aceito: false }
+    ];
     D.presencas = [
       { id: 101, senha: 1, ordem: 101, cliente_id: 'd4', servico: 'combo', status: 'confirmado', aceito: true, chamado_em: new Date(Date.now() - 22 * 6e4).toISOString(), criado_em: new Date(Date.now() - 3 * 36e5).toISOString() },
       { id: 102, senha: 2, ordem: 102, cliente_id: 'd2', servico: 'corte', status: 'confirmado', aceito: true, chamado_em: null, criado_em: new Date(Date.now() - 2 * 36e5).toISOString() },
@@ -188,11 +201,30 @@
       fila: F.esperando(D.presencas).map(p => ({ servico: p.servico, senha: p.senha, pessoas: p.pessoas, minutos: p.minutos, eu: p.cliente_id === EU, club: clubDemo(p) })),
       entrada: entradaDemo(F.esperando(D.presencas), clubDemo({ cliente_id: EU })),
       combinado: D.combinados.find(x => x.cliente_id === EU) || null,
-      eu: eu ? { status: eu.status, servico: eu.servico, senha: eu.senha, descricao: eu.descricao, pessoas: eu.pessoas, valor: eu.valor, chamado: !!eu.chamado_em } : null };
+      folga: false,
+      noites: Array.from({ length: D.config.antecedencia }, (_, i) => F.soma(F.dia(), i + 1)).filter(d => !['sáb', 'dom'].includes(F.semana(d)))
+        .map(d => ({ dia: d, situacao: (D.noites.find(n => n.dia === d) || {}).situacao || null, pessoas: F.gente(D.futuras.filter(p => p.dia === d)) })),
+      reservas: D.futuras.filter(p => p.cliente_id === EU).map(p => ({ ...p, frente: F.gente(D.futuras.filter(o => o.dia === p.dia && o.ordem < p.ordem)) })),
+      eu: eu ? { aceito: eu.aceito, status: eu.status, servico: eu.servico, senha: eu.senha, descricao: eu.descricao, pessoas: eu.pessoas, valor: eu.valor, chamado: !!eu.chamado_em } : null };
   };
   F.entrar = async servico => {
     if (!E.demo) return ok(await E.sb.rpc('entrar_na_fila', { p_servico: servico }));
     porDemo({ cliente_id: EU, servico });
+  };
+  /* outra noite: 'corte', 'combo' ou 'combinado' */
+  F.reservar = async (dia, servico) => {
+    if (!E.demo) return ok(await E.sb.rpc('reservar_noite', { p_dia: dia, p_servico: servico }));
+    const l = D.futuras.filter(p => p.dia === dia).sort(ordem), n = entradaDemo(l, clubDemo({ cliente_id: EU }));
+    const p = { id: Date.now(), dia, senha: l.length + 1, cliente_id: EU, servico, status: 'confirmado', aceito: false, ...(servico === 'combinado' ? D.combinados.find(x => x.cliente_id === EU) : {}) };
+    l.splice(n, 0, p); l.forEach((x, i) => { x.ordem = i; }); D.futuras.push(p);
+  };
+  F.cancelar = async dia => {
+    if (!E.demo) return ok(await E.sb.rpc('cancelar_noite', { p_dia: dia }));
+    D.futuras = D.futuras.filter(p => !(p.dia === dia && p.cliente_id === EU));
+  };
+  F.confirmar = async () => {
+    if (!E.demo) return ok(await E.sb.rpc('confirmar_noite'));
+    D.presencas.find(p => p.cliente_id === EU).aceito = true;
   };
   F.sair = async () => {
     if (!E.demo) return ok(await E.sb.rpc('sair_da_fila'));
@@ -208,10 +240,28 @@
     ]);
     return { lista: ok(l), config: ok(c) };
   };
+  /* próximas noites: quem já está na lista e as datas fechadas. null = o banco ainda não tem (datas.sql) */
+  F.agenda = async () => {
+    if (E.demo) return { noites: D.noites, futuras: D.futuras };
+    const [n, p] = await Promise.all([
+      E.sb.from('noites').select('*').gte('dia', F.dia()).order('dia'),
+      E.sb.from('presencas').select('*').gt('dia', F.dia()).eq('status', 'confirmado').order('ordem')
+    ]);
+    return falta(n.error) ? null : { noites: ok(n), futuras: ok(p) };
+  };
+  /* situacao: 'folga', 'lotada' ou null para abrir de novo */
+  F.fecharNoite = async (dia, situacao) => {
+    if (E.demo) { D.noites = D.noites.filter(n => n.dia !== dia); if (situacao) D.noites.push({ dia, situacao }); return; }
+    ok(await (situacao ? E.sb.from('noites').upsert({ dia, situacao }) : E.sb.from('noites').delete().eq('dia', dia)));
+  };
+  F.tirarNoite = async p => {
+    if (E.demo) D.futuras = D.futuras.filter(x => x !== p);
+    else ok(await E.sb.from('presencas').update({ status: 'recusado' }).eq('id', p.id));
+  };
   F.chamar = async () => {
     if (!E.demo) return ok(await E.sb.rpc('fila_chamar'));
     if (F.naCadeira(D.presencas)) return;
-    const p = F.esperando(D.presencas)[0]; if (p) p.chamado_em = new Date().toISOString();
+    const p = F.esperando(D.presencas).find(x => x.aceito || !D.config.confirmar_no_dia); if (p) p.chamado_em = new Date().toISOString();
   };
   F.concluir = async (p, resultado, tipo, servico) => {
     if (!E.demo) return ok(await E.sb.rpc('fila_concluir', { p_id: p.id, p_resultado: resultado, p_tipo: tipo || null, p_servico: servico || null }));

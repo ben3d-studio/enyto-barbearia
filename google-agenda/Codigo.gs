@@ -3,6 +3,7 @@
  * Cada cliente que entrar na fila vira um evento das 20h às 21h na agenda
  * da barbearia. A cor mostra a situação:
  *   verde   = está na fila
+ *   amarelo = marcou a noite e ainda não confirmou que vem
  *   cinza   = atendido
  * Se o cliente desistir, faltar ou você tirar da fila, o evento some.
  *
@@ -66,7 +67,7 @@ function sincronizar() {
   });
 
   // presenças apagadas (cliente tocou em "Sair da fila"): remove eventos órfãos de hoje em diante
-  const ini = new Date(`${hoje}T00:00:00-03:00`), fim = new Date(ini.getTime() + 8 * 864e5);
+  const ini = new Date(`${hoje}T00:00:00-03:00`), fim = new Date(ini.getTime() + 62 * 864e5);
   agenda.getEvents(ini, fim).forEach(ev => {
     if (ev.getTag('enyto') === '1' && !vivos.has(ev.getId())) ev.deleteEvent();
   });

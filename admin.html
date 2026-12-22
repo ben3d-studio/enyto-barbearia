@@ -74,6 +74,14 @@ main{max-width:1240px}
 .boxfid summary{cursor:pointer;font-weight:600;min-height:32px}
 .boxfid form{margin-top:10px}
 .boxfid .acts .chk{margin:6px 12px 0 0}
+.aviso2{margin:10px 0 0;color:#ffd27a}
+#dias section{border-top:1px solid var(--line);padding:14px 0}
+#dias h3{font-size:19px;font-weight:800;text-transform:capitalize}
+#dias ol{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
+#dias li{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;background:#0a0f0c;border:1px solid var(--line);border-radius:14px;padding:10px 14px}
+#dias .n{font:900 20px Montserrat,sans-serif;color:var(--g);flex:none}
+#dias .nm{flex:1 1 150px;font-weight:600}
+#dias .nm small{display:block;font-weight:400;color:var(--mute);font-size:14px}
 .vazio{grid-column:1/-1;text-align:center;color:var(--mute);padding:40px 0}
 </style>
 </head>
@@ -109,6 +117,16 @@ main{max-width:1240px}
         <label>Corte + barba (minutos)<input id="tCombo" type="number" inputmode="numeric" min="5" max="180" required></label>
         <button class="btn sm" type="submit">Salvar tempos</button></form></details>
     </div>
+    <details class="boxfid anim hide" id="boxDias"><summary>Próximas noites: <span id="diasResumo"></span></summary>
+      <div id="dias"></div>
+      <form class="ed" id="fData"><label>Fechar outra data<input name="dia" type="date" required></label>
+        <label>Motivo<select name="situacao"><option value="folga">Não vou atender</option><option value="lotada">Lotou, sem mais gente</option></select></label>
+        <div class="acts full"><button class="btn ghost sm" type="submit">Fechar a data</button></div></form>
+      <form class="ed" id="fDias"><label class="chk full"><input name="confirmar" type="checkbox"> Quem marcou outra noite confirma no dia que vem</label>
+        <span class="mute full">Sem confirmar até as 20h, o lugar é liberado e a pessoa não é chamada. Desligado, todos ficam na fila sem confirmar.</span>
+        <label class="full">O cliente pode marcar até quantos dias antes<input name="antecedencia" type="number" inputmode="numeric" min="0" max="60" required></label>
+        <span class="mute full">Com 0, a fila é só do próprio dia.</span>
+        <div class="acts full"><button class="btn sm" type="submit">Salvar</button></div></form></details>
     <div class="noite anim hide" id="boxPag"></div>
     <div class="kpis anim" id="kpis"></div>
     <details class="boxfid anim hide" id="boxFid"><summary>Cartão fidelidade: <span id="fidResumo"></span></summary>
@@ -143,7 +161,7 @@ main{max-width:1240px}
 <script>
 {
   const E = window.EnytoApp, F = E.fila, L = E.fidelidade, A = E.assinatura, $ = id => document.getElementById(id);
-  let clientes = [], usos = [], lista = [], config = null, combinados = null, emails = null, pagos = null, aceites = null, filtro = 'todos', aberto = null, meuId = null, fid = { cfg: null, carimbos: [] };
+  let clientes = [], usos = [], lista = [], config = null, combinados = null, emails = null, pagos = null, aceites = null, agenda = null, filtro = 'todos', aberto = null, meuId = null, fid = { cfg: null, carimbos: [] };
   const show = v => ['vAuth','vPainel'].forEach(x => $(x).classList.toggle('hide', x !== v));
   const aviso = (t, err) => { $('mAuth').textContent = t; $('mAuth').classList.toggle('err', !!err); };
   let tt; const toast = t => { $('toast').textContent = t; $('toast').classList.add('on'); clearTimeout(tt); tt = setTimeout(() => $('toast').classList.remove('on'), 2600); };
@@ -168,10 +186,11 @@ main{max-width:1240px}
   async function carregarFila(tudo) {
     try { const r = await F.painel(); lista = r.lista; config = r.config; }
     catch (e) { toast('Erro ao carregar a fila: ' + e.message); if (tudo) render(); return; }
-    if (!tudo && !E.demo && lista.some(p => p.cliente_id && !clientes.some(c => c.id === p.cliente_id))) return carregar();
+    agenda = await F.agenda().catch(() => agenda);
+    if (!tudo && !E.demo && lista.concat(agenda ? agenda.futuras : []).some(p => p.cliente_id && !clientes.some(c => c.id === p.cliente_id))) return carregar();
     if (!$('fTempo').contains(document.activeElement)) { $('tCorte').value = config.min_corte; $('tCombo').value = config.min_combo; }
     if (!tudo) { try { pagos = await F.pagamentos(); } catch (e) { /* fica com os que já tinha */ } }
-    tudo ? render() : (renderNoite(), renderPag());
+    tudo ? render() : (renderNoite(), renderDias(), renderPag());
   }
 
   const info = c => {
@@ -190,27 +209,51 @@ main{max-width:1240px}
   /* o regulamento permite 1 uso do plano por dia */
   const usouHoje = c => usos.some(u => u.cliente_id === c.id && u.tipo === 'plano' && F.iso(new Date(new Date(u.data) - 4 * 36e5)) === F.dia());
   const acordo = c => (combinados || []).find(x => x.cliente_id === c.id);
-  const detalhe = (c, p) => { const { P, usados } = info(c); return `${p.senha ? `Senha ${F.senha(p.senha)} · ` : ''}${p.descricao || F.SERV[p.servico] || 'Serviço a combinar'}${p.pessoas > 1 ? ` · ${F.pessoas(p.pessoas)}` : ''}${p.valor != null ? ` · ${F.reais(p.valor)}` : ''} · ${P ? `Enyto Club ${susp(c) ? 'em atraso' : `${usados}/${P.limite}`}` : c.semCadastro ? 'sem cadastro' : 'avulso'}${p.cliente_id ? pagoHoje(p) : ''}`; };
+  const detalhe = (c, p) => { const { P, usados } = info(c); return `${p.senha ? `Senha ${F.senha(p.senha)} · ` : ''}${p.descricao || F.SERV[p.servico] || 'Serviço a combinar'}${p.pessoas > 1 ? ` · ${F.pessoas(p.pessoas)}` : ''}${p.valor != null ? ` · ${F.reais(p.valor)}` : ''} · ${P ? `Enyto Club ${susp(c) ? 'em atraso' : `${usados}/${P.limite}`}` : c.semCadastro ? 'sem cadastro' : 'avulso'}${p.cliente_id && !(p.dia > F.dia()) ? pagoHoje(p) : ''}`; };
   function renderNoite() {
     if (!config) { $('noite').innerHTML = '<h2>Fila de hoje</h2><span class="mute">Não foi possível carregar a fila.</span>'; return; }
     const l = F.esperando(lista), cad = F.naCadeira(lista), feitos = lista.filter(p => p.status === 'atendido').length;
     const fora = lista.filter(p => p.status === 'faltou' || p.status === 'recusado');
-    const fechada = config.fechada_dia === F.dia();
-    let h = `<div class="cab"><div><h2>Fila de hoje</h2><span class="mute">${F.gente(l)} esperando · ${feitos} ${feitos === 1 ? 'atendido' : 'atendidos'}${fechada ? ' · <b style="color:#ffd27a">fechada para novos</b>' : ''}</span></div><button class="btn ghost sm" data-a="fecharFila">${fechada ? 'Abrir a fila' : 'Fechar a fila'}</button></div>`;
+    const fechada = config.fechada_dia === F.dia() || !!(agenda && agenda.noites.some(n => n.dia === F.dia()));
+    const espera = p => config.confirmar_no_dia && p.aceito === false, pronto = l.find(p => !espera(p));
+    const faltam = l.filter(espera).length;
+    let h = `<div class="cab"><div><h2>Fila de hoje</h2><span class="mute">${F.gente(l)} esperando · ${feitos} ${feitos === 1 ? 'atendido' : 'atendidos'}${fechada ? ' · <b style="color:#ffd27a">fechada para novos</b>' : ''}${faltam ? ` · <b style="color:#ffd27a">${faltam} sem confirmar</b>` : ''}</span></div><button class="btn ghost sm" data-a="fecharFila">${fechada ? 'Abrir a fila' : 'Fechar a fila'}</button></div>`;
     if (cad) {
       const c = dono(cad), min = Math.max(0, Math.floor((Date.now() - new Date(cad.chamado_em)) / 6e4));
       h += `<div class="agora"><div><span class="mute">Na cadeira há ${min} min</span><h3>${E.esc(c.nome)}${F.club(c) ? F.COROA : ''}</h3><span>${E.esc(detalhe(c, cad))}</span></div>`;
       h += aberto && aberto.tipo === 'fim' && aberto.id === cad.id ? escolhaFim(c)
         : `<div class="acts"><button class="btn" data-a="finalizar">${l.length ? 'Finalizar e chamar o próximo' : 'Finalizar'}</button><button class="btn ghost" data-a="faltou">Não apareceu</button></div>`;
       h += '</div>';
-    } else if (l.length) h += `<div class="agora"><div><span class="mute">Cadeira livre. O próximo é</span><h3>${E.esc(dono(l[0]).nome)}${F.club(dono(l[0])) ? F.COROA : ''}</h3><span>${E.esc(detalhe(dono(l[0]), l[0]))}</span></div><button class="btn" data-a="chamar">Chamar agora</button></div>`;
+    } else if (l.length && !pronto) h += '<p class="mute" style="margin:14px 0 0">Ninguém confirmou que vem ainda. Quando alguém confirmar, você pode chamar.</p>';
+    else if (l.length) h += `<div class="agora"><div><span class="mute">Cadeira livre. O próximo é</span><h3>${E.esc(dono(pronto).nome)}${F.club(dono(pronto)) ? F.COROA : ''}</h3><span>${E.esc(detalhe(dono(pronto), pronto))}</span></div><button class="btn" data-a="chamar">Chamar agora</button></div>`;
     else h += '<p class="mute" style="margin:14px 0 0">Ninguém na fila. Quem entrar pelo celular aparece aqui na hora.</p>';
     if (l.length) h += `<ol>${l.map((p, i) => {
-      const c = dono(p), prev = F.previsao(F.minutos(config, cad && { servico: cad.servico, minutos: cad.minutos, desde: cad.chamado_em }, l.slice(0, i)), !!cad);
-      return `<li><span class="n">${i + 1}º</span><span class="nm">${E.esc(c.nome)}${F.club(c) ? F.COROA : ''}<small>${E.esc(detalhe(c, p))} · ${prev.t} ${prev.v}${c.telefone ? ' · ' + E.esc(c.telefone) : ''}</small></span>${i ? `<button class="btn ghost sm" data-a="subir" data-p="${E.esc(p.id)}" aria-label="Subir ${E.esc(c.nome)}">Subir</button>` : ''}${i < l.length - 1 ? `<button class="btn ghost sm" data-a="descer" data-p="${E.esc(p.id)}" aria-label="Descer ${E.esc(c.nome)}">Descer</button>` : ''}<button class="btn ghost sm" data-a="tirar" data-p="${E.esc(p.id)}" aria-label="Tirar ${E.esc(c.nome)}">Tirar</button></li>`;
+      const c = dono(p), prev = F.previsao(F.minutos(config, cad && { servico: cad.servico, minutos: cad.minutos, desde: cad.chamado_em }, l.slice(0, i).filter(x => F.vale(x, config))), !!cad);
+      return `<li><span class="n">${i + 1}º</span><span class="nm">${E.esc(c.nome)}${F.club(c) ? F.COROA : ''}<small>${E.esc(detalhe(c, p))} · ${prev.t} ${prev.v}${c.telefone ? ' · ' + E.esc(c.telefone) : ''}${espera(p) ? ' · <b style="color:#ffd27a">ainda não confirmou</b>' : ''}</small></span>${espera(p) ? `<button class="btn sm" data-a="vem" data-p="${E.esc(p.id)}">Ele vem</button>${lembrar(c)}` : ''}${i ? `<button class="btn ghost sm" data-a="subir" data-p="${E.esc(p.id)}" aria-label="Subir ${E.esc(c.nome)}">Subir</button>` : ''}${i < l.length - 1 ? `<button class="btn ghost sm" data-a="descer" data-p="${E.esc(p.id)}" aria-label="Descer ${E.esc(c.nome)}">Descer</button>` : ''}<button class="btn ghost sm" data-a="tirar" data-p="${E.esc(p.id)}" aria-label="Tirar ${E.esc(c.nome)}">Tirar</button></li>`;
     }).join('')}</ol>`;
     if (fora.length) h += `<div class="fora"><span class="mute">Saíram da fila:</span>${fora.map(p => `<button class="btn ghost sm" data-a="voltar" data-p="${E.esc(p.id)}">Pôr ${E.esc(dono(p).nome.split(' ')[0])} de volta</button>`).join('')}</div>`;
     if ($('noite').dataset.h !== h) { $('noite').innerHTML = h; $('noite').dataset.h = h; }
+  }
+  /* abre o WhatsApp do cliente com o lembrete pronto */
+  const lembrar = c => F.telOk(c.telefone) ? `<a class="btn ghost sm" target="_blank" rel="noopener" href="https://wa.me/55${F.telNum(c.telefone)}?text=${encodeURIComponent(`Oi, ${c.nome.split(' ')[0]}! Você está na lista da Enyto Barbearia hoje. Confirma que vem até as 20h? ${new URL('cliente.html', location.href).href}`)}">Lembrar</a>` : '';
+  /* as próximas noites: só as que têm gente ou estão fechadas, e a data a fechar */
+  function renderDias() {
+    $('boxDias').classList.toggle('hide', !agenda || !config);
+    if (!agenda || !config) return;
+    const porDia = {};
+    agenda.futuras.forEach(p => { (porDia[p.dia] ||= []).push(p); });
+    agenda.noites.forEach(n => { if (n.dia > F.dia()) porDia[n.dia] ||= []; });
+    const ds = Object.keys(porDia).sort(), total = F.gente(agenda.futuras);
+    $('diasResumo').textContent = total ? `${F.pessoas(total)} na lista` : 'ninguém ainda';
+    const h = ds.length ? ds.map(d => {
+      const l = porDia[d], n = agenda.noites.find(x => x.dia === d), b = (v, t) => `<button class="btn ghost sm" data-a="noite" data-d="${d}" data-s="${v}">${t}</button>`;
+      return `<section><div class="cab"><div><h3>${F.semana(d)}, ${F.dm(d)}</h3><span class="mute">${l.length ? `${F.pessoas(F.gente(l))} na lista` : 'ninguém na lista'}${n ? ` · <b style="color:#ffd27a">${n.situacao === 'folga' ? 'você não atende' : 'lotada, fechada para novos'}</b>` : ''}</span></div><div class="acts">${n ? b('', 'Abrir de novo') : b('lotada', 'Lotou') + b('folga', 'Não vou atender')}</div></div>
+        ${n && n.situacao === 'folga' && l.length ? '<p class="aviso2">Estes clientes já estavam na lista. O site mostra a eles que não vai dar; avise também no WhatsApp.</p>' : ''}
+        ${l.length ? `<ol>${l.map((p, i) => { const c = dono(p); return `<li><span class="n">${i + 1}º</span><span class="nm">${E.esc(c.nome)}${F.club(c) ? F.COROA : ''}<small>${E.esc(detalhe(c, p))}${c.telefone ? ' · ' + E.esc(c.telefone) : ''}</small></span><button class="btn ghost sm" data-a="tirarNoite" data-n="${E.esc(p.id)}" aria-label="Tirar ${E.esc(c.nome)}">Tirar</button></li>`; }).join('')}</ol>` : ''}</section>`;
+    }).join('') : '<p class="mute">Quando um cliente escolher outra noite, ele aparece aqui.</p>';
+    if ($('dias').dataset.h !== h) { $('dias').innerHTML = h; $('dias').dataset.h = h; }
+    const f = $('fDias'); $('fData').dia.min = F.dia();
+    if (!f.contains(document.activeElement)) { f.confirmar.checked = config.confirmar_no_dia; f.antecedencia.value = config.antecedencia; }
   }
   /* o plano não cobre o serviço (ou acabou): o barbeiro escolhe como registrar */
   const escolhaFim = c => {
@@ -251,7 +294,7 @@ main{max-width:1240px}
   const pagoHoje = p => { const g = (pagos || []).filter(x => x.cliente_id === p.cliente_id && !F.PAGAR[x.tipo].plano && x.status !== 'cancelado' && (x.pago_em || E.fmtData(x.criado_em).split('/').reverse().join('-')) === E.hojeISO()).pop(); return !g ? '' : g.status === 'pago' ? ' · pagou pelo site' : ' · pagamento a conferir'; };
 
   function render() {
-    renderNoite(); renderPag(); renderFid();
+    renderNoite(); renderDias(); renderPag(); renderFid();
     const ativos = clientes.filter(c => c.ativo && c.plano);
     const receita = ativos.reduce((s, c) => s + (c.plano === 'combo' ? 150 : 120), 0);
     const hojeISO = E.hojeISO();
@@ -373,7 +416,10 @@ main{max-width:1240px}
     if (a === 'fechar') { aberto = null; return render(); }
     const p = b.dataset.p ? lista.find(x => String(x.id) === b.dataset.p) : F.naCadeira(lista);
     if (a === 'chamar') return mexer(b, F.chamar, chamado);
-    if (a === 'fecharFila') { const f = config.fechada_dia === F.dia(); return mexer(b, () => F.config({ fechada_dia: f ? null : F.dia() }), () => f ? 'Fila aberta' : 'Fila fechada para novos. Quem já está continua.'); }
+    if (a === 'noite') { const s = b.dataset.s; return mexer(b, () => F.fecharNoite(b.dataset.d, s || null), () => `${F.dm(b.dataset.d)}: ${s === 'folga' ? 'você não atende' : s ? 'fechada para novos' : 'aberta'}`); }
+    if (a === 'tirarNoite') { const q = agenda.futuras.find(x => String(x.id) === b.dataset.n); return mexer(b, () => F.tirarNoite(q), () => `${dono(q).nome.split(' ')[0]} saiu da lista de ${F.dm(q.dia)}`); }
+    if (a === 'vem') return mexer(b, () => F.mudar(p, { aceito: true }), () => `${dono(p).nome.split(' ')[0]} confirmado`);
+    if (a === 'fecharFila') { const f = config.fechada_dia === F.dia(), nt = agenda && agenda.noites.some(n => n.dia === F.dia()); return mexer(b, async () => { if (nt) await F.fecharNoite(F.dia(), null); await F.config({ fechada_dia: f || nt ? null : F.dia() }); }, () => f || nt ? 'Fila aberta' : 'Fila fechada para novos. Quem já está continua.'); }
     if (a === 'naFilaAcordo') return mexer(b, () => F.entrarCombinado(c.id), () => `${c.nome.split(' ')[0]} entrou na fila`);
     if (a === 'senha') return mexer(b, () => F.linkSenha(emails[c.id]), () => `Link enviado para ${emails[c.id]}`);
     if (a === 'pago' || a === 'naoPago') {
@@ -446,6 +492,15 @@ main{max-width:1240px}
     const nome = $('semNome').value.trim(); if (!nome) return $('semNome').focus();
     mexer(e.submitter || e.target.querySelector('button'), async () => { await F.colocar({ nome }, $('semServ').value); $('semNome').value = ''; }, () => { const p = lista.filter(x => x.nome === nome).sort((x, y) => y.senha - x.senha)[0]; return `${nome} entrou na fila${p && p.senha ? `: senha ${F.senha(p.senha)}` : ''}`; })
       .finally(() => { e.target.querySelector('button').disabled = false; });
+  });
+  $('fData').addEventListener('submit', e => {
+    e.preventDefault(); const f = e.target, d = f.dia.value, s = f.situacao.value;
+    mexer(f.querySelector('button'), () => F.fecharNoite(d, s), () => `${F.dm(d)}: ${s === 'folga' ? 'você não atende' : 'fechada para novos'}`).finally(() => { f.querySelector('button').disabled = false; f.dia.value = ''; });
+  });
+  $('fDias').addEventListener('submit', e => {
+    e.preventDefault(); const f = e.target, b = f.querySelector('button');
+    document.activeElement.blur();
+    mexer(b, () => F.config({ confirmar_no_dia: f.confirmar.checked, antecedencia: +f.antecedencia.value }), () => 'Regras salvas').finally(() => { b.disabled = false; });
   });
   $('fTempo').addEventListener('submit', e => {
     e.preventDefault();
