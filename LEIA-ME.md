@@ -16,6 +16,7 @@
 | `supabase/datas.sql` | O cliente escolhe a noite, e o barbeiro fecha datas |
 | `supabase/avisos.sql` | Mensagem opcional nas noites fechadas (rodar depois do `datas.sql`) |
 | `supabase/ficha.sql` | Ficha do cliente: valor das visitas, desativar e excluir cadastro |
+| `supabase/vouchers.sql` | Vouchers que o assinante dá a um amigo (rodar depois do `ficha.sql`) |
 | `supabase/senha.sql` | Senha provisória para o cliente que esqueceu (rodar por último) |
 | `regulamento.html` | Regulamento do Enyto Club. Se mudar o texto, mude também `VERSAO` em `js/assinatura.js` |
 | `google-agenda/Codigo.gs` | Manda a lista da noite para o Google Agenda da barbearia |
@@ -27,7 +28,7 @@ Enquanto o `config.js` estiver sem as chaves do Supabase, a área do cliente e o
 ## 1. Banco de dados (Supabase, plano gratuito)
 
 1. Crie uma conta em supabase.com com o e-mail da barbearia e clique em **New project**. Escolha a região **South America (São Paulo)** e guarde a senha do banco.
-2. Abra **SQL Editor**, cole todo o conteúdo de `supabase/banco.sql` e clique em **Run**. Depois faça o mesmo com `supabase/fila.sql`, `supabase/clientes.sql`, `supabase/fidelidade.sql`, `supabase/assinatura.sql`, `supabase/datas.sql`, `supabase/avisos.sql`, `supabase/ficha.sql` e, por último, `supabase/senha.sql`.
+2. Abra **SQL Editor**, cole todo o conteúdo de `supabase/banco.sql` e clique em **Run**. Depois faça o mesmo com `supabase/fila.sql`, `supabase/clientes.sql`, `supabase/fidelidade.sql`, `supabase/assinatura.sql`, `supabase/datas.sql`, `supabase/avisos.sql`, `supabase/ficha.sql`, `supabase/vouchers.sql` e, por último, `supabase/senha.sql`.
 3. Vá em **Project Settings → API** e copie:
    - **Project URL** → cole em `supabaseUrl` no `js/config.js`
    - **anon public** → cole em `supabaseKey` no `js/config.js`
@@ -84,6 +85,7 @@ O link do painel (`admin.html`) aparece dentro de cada evento.
 - **Caixinha de Natal:** aparece na área do cliente, junto do agradecimento, depois que você marca o atendimento como feito no painel (e por 3 dias, para quem não estava com a página aberta). Some sozinha depois de 31/12. É opcional e vai em Pix ou link separado, fora do valor do corte e do caixa do painel. Quem copia o código ou toca em **Agora não** não vê de novo naquele aparelho. Para ligar, preencha `caixinha` no `js/config.js`; vazio, ela não aparece.
 - **Lista de clientes:** uma linha por cliente. Toque nela para abrir os dados e as opções.
 - **Ficha do cliente:** abra a linha do cliente e toque em **Ver ficha**. Mostra quanto ele deixou, visitas, intervalo, carimbos e histórico, e deixa corrigir nome, WhatsApp e nascimento. Cadastro falso sem visita nem pagamento pode ser **excluído**; quem já tem histórico só pode ser **desativado** (e reativado depois, em **Desativados**). O valor soma avulsos e mensalidades marcadas em **Recebi**. Precisa do `supabase/ficha.sql`, que roda por último.
+- **Vouchers:** no painel, abra a aba **Vouchers**. **Criar os que faltam** faz um código para cada assinante em dia. Em **Criar um voucher com código e desconto seus**, você escolhe o código e o desconto, em % ou em R$, e vê na hora quanto o cliente paga. Mande pelo WhatsApp: o convidado abre o link, faz o cadastro e o desconto entra sozinho na fila. Ele paga na barbearia. O código vale uma vez, e o de assinante é só para quem ainda não tem visita registrada. O carimbo entra se o cartão fidelidade estiver ligado. Desfazer a visita devolve o voucher.
 - **Login do cliente:** entra uma vez e continua logado naquele celular, até tocar em **Sair**. O `servidor.js` guarda uma cópia do login num cookie do site, porque o iPhone apaga o que a página salva depois de 7 dias sem visita. O navegador de dentro do Instagram guarda um login separado.
 - **Cliente esqueceu a senha:** na ficha dele, toque em **Criar senha provisória** e em **Enviar no WhatsApp**. Ao entrar com ela, o site pede para ele criar a própria. Para o cliente resolver sozinho por e-mail, é preciso ligar um envio próprio no Supabase (Authentication → SMTP), porque o envio padrão só atende e-mails da equipe do projeto.
 - **Preço combinado:** no cartão do cliente, toque em **Preço combinado** e preencha o que é, quantas pessoas, valor total e tempo total. Ex.: a mãe entra na fila uma vez para os dois filhos e já vê o valor acertado.

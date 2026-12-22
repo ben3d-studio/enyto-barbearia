@@ -130,6 +130,14 @@ main{max-width:1240px}
 .fhis small{display:block;color:var(--mute)}.fhis .pg b{color:var(--g)}
 .fsenha{font:800 30px/1.2 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em;color:var(--g);user-select:all}
 .btn.perigo{background:#b3261e;color:#fff}
+.abas{max-width:440px;margin-bottom:22px}
+#abaVou .boxfid,#abaVou .vmes{margin-bottom:14px}
+#abaVou .ed{align-items:end}
+#abaVou .boxfid .ed{border:0;padding-top:0}
+@media(max-width:620px){#abaVou .kpis{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}#abaVou .kpis div{padding:12px}#abaVou .kpis b{font-size:26px}}
+.conta{display:grid;gap:4px;background:var(--v3);border-radius:12px;padding:10px 14px}
+.conta b{color:var(--g)}
+.conta small{color:var(--am);font-size:14px}
 .vazio{grid-column:1/-1;text-align:center;color:var(--mute);padding:40px 0}
 </style>
 </head>
@@ -154,6 +162,12 @@ main{max-width:1240px}
   <section class="hide" id="vPainel">
     <div id="ficha" class="hide"></div>
     <div id="geral">
+    <div class="tabs abas hide" role="tablist" id="abas">
+      <button type="button" role="tab" data-aba="fila" aria-selected="true" aria-controls="abaFila">Fila e clientes</button>
+      <button type="button" role="tab" data-aba="vouchers" aria-selected="false" aria-controls="abaVou">Vouchers</button>
+    </div>
+    <div id="abaVou" class="hide" role="tabpanel"></div>
+    <div id="abaFila" role="tabpanel">
     <div class="top anim"><h1>Enyto Club</h1><span class="mute" id="hoje"></span></div>
     <div class="noite anim">
       <div id="noite"></div>
@@ -203,6 +217,7 @@ main{max-width:1240px}
     </div>
     <div class="lista" id="lista"></div>
     </div>
+    </div>
   </section>
 </main>
 <div class="toast" id="toast" role="status"></div>
@@ -214,9 +229,10 @@ main{max-width:1240px}
 <script src="js/fidelidade.js"></script>
 <script src="js/assinatura.js"></script>
 <script src="js/ficha.js"></script>
+<script src="js/voucher.js"></script>
 <script>
 {
-  const E = window.EnytoApp, F = E.fila, L = E.fidelidade, A = E.assinatura, K = E.ficha, $ = id => document.getElementById(id);
+  const E = window.EnytoApp, F = E.fila, L = E.fidelidade, A = E.assinatura, K = E.ficha, V = E.voucher, $ = id => document.getElementById(id);
   let clientes = [], usos = [], lista = [], config = null, combinados = null, emails = null, pagos = null, aceites = null, agenda = null, filtro = 'todos', aberto = null, meuId = null, fid = { cfg: null, carimbos: [] };
   const show = v => ['vAuth','vPainel'].forEach(x => $(x).classList.toggle('hide', x !== v));
   const aviso = (t, err) => { $('mAuth').textContent = t; $('mAuth').classList.toggle('err', !!err); };
@@ -246,8 +262,25 @@ main{max-width:1240px}
     if (!tudo && !E.demo && lista.concat(agenda ? agenda.futuras : []).some(p => p.cliente_id && !clientes.some(c => c.id === p.cliente_id))) return carregar();
     if (!$('fTempo').contains(document.activeElement)) { $('tCorte').value = config.min_corte; $('tCombo').value = config.min_combo; }
     if (!tudo) { try { pagos = await F.pagamentos(); } catch (e) { /* fica com os que já tinha */ } }
+    if (tudo || location.hash === '#vouchers') await carregarVou(tudo);
     tudo ? render() : (renderNoite(), renderDias(), renderPag());
   }
+
+  /* ---------- vouchers: aba #vouchers ---------- */
+  let vou = null;
+  const poeVou = V.aba($('abaVou'), { clientes: () => clientes, fid: () => fid, toast: t => toast(t), mudou: () => carregar() });
+  async function carregarVou(tudo) {
+    try { vou = await V.carregar(); } catch (e) { return; }                 // sem internet: fica com os que já tinha
+    const t = poeVou(vou);
+    if (tudo || (!t.ocupado && !t.igual)) t.render();
+    $('abas').classList.toggle('hide', !vou); trocaAba();
+  }
+  function trocaAba() {
+    const v = !!vou && location.hash === '#vouchers';
+    $('abaVou').classList.toggle('hide', !v); $('abaFila').classList.toggle('hide', v);
+    document.querySelectorAll('#abas button').forEach(b => b.setAttribute('aria-selected', (b.dataset.aba === 'vouchers') === v));
+  }
+  $('abas').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { history.replaceState(null, '', b.dataset.aba === 'vouchers' ? '#vouchers' : location.pathname + location.search); trocaAba(); } });
 
   /* ---------- ficha do cliente: #cliente=id, para o botão voltar do celular funcionar ---------- */
   let ficha = null;
@@ -266,7 +299,7 @@ main{max-width:1240px}
     try { f.dados = await K.carregar(id); f.erro = ''; } catch (e) { f.erro = e.message; }
     if (ficha === f) renderFicha();
   }
-  addEventListener('hashchange', () => { if (!$('vPainel').classList.contains('hide')) abrirFicha(); });
+  addEventListener('hashchange', () => { if (!$('vPainel').classList.contains('hide')) { abrirFicha(); trocaAba(); } });
   const fechaFicha = () => { history.replaceState(null, '', location.pathname + location.search); abrirFicha(); };
 
   const info = c => {
@@ -383,7 +416,7 @@ main{max-width:1240px}
     return `<div class="conf"><span class="mute">${P && susp(c) ? 'Assinatura em atraso, uso do plano suspenso. ' : P && usouHoje(c) ? 'Já usou o plano hoje, e o regulamento permite 1 por dia. ' : ''}Como registrar este atendimento?</span><div class="acts">
       ${P && !susp(c) && usados < P.limite ? `<button class="btn sm" data-a="fim" data-t="plano" data-s="${E.esc(P.servico)}">Pelo plano: ${E.esc(P.servico)}</button>` : ''}
       ${premioHoje(c) ? `<button class="btn sm" data-a="fim" data-t="premio" data-s="${E.esc(fid.cfg.premio)}">Prêmio do cartão: ${E.esc(fid.cfg.premio)}</button>` : ''}
-      <button class="btn sm" data-a="fim" data-t="avulso" data-s="Corte">Avulso: Corte · R$ 40</button>
+      ${V.botoes(vou, c, 'fim')}<button class="btn sm" data-a="fim" data-t="avulso" data-s="Corte">Avulso: Corte · R$ 40</button>
       <button class="btn sm" data-a="fim" data-t="avulso" data-s="Corte + barba">Avulso: Corte + barba · R$ 50</button>
       <button class="btn ghost sm" data-a="fechar">Cancelar</button></div></div>`;
   };
@@ -413,7 +446,7 @@ main{max-width:1240px}
     if ($('boxPag').dataset.h !== h) { $('boxPag').innerHTML = h; $('boxPag').dataset.h = h; }
   }
   /* pagamento do dia, para mostrar ao lado do nome na fila */
-  const pagoHoje = p => { const g = (pagos || []).filter(x => x.cliente_id === p.cliente_id && !F.PAGAR[x.tipo].plano && x.status !== 'cancelado' && (x.pago_em || E.fmtData(x.criado_em).split('/').reverse().join('-')) === E.hojeISO()).pop(); return !g ? '' : g.status === 'pago' ? ' · pagou pelo site' : ' · pagamento a conferir'; };
+  const pagoHoje = p => { const de = V.origem(vou, p.voucher_id, clientes), g = (pagos || []).filter(x => x.cliente_id === p.cliente_id && !F.PAGAR[x.tipo].plano && x.status !== 'cancelado' && (x.pago_em || E.fmtData(x.criado_em).split('/').reverse().join('-')) === E.hojeISO()).pop(); return de + (!g ? '' : g.status === 'pago' ? ' · pagou pelo site' : ' · pagamento a conferir'); };
 
   function render() {
     renderNoite(); renderDias(); renderPag(); renderFid();
@@ -486,7 +519,7 @@ main{max-width:1240px}
       <div class="acts full"><button class="btn sm" type="submit">Salvar</button><button class="btn ghost sm" type="button" data-a="fechar">Cancelar</button></div>
     </form>`;
   const escolhaAvulso = c => `<div class="conf"><span class="mute">Qual serviço avulso?${fid.cfg && fid.cfg.ligado && !F.club(c) ? ' O carimbo entra sozinho.' : ''}</span><div class="acts">
-      <button class="btn sm" data-a="regAvulso" data-s="Corte" data-id="${E.esc(c.id)}">Corte · R$ 40</button>
+      ${V.botoes(vou, c, 'regAvulso')}<button class="btn sm" data-a="regAvulso" data-s="Corte" data-id="${E.esc(c.id)}">Corte · R$ 40</button>
       <button class="btn sm" data-a="regAvulso" data-s="Corte + barba" data-id="${E.esc(c.id)}">Corte + barba · R$ 50</button>
       <button class="btn ghost sm" data-a="fechar">Cancelar</button></div></div>`;
 
