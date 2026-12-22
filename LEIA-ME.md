@@ -12,6 +12,8 @@
 | `supabase/fila.sql` | Acrescenta a fila online ao banco (rodar depois do `banco.sql`) |
 | `supabase/clientes.sql` | Preço combinado, data de nascimento e pagamentos (rodar depois do `fila.sql`) |
 | `supabase/fidelidade.sql` | Acrescenta o cartão fidelidade ao banco (rodar por último, depois do `clientes.sql`) |
+| `supabase/assinatura.sql` | Vencimento, atraso e aceite do regulamento do Enyto Club (rodar por último) |
+| `regulamento.html` | Regulamento do Enyto Club. Se mudar o texto, mude também `VERSAO` em `js/assinatura.js` |
 | `google-agenda/Codigo.gs` | Manda a lista da noite para o Google Agenda da barbearia |
 
 Enquanto o `config.js` estiver sem as chaves do Supabase, a área do cliente e o painel abrem em **modo demonstração**, com clientes de exemplo.
@@ -21,7 +23,7 @@ Enquanto o `config.js` estiver sem as chaves do Supabase, a área do cliente e o
 ## 1. Banco de dados (Supabase, plano gratuito)
 
 1. Crie uma conta em supabase.com com o e-mail da barbearia e clique em **New project**. Escolha a região **South America (São Paulo)** e guarde a senha do banco.
-2. Abra **SQL Editor**, cole todo o conteúdo de `supabase/banco.sql` e clique em **Run**. Depois faça o mesmo com `supabase/fila.sql`, `supabase/clientes.sql` e, por último, `supabase/fidelidade.sql`.
+2. Abra **SQL Editor**, cole todo o conteúdo de `supabase/banco.sql` e clique em **Run**. Depois faça o mesmo com `supabase/fila.sql`, `supabase/clientes.sql`, `supabase/fidelidade.sql` e, por último, `supabase/assinatura.sql`.
 3. Vá em **Project Settings → API** e copie:
    - **Project URL** → cole em `supabaseUrl` no `js/config.js`
    - **anon public** → cole em `supabaseKey` no `js/config.js`
@@ -79,4 +81,4 @@ O link do painel (`admin.html`) aparece dentro de cada evento.
 - **Preferência:** assinante com plano ativo entra na frente dos avulsos, atrás dos outros assinantes. A ordem que você mudar no painel vale mais.
 - **Cartão fidelidade:** nasce desligado. No painel, abra **Cartão fidelidade**, confira as regras e ligue. Cada avulso que você registra carimba sozinho; **Carimbo extra** serve para visita antiga ou bônus. Com o cartão completo, use o prêmio na ficha do cliente ou ao finalizar na fila. **Desfazer último** tira o carimbo ou devolve os carimbos do prêmio.
 - **Tempo de cada serviço:** ajuste no painel. A espera que o cliente vê sai daí. A noite vai até as 4h, então a fila não some à meia-noite.
-- **Assinatura:** o cliente paga pela InfinitePay. Depois do pagamento, no painel, toque em **Ativar plano**, escolha o plano e a data de adesão. O ciclo renova sozinho no mesmo dia de cada mês. Se o pagamento parar, desmarque **Assinatura ativa**.
+- **Assinatura:** o cliente paga pela InfinitePay. Depois do pagamento, no painel, toque em **Ativar plano**, escolha o plano e a data de adesão. O ciclo renova no mesmo dia de cada mês. No dia do vencimento, o cliente aparece em **Pagamentos para conferir**: confira na InfinitePay e toque em **Recebi**. **Sem essa marcação, ele vê um aviso e, depois de 5 dias, perde a coroa e o uso do plano até você marcar.** Quem já era assinante só entra nesse controle quando você abre **Plano**, confere o vencimento e salva. Para pausar, desmarque **Assinatura ativa**.

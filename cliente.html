@@ -144,6 +144,7 @@
     <div id="boxPlano" class="anim"></div>
     <div id="boxFid" class="anim hide"></div>
     <div class="card anim" id="boxPag"></div>
+    <div class="card anim faq" id="boxFaq"></div>
     <div class="card anim" style="animation-delay:.12s">
       <h3 style="font-size:20px;margin-bottom:6px">Histórico de visitas</h3>
       <ul class="hist" id="hist"></ul>
@@ -156,9 +157,10 @@
 <script src="js/comum.js"></script>
 <script src="js/fila.js"></script>
 <script src="js/fidelidade.js"></script>
+<script src="js/assinatura.js"></script>
 <script>
 {
-  const E = window.EnytoApp, F = E.fila, $ = id => document.getElementById(id);
+  const E = window.EnytoApp, F = E.fila, A = E.assinatura, $ = id => document.getElementById(id);
   let modo = 'entrar';
   const show = v => ['vAuth','vNova','vPainel'].forEach(x => $(x).classList.toggle('hide', x !== v));
   const aviso = (el, t, err) => { $(el).textContent = t; $(el).classList.toggle('err', !!err); };
@@ -192,13 +194,14 @@
       cli = r1.data; usos = r2.data || [];
     }
     usos.sort((a, b) => new Date(b.data) - new Date(a.data));
-    render(cli, usos, await E.fidelidade.carregar(cli.id));
+    const [fid, ac] = await Promise.all([E.fidelidade.carregar(cli.id), A.aceites(cli.id).catch(() => null)]);
+    aceites = ac; render(cli, usos, fid);
     if (irPagar) { irPagar = false; setTimeout(() => $('boxPag').scrollIntoView({ block: 'center' }), 600); }
   }
 
   /* ---------- fila da noite, ao vivo ---------- */
   const titulo = document.title;
-  let cliAtual = null, coberto = [], escolha = 'corte', mexeu = false, erroFila = '', eraVez = null, parar = null, statusEu;
+  let aceites = null, cliAtual = null, coberto = [], escolha = 'corte', mexeu = false, erroFila = '', eraVez = null, parar = null, statusEu;
   async function renderLista() {
     let st;
     try { st = await F.estado(); } catch (e) {
@@ -278,7 +281,7 @@
   function render(cli, usos, fid) {
     cliAtual = cli;
     {
-      const p = cli.ativo && cli.plano && cli.inicio ? cli.plano : null;
+      const p = F.club(cli) ? cli.plano : null;
       const resta = p && E.noCiclo(usos, E.ciclo(cli.inicio)).length < E.PLANOS[p].limite;
       coberto = !resta ? [] : p === 'combo' ? ['corte', 'combo'] : ['corte'];
       if (p && !parar) escolha = p;
@@ -294,25 +297,30 @@
       const c = E.ciclo(cli.inicio);
       const usados = E.noCiclo(usos, c).length, lim = P.limite, rest = Math.max(0, lim - usados);
       const R = 62, L = 2 * Math.PI * R;
+      const susp = F.situacao(cli) === 'suspensa';
       $('desde').textContent = `Assinante desde ${E.fmtData(cli.inicio)}`;
       $('boxPlano').innerHTML = `
         <div class="card plano">
           <h2>Seu plano<b>${E.esc(P.nome)}</b></h2>
+          ${A.aviso(cli)}
           <div class="cont">
             <div class="ring"><svg viewBox="0 0 150 150"><circle class="bg" cx="75" cy="75" r="${R}"/><circle class="fg" id="arc" cx="75" cy="75" r="${R}" stroke-dasharray="${L}" stroke-dashoffset="${L}"/></svg>
               <div><b>${usados}<small>/${lim}</small></b><span>usados</span></div></div>
-            <p>${rest ? `Você ainda tem <strong>${rest} ${rest > 1 ? 'atendimentos' : 'atendimento'}</strong> neste ciclo.` : 'Você já usou <strong>todos os atendimentos</strong> deste ciclo. Ainda pode agendar como avulso.'}</p>
+            <p>${susp ? 'O uso do plano está <strong>suspenso</strong>. Enquanto isso, os atendimentos são avulsos.' : rest ? `Você ainda tem <strong>${rest} ${rest > 1 ? 'atendimentos' : 'atendimento'}</strong> neste ciclo.` : 'Você já usou <strong>todos os atendimentos</strong> deste ciclo. Ainda pode vir como avulso.'}</p>
           </div>
           <div class="dots">${Array.from({ length: lim }, (_, i) => `<i class="${i < usados ? 'u' : ''}" style="animation-delay:${i * .12}s"></i>`).join('')}</div>
-          <div class="datas"><div><span class="mute">Ciclo atual</span><b>${E.fmtData(c.de)} a ${E.fmtData(new Date(c.ate - 864e5))}</b></div><div><span class="mute">Renova em</span><b>${E.fmtData(c.ate)}</b></div></div>
-          <div class="acoes"><a class="btn" target="_blank" rel="noopener" href="${E.wa(`Olá! Sou ${cli.nome}, assinante do ${P.nome} (usei ${usados} de ${lim} neste ciclo). Quero agendar um horário.`)}"><svg><use href="#wa"/></svg>Agendar próximo horário</a></div>
+          <div class="datas"><div><span class="mute">Contratado em</span><b>${E.fmtData(cli.inicio)}</b></div><div><span class="mute">Ciclo atual</span><b>${E.fmtData(c.de)} a ${E.fmtData(new Date(c.ate - 864e5))}</b></div><div><span class="mute">Renova em</span><b>${E.fmtData(c.ate)}</b></div>${cli.pago_ate && F.situacao(cli) === 'ok' ? `<div><span class="mute">Pagamento</span><b>Em dia</b></div>` : ''}</div>
+          ${aceites && !A.aceitou(aceites, cli.id, cli.plano) ? `<div class="termo" id="termoPlano">${A.termo(cli.plano, true)}<p class="msg err" id="mAceite"></p></div>` : ''}
+          <div class="acoes"><a class="btn" target="_blank" rel="noopener" href="${E.wa(`Olá! Sou ${cli.nome}, assinante do ${P.nome} (usei ${usados} de ${lim} neste ciclo). Quero tirar uma dúvida.`)}"><svg><use href="#wa"/></svg>Falar com o barbeiro</a></div>
         </div>`;
       requestAnimationFrame(() => setTimeout(() => { const a = $('arc'); if (a) a.style.strokeDashoffset = L * (1 - Math.min(usados, lim) / lim); }, 80));
     } else {
-      $('desde').textContent = 'Cliente avulso';
+      const pausada = F.situacao(cli) === 'pausada';
+      $('desde').textContent = pausada ? 'Assinatura pausada' : 'Cliente avulso';
       $('boxPlano').innerHTML = `
         <div class="card semplano">
-          <h2>Você ainda não é assinante</h2>
+          ${A.aviso(cli)}
+          <h2 style="${pausada ? 'margin-top:18px' : ''}">${pausada ? 'Volte quando quiser' : 'Você ainda não é assinante'}</h2>
           <p class="mute">Seu cadastro está feito e suas visitas aparecem no histórico. No Enyto Club você paga um valor fixo e tem 4 atendimentos por mês: corte por R$ 120 ou corte + barba por R$ 150.</p>
           <div class="acoes"><a class="btn ghost" target="_blank" rel="noopener" href="${E.wa(`Olá! Sou ${cli.nome} e tenho uma dúvida.`)}"><svg><use href="#wa"/></svg>Tirar dúvida no WhatsApp</a></div>
         </div>`;
@@ -322,6 +330,7 @@
       $('boxFid').classList.toggle('hide', !tem);
       $('boxFid').innerHTML = tem ? L.cartao(fid.cfg, st) : '';
     }
+    $('boxFaq').innerHTML = A.faq();
     renderPag(!!P);
     const falta = 'nascimento' in cli && (!cli.nascimento || !F.telOk(cli.telefone || ''));
     $('boxFalta').classList.toggle('hide', !falta);
@@ -336,7 +345,9 @@
   }
 
   /* ---------- pagamento: fica registrado quem tocou em pagar ---------- */
-  let assinante = false;
+  let assinante = false, querPlano = null;
+  const precisaAceite = k => !!aceites && !A.aceitou(aceites, cliAtual.id, k.slice(6));
+  const termoPag = () => `<div class="termo">${A.termo(querPlano.slice(6))}</div>`;
   async function renderPag(sim) {
     assinante = sim;
     let meus = [];
@@ -344,16 +355,33 @@
     const abertos = meus.filter(g => g.status === 'aberto');
     const botoes = Object.entries(F.PAGAR).filter(([, p]) => E.cfg[p.link] && !(assinante && p.plano))
       .sort(([, a], [, b]) => !!b.plano - !!a.plano)
-      .map(([k, p]) => `<a class="btn ${p.plano ? '' : 'ghost'}" data-pagar="${k}" target="_blank" rel="noopener" href="${E.esc(E.cfg[p.link])}"><span>${p.plano ? `Assinar ${p.nome}` : `Pagar ${p.nome.replace(' avulso', '').toLowerCase()}`}</span><span>${F.reais(p.valor)}${p.plano ? '/mês' : ''}</span></a>`).join('');
+      .map(([k, p]) => `<a class="btn ${p.plano ? '' : 'ghost'}" data-pagar="${k}" ${p.plano && precisaAceite(k) ? 'data-termo="1"' : ''} target="_blank" rel="noopener" href="${E.esc(E.cfg[p.link])}"><span>${p.plano ? `Assinar ${p.nome}` : `Pagar ${p.nome.replace(' avulso', '').toLowerCase()}`}</span><span>${F.reais(p.valor)}${p.plano ? '/mês' : ''}</span></a>`).join('');
     $('boxPag').classList.toggle('hide', !botoes);
     $('boxPag').innerHTML = `<h3>Pagamento</h3>${abertos.map(g => `<p class="msg">${F.PAGAR[g.tipo].nome}, ${F.reais(g.valor)}: aguardando o barbeiro conferir o pagamento.</p>`).join('')}
-      <p class="mute">O pagamento abre na InfinitePay. Depois, o barbeiro confere e confirma aqui. Se preferir, pague na barbearia.</p><div class="pags">${botoes}</div><p class="msg err" id="mPag"></p>`;
+      <p class="mute">O pagamento abre na InfinitePay. Depois, o barbeiro confere e confirma aqui. Se preferir, pague na barbearia.</p><div class="pags">${botoes}</div><div id="termo">${querPlano ? termoPag() : ''}</div><p class="msg err" id="mPag"></p>`;
   }
   /* o link abre normalmente; aqui só anota quem está pagando */
   $('boxPag').addEventListener('click', async e => {
     const a = e.target.closest('[data-pagar]'); if (!a) return;
+    if (a.dataset.termo) {   // plano: primeiro o regulamento, depois a InfinitePay
+      e.preventDefault(); querPlano = a.dataset.pagar; $('termo').innerHTML = termoPag();
+      return $('termo').scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }
     try { await F.pagar(a.dataset.pagar); await renderPag(assinante); }
     catch (err) { $('mPag').textContent = 'Não conseguimos anotar seu pagamento. Depois de pagar, avise o barbeiro pelo WhatsApp.'; }
+  });
+  /* marcar a caixa guarda o aceite; só então aparece o link de pagamento */
+  $('vPainel').addEventListener('change', async e => {
+    if (e.target.id !== 'ckAceito' || !e.target.checked) return;
+    const ck = e.target, plano = ck.dataset.plano, noPlano = !!ck.closest('#termoPlano');
+    ck.disabled = true;
+    try {
+      await A.aceitar(cliAtual.id, plano); aceites = await A.aceites(cliAtual.id);
+      if (noPlano) return $('termoPlano').outerHTML = '<p class="msg">Regulamento confirmado. Obrigado!</p>';
+      const k = 'plano_' + plano, p = F.PAGAR[k];
+      querPlano = null; await renderPag(assinante);
+      $('termo').innerHTML = `<div class="termo"><h4>Tudo certo!</h4><p style="margin:0">Agora é só fazer o pagamento.</p><a class="btn" data-pagar="${k}" target="_blank" rel="noopener" href="${E.esc(E.cfg[p.link])}">Ir para o pagamento</a></div>`;
+    } catch (err) { ck.checked = false; ck.disabled = false; $(noPlano ? 'mAceite' : 'mPag').textContent = 'Não conseguimos guardar a confirmação. Tente de novo.'; }
   });
   $('boxFalta').addEventListener('submit', async e => {
     e.preventDefault();
