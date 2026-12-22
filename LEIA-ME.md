@@ -96,3 +96,7 @@ O link do painel (`admin.html`) aparece dentro de cada evento.
 - **Cartão fidelidade:** nasce desligado. No painel, abra **Cartão fidelidade**, confira as regras e ligue. Cada avulso que você registra carimba sozinho; **Carimbo extra** serve para visita antiga ou bônus. Com o cartão completo, use o prêmio na ficha do cliente ou ao finalizar na fila. **Desfazer último** tira o carimbo ou devolve os carimbos do prêmio.
 - **Tempo de cada serviço:** ajuste no painel. A espera que o cliente vê sai daí. A noite vai até as 4h, então a fila não some à meia-noite.
 - **Assinatura:** o cliente paga pela InfinitePay. Depois do pagamento, no painel, toque em **Ativar plano**, escolha o plano e a data de adesão. O ciclo renova no mesmo dia de cada mês. No dia do vencimento, o cliente aparece em **Pagamentos para conferir**: confira na InfinitePay e toque em **Recebi**. **Sem essa marcação, ele vê um aviso e, depois de 5 dias, perde a coroa e o uso do plano até você marcar.** Quem já era assinante só entra nesse controle quando você abre **Plano**, confere o vencimento e salva. Para pausar, desmarque **Assinatura ativa**.
+
+## Site claro e escuro
+
+O botão de sol ou lua, no topo de todas as páginas, troca entre o site claro e o escuro. Enquanto a pessoa não toca nele, o site segue o aparelho dela. As cores ficam só em `css/tema.css`: para mudar um tom, troque ali. Em telas novas, use essas variáveis (`var(--g)`, `var(--ink)`) no lugar de cores fixas.

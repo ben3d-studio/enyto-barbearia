@@ -17,6 +17,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,600;0,700;0,800;1,800;1,900&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="js/tema.js"></script>
+<link rel="stylesheet" href="css/tema.css">
 <link rel="stylesheet" href="css/app.css">
 <style>
 main{max-width:1240px}
@@ -37,9 +39,9 @@ main{max-width:1240px}
 .cli header{display:flex;gap:12px;align-items:start;justify-content:space-between}
 .cli h3{font-size:18px;font-weight:800}
 .cli .tel{font-size:14px;color:var(--mute)}
-.chip{flex:none;font:700 12px Montserrat,sans-serif;border-radius:999px;padding:5px 10px;background:#24322b;color:var(--mute);white-space:nowrap}
+.chip{flex:none;font:700 12px Montserrat,sans-serif;border-radius:999px;padding:5px 10px;background:var(--trilho);color:var(--mute);white-space:nowrap}
 .chip.on{background:var(--gd);color:var(--g)}
-.chip.full{background:#3a2c0b;color:#ffd27a}
+.chip.full{background:var(--amf);color:var(--am)}
 .uso{display:flex;align-items:center;gap:14px}
 .uso b{font:900 28px/1 Montserrat,sans-serif;flex:none}
 .uso b small{font-size:16px;color:var(--mute)}
@@ -51,19 +53,19 @@ main{max-width:1240px}
 .ed .chk{display:flex;align-items:center;gap:10px;font-weight:500}
 .ed .chk input{width:22px;min-height:22px;height:22px;accent-color:var(--g)}
 .conf{border-top:1px solid var(--line);padding-top:12px;display:grid;gap:10px}
-.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,120px);background:var(--g);color:#04140a;font:700 15px Montserrat,sans-serif;padding:12px 20px;border-radius:999px;transition:transform .35s cubic-bezier(.2,.7,.2,1);z-index:40;box-shadow:0 10px 30px rgba(0,0,0,.5);max-width:calc(100% - 32px)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,120px);background:var(--g);color:var(--on);font:700 15px Montserrat,sans-serif;padding:12px 20px;border-radius:999px;transition:transform .35s cubic-bezier(.2,.7,.2,1);z-index:40;box-shadow:0 10px 30px rgb(0 0 0/calc(.5*var(--sombra)));max-width:calc(100% - 32px)}
 .toast.on{transform:translate(-50%,0)}
-.noite{background:linear-gradient(120deg,#0f3321,#101814 70%);border:1.5px solid #2a5a3e;border-radius:22px;padding:clamp(18px,3vw,26px);margin-bottom:22px}
+.noite{background:linear-gradient(120deg,var(--v1),var(--v2) 70%);border:1.5px solid var(--lv);border-radius:22px;padding:clamp(18px,3vw,26px);margin-bottom:22px}
 .noite h2{font-size:clamp(22px,3vw,28px);font-weight:800;margin-bottom:4px}
 .noite ol{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:8px}
-.noite li{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;background:rgba(7,9,8,.55);border:1px solid var(--line);border-radius:16px;padding:10px 14px}
+.noite li{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;background:rgb(var(--bgc)/.55);border:1px solid var(--line);border-radius:16px;padding:10px 14px}
 .noite li.feito{opacity:.55}
 .noite .n{font:900 24px Montserrat,sans-serif;color:var(--g);width:40px;flex:none}
 .noite .nm{flex:1 1 160px;font-weight:600}
 .noite .nm small{display:block;font-weight:400;color:var(--mute);font-size:14px}
 .noite li .conf{flex-basis:100%;border:0;padding:0}
 .cab{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between}
-.agora{display:flex;flex-wrap:wrap;gap:14px 20px;align-items:center;margin-top:16px;padding:18px 20px;border-radius:18px;background:rgba(7,9,8,.55);border:1.5px solid var(--g)}
+.agora{display:flex;flex-wrap:wrap;gap:14px 20px;align-items:center;margin-top:16px;padding:18px 20px;border-radius:18px;background:rgb(var(--bgc)/.55);border:1.5px solid var(--g)}
 .agora>div:first-child{flex:1 1 220px}
 .agora h3{font-size:28px;font-weight:800;margin:2px 0}
 .agora .conf{flex-basis:100%}
@@ -80,23 +82,23 @@ main{max-width:1240px}
 .boxfid summary{cursor:pointer;font-weight:600;min-height:32px}
 .boxfid form{margin-top:10px}
 .boxfid .acts .chk{margin:6px 12px 0 0}
-.aviso2{margin:10px 0 0;color:#ffd27a}
+.aviso2{margin:10px 0 0;color:var(--am)}
 .recado{margin:10px 0 0;font-weight:600;overflow-wrap:anywhere}
 .fecha{border:0;margin:0;padding:0}
 .fecha legend{font-weight:600;padding:0}
 #fechaDias{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:8px;margin-top:10px}
-#fechaDias label{position:relative;gap:0;justify-items:center;align-content:start;text-align:center;border:2px solid var(--line);border-radius:14px;padding:8px 4px;background:#0a0f0c;cursor:pointer;min-height:64px}
+#fechaDias label{position:relative;gap:0;justify-items:center;align-content:start;text-align:center;border:2px solid var(--line);border-radius:14px;padding:8px 4px;background:var(--inset);cursor:pointer;min-height:64px}
 #fechaDias input{position:absolute;inset:0;width:100%;height:100%;min-height:0;opacity:0;cursor:pointer}
 #fechaDias b{font:700 14px Montserrat,sans-serif;text-transform:capitalize}
 #fechaDias span{font:800 17px/1.3 Montserrat,sans-serif}
-#fechaDias small{font-size:12px;color:#ffd27a}
-#fechaDias label:has(:checked){border-color:#ffd27a;background:#3a2c0b}
+#fechaDias small{font-size:12px;color:var(--am)}
+#fechaDias label:has(:checked){border-color:var(--am);background:var(--amf)}
 #fechaDias label:has(:focus-visible){outline:3px solid var(--g);outline-offset:2px}
 .prontas{margin-top:10px}
 #dias section{border-top:1px solid var(--line);padding:14px 0}
 #dias h3{font-size:19px;font-weight:800;text-transform:capitalize}
 #dias ol{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
-#dias li{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;background:#0a0f0c;border:1px solid var(--line);border-radius:14px;padding:10px 14px}
+#dias li{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;background:var(--inset);border:1px solid var(--line);border-radius:14px;padding:10px 14px}
 #dias .n{font:900 20px Montserrat,sans-serif;color:var(--g);flex:none}
 #dias .nm{flex:1 1 150px;font-weight:600}
 #dias .nm small{display:block;font-weight:400;color:var(--mute);font-size:14px}
@@ -116,9 +118,9 @@ main{max-width:1240px}
 .fval li{display:flex;justify-content:space-between;gap:12px;padding:6px 0}.fval b{white-space:nowrap}
 .fval .t{border-top:1px solid var(--line);margin-top:4px;padding-top:10px}.fval .t b{color:var(--g);font-size:20px}
 .fmes{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;text-align:center}
-.fmes li{background:#0a0f0c;border:1px solid var(--line);border-radius:12px;padding:8px 2px;color:var(--mute)}
+.fmes li{background:var(--inset);border:1px solid var(--line);border-radius:12px;padding:8px 2px;color:var(--mute)}
 .fmes b{display:block;font:800 20px Montserrat,sans-serif}.fmes span{font-size:13px}
-.fmes .on{border-color:#2a5a3e}.fmes .on b{color:var(--g)}
+.fmes .on{border-color:var(--lv)}.fmes .on b{color:var(--g)}
 .fcar b{font:900 30px/1 Montserrat,sans-serif;color:var(--g)}
 .fhis li{display:flex;gap:8px 14px;align-items:baseline;padding:10px 0;border-top:1px solid var(--line)}
 .fhis li:first-child{border:0}
@@ -126,7 +128,7 @@ main{max-width:1240px}
 .fhis small{display:block;color:var(--mute)}.fhis .pg b{color:var(--g)}
 .fsenha{font:800 30px/1.2 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em;color:var(--g);user-select:all}
 .btn.perigo{background:#b3261e;color:#fff}
-.cli h3 button{all:unset;cursor:pointer;text-decoration:underline;text-decoration-color:#2a5a3e;text-underline-offset:4px}
+.cli h3 button{all:unset;cursor:pointer;text-decoration:underline;text-decoration-color:var(--lv);text-underline-offset:4px}
 .cli h3 button:focus-visible{outline:2px solid var(--g);outline-offset:3px}
 .vazio{grid-column:1/-1;text-align:center;color:var(--mute);padding:40px 0}
 </style>
@@ -311,7 +313,7 @@ main{max-width:1240px}
     const fechada = config.fechada_dia === F.dia() || !!(agenda && agenda.noites.some(n => n.dia === F.dia()));
     const espera = p => config.confirmar_no_dia && p.aceito === false, pronto = l.find(p => !espera(p));
     const faltam = l.filter(espera).length;
-    let h = `<div class="cab"><div><h2>Fila de hoje</h2><span class="mute">${F.gente(l)} esperando · ${feitos} ${feitos === 1 ? 'atendido' : 'atendidos'}${fechada ? ' · <b style="color:#ffd27a">fechada para novos</b>' : ''}${faltam ? ` · <b style="color:#ffd27a">${faltam} sem confirmar</b>` : ''}</span></div><button class="btn ghost sm" data-a="fecharFila">${fechada ? 'Abrir a fila' : 'Fechar a fila'}</button></div>`;
+    let h = `<div class="cab"><div><h2>Fila de hoje</h2><span class="mute">${F.gente(l)} esperando · ${feitos} ${feitos === 1 ? 'atendido' : 'atendidos'}${fechada ? ' · <b style="color:var(--am)">fechada para novos</b>' : ''}${faltam ? ` · <b style="color:var(--am)">${faltam} sem confirmar</b>` : ''}</span></div><button class="btn ghost sm" data-a="fecharFila">${fechada ? 'Abrir a fila' : 'Fechar a fila'}</button></div>`;
     if (cad) {
       const c = dono(cad), min = Math.max(0, Math.floor((Date.now() - new Date(cad.chamado_em)) / 6e4));
       h += `<div class="agora"><div><span class="mute">Na cadeira há ${min} min</span><h3>${E.esc(c.nome)}${F.club(c) ? F.COROA : ''}</h3><span>${E.esc(detalhe(c, cad))}</span></div>`;
@@ -323,7 +325,7 @@ main{max-width:1240px}
     else h += '<p class="mute" style="margin:14px 0 0">Ninguém na fila. Quem entrar pelo celular aparece aqui na hora.</p>';
     if (l.length) h += `<ol>${l.map((p, i) => {
       const c = dono(p), prev = F.previsao(F.minutos(config, cad && { servico: cad.servico, minutos: cad.minutos, desde: cad.chamado_em }, l.slice(0, i).filter(x => F.vale(x, config))), !!cad);
-      return `<li><span class="n">${i + 1}º</span><span class="nm">${E.esc(c.nome)}${F.club(c) ? F.COROA : ''}<small>${E.esc(detalhe(c, p))} · ${prev.t} ${prev.v}${c.telefone ? ' · ' + E.esc(c.telefone) : ''}${espera(p) ? ' · <b style="color:#ffd27a">ainda não confirmou</b>' : ''}</small></span>${espera(p) ? `<button class="btn sm" data-a="vem" data-p="${E.esc(p.id)}">Ele vem</button>${lembrar(c)}` : ''}${i ? `<button class="btn ghost sm" data-a="subir" data-p="${E.esc(p.id)}" aria-label="Subir ${E.esc(c.nome)}">Subir</button>` : ''}${i < l.length - 1 ? `<button class="btn ghost sm" data-a="descer" data-p="${E.esc(p.id)}" aria-label="Descer ${E.esc(c.nome)}">Descer</button>` : ''}<button class="btn ghost sm" data-a="tirar" data-p="${E.esc(p.id)}" aria-label="Tirar ${E.esc(c.nome)}">Tirar</button></li>`;
+      return `<li><span class="n">${i + 1}º</span><span class="nm">${E.esc(c.nome)}${F.club(c) ? F.COROA : ''}<small>${E.esc(detalhe(c, p))} · ${prev.t} ${prev.v}${c.telefone ? ' · ' + E.esc(c.telefone) : ''}${espera(p) ? ' · <b style="color:var(--am)">ainda não confirmou</b>' : ''}</small></span>${espera(p) ? `<button class="btn sm" data-a="vem" data-p="${E.esc(p.id)}">Ele vem</button>${lembrar(c)}` : ''}${i ? `<button class="btn ghost sm" data-a="subir" data-p="${E.esc(p.id)}" aria-label="Subir ${E.esc(c.nome)}">Subir</button>` : ''}${i < l.length - 1 ? `<button class="btn ghost sm" data-a="descer" data-p="${E.esc(p.id)}" aria-label="Descer ${E.esc(c.nome)}">Descer</button>` : ''}<button class="btn ghost sm" data-a="tirar" data-p="${E.esc(p.id)}" aria-label="Tirar ${E.esc(c.nome)}">Tirar</button></li>`;
     }).join('')}</ol>`;
     if (fora.length) h += `<div class="fora"><span class="mute">Saíram da fila:</span>${fora.map(p => `<button class="btn ghost sm" data-a="voltar" data-p="${E.esc(p.id)}">Pôr ${E.esc(dono(p).nome.split(' ')[0])} de volta</button>`).join('')}</div>`;
     if ($('noite').dataset.h !== h) { $('noite').innerHTML = h; $('noite').dataset.h = h; }
@@ -380,7 +382,7 @@ main{max-width:1240px}
     $('diasResumo').textContent = total ? `${F.pessoas(total)} na lista` : 'ninguém ainda';
     const h = ds.length ? ds.map(d => {
       const l = porDia[d], n = agenda.noites.find(x => x.dia === d), b = (v, t) => `<button class="btn ghost sm" data-a="noite" data-d="${d}" data-s="${v}">${t}</button>`;
-      return `<section><div class="cab"><div><h3>${F.semana(d)}, ${F.dm(d)}</h3><span class="mute">${l.length ? `${F.pessoas(F.gente(l))} na lista` : 'ninguém na lista'}${n ? ` · <b style="color:#ffd27a">${n.situacao === 'folga' ? 'você não atende' : 'lotada, fechada para novos'}</b>` : ''}</span></div><div class="acts">${n ? (agenda.mensagens ? b('msg', n.mensagem ? 'Editar mensagem' : 'Pôr mensagem') : '') + b('', 'Abrir de novo') : b('lotada', 'Lotou') + b('folga', 'Não vou atender')}</div></div>
+      return `<section><div class="cab"><div><h3>${F.semana(d)}, ${F.dm(d)}</h3><span class="mute">${l.length ? `${F.pessoas(F.gente(l))} na lista` : 'ninguém na lista'}${n ? ` · <b style="color:var(--am)">${n.situacao === 'folga' ? 'você não atende' : 'lotada, fechada para novos'}</b>` : ''}</span></div><div class="acts">${n ? (agenda.mensagens ? b('msg', n.mensagem ? 'Editar mensagem' : 'Pôr mensagem') : '') + b('', 'Abrir de novo') : b('lotada', 'Lotou') + b('folga', 'Não vou atender')}</div></div>
         ${n && msgDia === d ? `<form class="ed" data-msg="${d}"><label class="full">Mensagem para o cliente<input name="mensagem" id="msgTexto" maxlength="120" placeholder="Vazio mostra o aviso padrão" value="${E.esc(n.mensagem || '')}"></label><div class="acts full">${prontas()}</div><div class="acts full"><button class="btn sm" type="submit">Salvar</button><button class="btn ghost sm" type="button" data-a="msgFecha">Cancelar</button></div></form>` : n && n.mensagem ? `<p class="recado">“${E.esc(n.mensagem)}”</p>` : ''}
         ${n && n.situacao === 'folga' && l.length ? '<p class="aviso2">Estes clientes já estavam na lista. O site mostra a eles que não vai dar; avise também no WhatsApp.</p>' : ''}
         ${l.length ? `<ol>${l.map((p, i) => { const c = dono(p); return `<li><span class="n">${i + 1}º</span><span class="nm">${E.esc(c.nome)}${F.club(c) ? F.COROA : ''}<small>${E.esc(detalhe(c, p))}${c.telefone ? ' · ' + E.esc(c.telefone) : ''}</small></span><button class="btn ghost sm" data-a="tirarNoite" data-n="${E.esc(p.id)}" aria-label="Tirar ${E.esc(c.nome)}">Tirar</button></li>`; }).join('')}</ol>` : ''}</section>`;
@@ -417,7 +419,7 @@ main{max-width:1240px}
     const venc = clientes.filter(c => ['aberta', 'suspensa'].includes(F.situacao(c)) && !l.some(g => g.cliente_id === c.id && g.tipo === 'plano_' + c.plano)).sort((a, b) => a.pago_ate.localeCompare(b.pago_ate));
     $('boxPag').classList.toggle('hide', !l.length && !venc.length);
     const h = `<h2>Pagamentos para conferir</h2><span class="mute">Confira na InfinitePay antes de marcar. A data pode ser anterior.</span>
-      <ol>${venc.map(c => `<li><span class="nm">${E.esc(c.nome)}<small>Mensalidade ${F.PAGAR['plano_' + c.plano].nome} · ${F.reais(F.PAGAR['plano_' + c.plano].valor)} · ${c.pago_ate === F.dia() ? 'vence hoje' : `venceu em ${E.fmtData(c.pago_ate)}`} · ${susp(c) ? '<b style="color:#ffb3a8">uso suspenso</b>' : `usa normal até ${E.fmtData(A.tolera(c))}`}${c.telefone ? ' · ' + E.esc(c.telefone) : ''}</small></span>
+      <ol>${venc.map(c => `<li><span class="nm">${E.esc(c.nome)}<small>Mensalidade ${F.PAGAR['plano_' + c.plano].nome} · ${F.reais(F.PAGAR['plano_' + c.plano].valor)} · ${c.pago_ate === F.dia() ? 'vence hoje' : `venceu em ${E.fmtData(c.pago_ate)}`} · ${susp(c) ? '<b style="color:var(--ert)">uso suspenso</b>' : `usa normal até ${E.fmtData(A.tolera(c))}`}${c.telefone ? ' · ' + E.esc(c.telefone) : ''}</small></span>
         <label style="font-size:14px;font-weight:500">Pago em<input type="date" id="mp-${E.esc(c.id)}" value="${E.hojeISO()}" max="${E.hojeISO()}"></label>
         <button class="btn sm" data-a="mensal" data-id="${E.esc(c.id)}">Recebi</button></li>`).join('')}${l.map(g => { const c = clientes.find(x => x.id === g.cliente_id) || { nome: 'Cliente', telefone: '' };
         return `<li><span class="nm">${E.esc(c.nome)}<small>${F.PAGAR[g.tipo].nome} · ${F.reais(g.valor)} · tocou em pagar em ${E.fmtHora(g.criado_em)}${c.telefone ? ' · ' + E.esc(c.telefone) : ''}</small></span>
