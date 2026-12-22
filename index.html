@@ -251,6 +251,7 @@ footer .soc{margin:10px 0}
 .car .sl.on{opacity:1;transform:none;pointer-events:auto}
 .car .sl picture img{width:min(94%,460px)}
 .car .card{place-items:stretch;align-content:center;gap:12px;text-decoration:none;color:var(--ink);background:radial-gradient(ellipse 90% 60% at 20% 0%,rgba(46,209,106,.22),transparent 70%),#0b110e;border:1px solid var(--line);border-radius:28px;padding:clamp(22px,4vw,34px);box-shadow:0 24px 60px rgba(0,0,0,.55)}
+.car .card{position:relative}.car .card::before{content:"ENYTO";position:absolute;top:20px;right:22px;padding-left:34px;height:26px;line-height:26px;font:800 13px Montserrat,sans-serif;letter-spacing:.14em;background:url(img/hero-e.webp) left center/26px auto no-repeat;opacity:.9}
 .card .k{font:600 12px Inter,sans-serif;letter-spacing:.22em;text-transform:uppercase;color:var(--mute)}
 .card .t{font:900 clamp(30px,4.4vw,44px)/1 Montserrat,sans-serif;text-transform:uppercase;margin-bottom:6px}
 .card .t em{color:var(--g);font-style:italic;display:block}
@@ -258,7 +259,7 @@ footer .soc{margin:10px 0}
 .card .pl small{display:block;font:500 13px Inter,sans-serif;color:var(--mute)}
 .card .pl strong{font:800 32px Montserrat,sans-serif}
 .card .pl strong i{font:italic 700 16px Montserrat,sans-serif;color:var(--g);margin-right:4px}
-.card .tx{color:#d0d8d4;font-size:16px}
+.card .tx{color:#d0d8d4;font-size:16px}.card .tx.sm{font-size:14px;color:var(--mute)}.card .pl s{font:700 22px Montserrat,sans-serif;color:var(--mute)}.card.fest{background:radial-gradient(ellipse 80% 60% at 85% 10%,rgba(46,209,106,.32),transparent 70%),#0b110e}
 .card .ck{display:flex;gap:10px;align-items:center;font-size:16px}
 .card .ck::before{content:"✓";display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--g);color:#04130a;font-weight:800;font-size:13px;flex:none}
 .card .go{color:var(--g);font-weight:700;font-size:15px;margin-top:4px}
@@ -301,23 +302,31 @@ footer .soc{margin:10px 0}
     </div>
     <div class="photo">
       <div class="car" aria-roledescription="carrossel" aria-label="Destaques">
-        <div class="sl on" data-i="0"><picture><source srcset="img/hero-e.webp" type="image/webp"><img src="img/hero-e.png" alt="Logo da Enyto Barbearia" width="900" height="808"></picture></div>
-        <a class="sl card" href="#valores" data-i="1"><span class="k">Tabela de preços</span><b class="t">Fique <em>alinhado.</em></b>
+        <div class="sl on"><picture><source srcset="img/hero-e.webp" type="image/webp"><img src="img/hero-e.png" alt="Logo da Enyto Barbearia" width="900" height="808"></picture></div>
+        <a class="sl card" href="cliente.html#cadastro"><span class="k" data-hoje>Hoje tem?</span><b class="t">Garanta seu lugar <em>na lista.</em></b>
+          <span class="tx">Faça seu cadastro, entre na fila pelo site e chegue a partir das 20h.</span>
+          <span class="go">Criar meu cadastro →</span></a>
+        <a class="sl card" href="#valores"><span class="k">Serviços</span><b class="t">Quanto custa ficar <em>alinhado?</em></b>
           <span class="pl"><span>Corte <small>Avulso</small></span><strong><i>R$</i>40</strong></span>
           <span class="pl"><span>Combo <small>Corte + barba</small></span><strong><i>R$</i>50</strong></span>
-          <span class="go">Ver todos os valores →</span></a>
-        <a class="sl card" href="#club" data-i="2"><span class="k">Assinatura</span><b class="t">Enyto <em>Club</em></b>
+          <span class="go">Ver a tabela →</span></a>
+        <a class="sl card" href="#club"><span class="k">Assinatura</span><b class="t">Enyto <em>Club</em></b>
           <span class="pl"><span>Plano Corte <small>4 cortes por mês</small></span><strong><i>R$</i>120</strong></span>
           <span class="pl"><span>Plano Combo <small>4 combos por mês</small></span><strong><i>R$</i>150</strong></span>
           <span class="go">Sem fidelidade · Ver os planos →</span></a>
-        <a class="sl card" href="#contato" data-i="3"><span class="k">Onde estamos</span><b class="t">Caixa D'Água, <em>Olinda.</em></b>
-          <span class="tx">Rua da União, Caixa D'Água, Olinda-PE</span>
+        <a class="sl card" href="#club"><span class="k">Faz a conta</span><b class="t">Cada corte sai por <em>R$ 30.</em></b>
+          <span class="pl"><span>4 cortes avulsos</span><s>R$ 160</s></span>
+          <span class="pl"><span>4 cortes no Club</span><strong><i>R$</i>120</strong></span>
+          <span class="tx sm">No combo, R$ 37,50 cada, em vez de R$ 50.</span></a>
+        <a class="sl card" href="#contato"><span class="k">Trabalha o dia todo?</span><b class="t">A gente corta <em>de noite.</em></b>
           <span class="pl"><span>Segunda a sexta <small>Sábado e domingo fechado</small></span><strong>20h</strong></span>
+          <span class="tx sm">Rua da União, Caixa D'Água, Olinda-PE</span>
           <span class="go">Ver endereço e contato →</span></a>
-        <a class="sl card" href="cliente.html#cadastro" data-i="4"><span class="k">Para nossos clientes</span><b class="t">Sua área <em>no site.</em></b>
-          <span class="ck">Faça seu cadastro</span><span class="ck">Entre na fila da noite</span><span class="ck">Acompanhe os cortes do seu plano</span>
-          <span class="go">Criar meu cadastro →</span></a>
-        <div class="dots" role="tablist"><button aria-label="Logo" class="on"></button><button aria-label="Valores"></button><button aria-label="Enyto Club"></button><button aria-label="Localização"></button><button aria-label="Área do cliente"></button></div>
+        <!-- Fim de ano: sai sozinho depois de data-ate. Para tirar de vez, apague este bloco. -->
+        <a class="sl card fest" href="cliente.html#cadastro" data-ate="2027-01-01"><span class="k">Fim de ano</span><b class="t">Seu corte de fim de ano. <em>Garanta sua vaga.</em></b>
+          <span class="tx">Dezembro é o mês mais procurado. Faça seu cadastro agora e entre na fila da noite.</span>
+          <span class="go">Garantir minha vaga →</span></a>
+        <div class="dots"></div>
       </div>
     </div>
   </div>
@@ -377,7 +386,7 @@ footer .soc{margin:10px 0}
     <div class="how rv">
       <div><b>Ciclo mensal</b><span>Conta a partir da data de adesão e renova no mesmo dia do mês seguinte.</span></div>
       <div><b>4 atendimentos</b><span>Use como preferir ao longo do mês.</span></div>
-      <div><b>Prioridade</b><span>Assinante tem preferência na fila da noite.</span></div>
+      <div><b>Prioridade</b><span>Assinante tem preferência na lista da noite.</span></div>
       <div><b>Sem fidelidade</b><span>Cancele quando quiser, sem multa.</span></div>
     </div>
     <div class="member rv">
@@ -529,10 +538,15 @@ footer .soc{margin:10px 0}
 </script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 <script>
-(function(){var c=document.querySelector('.car');if(!c)return;var sl=c.querySelectorAll('.sl'),d=c.querySelectorAll('.dots button'),i=0,t;
+(function(){var c=document.querySelector('.car');if(!c)return;
+var hoje=new Date().toLocaleDateString('en-CA',{timeZone:'America/Recife'}),dw=new Date(hoje+'T12:00:00').getDay();
+c.querySelectorAll('[data-ate]').forEach(function(e){if(hoje>=e.dataset.ate)e.remove()});
+var h=c.querySelector('[data-hoje]');if(h&&(dw===0||dw===6))h.textContent='Segunda tem!';
+var sl=c.querySelectorAll('.sl'),dd=c.querySelector('.dots'),i=0,t;
+sl.forEach(function(e,k){var b=document.createElement('button');b.setAttribute('aria-label','Destaque '+(k+1));if(!k)b.className='on';b.addEventListener('click',function(){show(k);go()});dd.appendChild(b)});
+var d=dd.querySelectorAll('button');
 function show(n){i=(n+sl.length)%sl.length;sl.forEach(function(e,k){e.classList.toggle('on',k===i)});d.forEach(function(e,k){e.classList.toggle('on',k===i)})}
-function go(){clearInterval(t);t=setInterval(function(){if(!document.hidden)show(i+1)},i===0?4500:5500)}
-d.forEach(function(b,k){b.addEventListener('click',function(){show(k);go()})});
+function go(){clearInterval(t);t=setInterval(function(){if(!document.hidden)show(i+1)},5000)}
 var x=null;c.addEventListener('touchstart',function(e){x=e.touches[0].clientX},{passive:true});
 c.addEventListener('touchend',function(e){if(x===null)return;var dx=e.changedTouches[0].clientX-x;x=null;if(Math.abs(dx)>40){show(i+(dx<0?1:-1));go()}},{passive:true});
 c.addEventListener('mouseenter',function(){clearInterval(t)});c.addEventListener('mouseleave',go);go()})();
