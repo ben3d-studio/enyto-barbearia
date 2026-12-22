@@ -12,7 +12,8 @@
 | `supabase/fila.sql` | Acrescenta a fila online ao banco (rodar depois do `banco.sql`) |
 | `supabase/clientes.sql` | Preço combinado, data de nascimento e pagamentos (rodar depois do `fila.sql`) |
 | `supabase/fidelidade.sql` | Acrescenta o cartão fidelidade ao banco (rodar por último, depois do `clientes.sql`) |
-| `supabase/assinatura.sql` | Vencimento, atraso e aceite do regulamento do Enyto Club (rodar por último) |
+| `supabase/assinatura.sql` | Vencimento, atraso e aceite do regulamento do Enyto Club (rodar depois do `fidelidade.sql`) |
+| `supabase/datas.sql` | O cliente escolhe a noite, e o barbeiro fecha datas (rodar por último) |
 | `regulamento.html` | Regulamento do Enyto Club. Se mudar o texto, mude também `VERSAO` em `js/assinatura.js` |
 | `google-agenda/Codigo.gs` | Manda a lista da noite para o Google Agenda da barbearia |
 
@@ -23,7 +24,7 @@ Enquanto o `config.js` estiver sem as chaves do Supabase, a área do cliente e o
 ## 1. Banco de dados (Supabase, plano gratuito)
 
 1. Crie uma conta em supabase.com com o e-mail da barbearia e clique em **New project**. Escolha a região **South America (São Paulo)** e guarde a senha do banco.
-2. Abra **SQL Editor**, cole todo o conteúdo de `supabase/banco.sql` e clique em **Run**. Depois faça o mesmo com `supabase/fila.sql`, `supabase/clientes.sql`, `supabase/fidelidade.sql` e, por último, `supabase/assinatura.sql`.
+2. Abra **SQL Editor**, cole todo o conteúdo de `supabase/banco.sql` e clique em **Run**. Depois faça o mesmo com `supabase/fila.sql`, `supabase/clientes.sql`, `supabase/fidelidade.sql`, `supabase/assinatura.sql` e, por último, `supabase/datas.sql`.
 3. Vá em **Project Settings → API** e copie:
    - **Project URL** → cole em `supabaseUrl` no `js/config.js`
    - **anon public** → cole em `supabaseKey` no `js/config.js`
@@ -59,7 +60,7 @@ Para atualizar o site depois, troque os arquivos no GitHub: o Cloudflare publica
 ## 4. Lista da noite no Google Agenda
 
 Cada cliente que entrar na fila vira um evento das **20h às 21h** na agenda do e-mail da barbearia:
-verde = na fila, cinza = atendido. Se o cliente desistir, faltar ou você tirar da fila, o evento some.
+verde = na fila, amarelo = marcou a noite e ainda não confirmou, cinza = atendido. Se o cliente desistir, faltar ou você tirar da fila, o evento some.
 O link do painel (`admin.html`) aparece dentro de cada evento.
 
 1. Entre no Google com o **e-mail da barbearia** e abra script.google.com → **Novo projeto**.
@@ -73,6 +74,7 @@ O link do painel (`admin.html`) aparece dentro de cada evento.
 ## Como funciona no dia a dia
 
 - **Cliente com cadastro:** de segunda a sexta, entra em `cliente.html`, escolhe o serviço e toca em **Entrar na fila**. Recebe um bilhete com a senha do dia (não muda se a ordem mudar) e vê quantos estão na frente e a espera, tudo ao vivo. A tela fica verde quando chega a vez.
+- **Outra noite:** o cliente escolhe a data (segunda a sexta, até 15 dias antes) e já recebe a senha. Marca uma noite por vez, além da fila do dia. No dia, ele confirma que vem até as 20h; sem confirmar, o lugar é liberado e ele não é chamado. Em **Próximas noites**, no painel, você vê quem está em cada data, marca **Lotou** ou **Não vou atender** e muda a antecedência ou desliga a confirmação.
 - **Cliente sem cadastro:** manda pelo WhatsApp ou chega na hora. No painel, escreva o nome em **Chegou sem cadastro** e toque em **Colocar na fila**.
 - **Você:** toque em **Chamar agora** para começar e, a cada corte, em **Finalizar e chamar o próximo**. Se o cliente tem plano que cobre o serviço, já desconta dos 4 do mês; se não, registra como avulso. **Não apareceu** pula a pessoa, **Subir** e **Descer** mudam a ordem e **Fechar a fila** para de receber gente só naquele dia.
 - **Pagamentos:** o cliente paga dentro da área dele. Quem toca em pagar aparece no painel em **Pagamentos para conferir**. Confira na InfinitePay e toque em **Recebi** (dá para usar uma data anterior). Se for plano, ele já fica ativo.
