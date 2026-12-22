@@ -5,10 +5,13 @@
 | Arquivo | Para que serve |
 |---|---|
 | `index.html` | O site: serviços, preços, Enyto Club, lista da noite e contato |
-| `cliente.html` | Área do cliente: cadastro, botão **Vou hoje**, posição na lista, contador do plano (ex.: 2/4) e histórico |
-| `admin.html` | Painel do barbeiro: lista de hoje (confirmar, recusar, atendido, faltou), clientes, dar baixa no plano, avulso e ativar plano |
+| `cliente.html` | Área do cliente: cadastro, escolha do serviço, **Entrar na fila**, posição e espera ao vivo, contador do plano (ex.: 2/4) e histórico |
+| `admin.html` | Painel do barbeiro: fila de hoje (chamar, finalizar, não apareceu, subir, tirar, fechar), clientes, dar baixa no plano, avulso e ativar plano |
 | `js/config.js` | **O único arquivo que você precisa editar**: WhatsApp, Instagram e as chaves do Supabase |
 | `supabase/banco.sql` | Cria o banco de dados (rodar uma vez) |
+| `supabase/fila.sql` | Acrescenta a fila online ao banco (rodar depois do `banco.sql`) |
+| `supabase/clientes.sql` | Preço combinado, data de nascimento e pagamentos (rodar depois do `fila.sql`) |
+| `supabase/fidelidade.sql` | Acrescenta o cartão fidelidade ao banco (rodar por último, depois do `clientes.sql`) |
 | `google-agenda/Codigo.gs` | Manda a lista da noite para o Google Agenda da barbearia |
 
 Enquanto o `config.js` estiver sem as chaves do Supabase, a área do cliente e o painel abrem em **modo demonstração**, com clientes de exemplo.
@@ -18,7 +21,7 @@ Enquanto o `config.js` estiver sem as chaves do Supabase, a área do cliente e o
 ## 1. Banco de dados (Supabase, plano gratuito)
 
 1. Crie uma conta em supabase.com com o e-mail da barbearia e clique em **New project**. Escolha a região **South America (São Paulo)** e guarde a senha do banco.
-2. Abra **SQL Editor**, cole todo o conteúdo de `supabase/banco.sql` e clique em **Run**.
+2. Abra **SQL Editor**, cole todo o conteúdo de `supabase/banco.sql` e clique em **Run**. Depois faça o mesmo com `supabase/fila.sql`, `supabase/clientes.sql` e, por último, `supabase/fidelidade.sql`.
 3. Vá em **Project Settings → API** e copie:
    - **Project URL** → cole em `supabaseUrl` no `js/config.js`
    - **anon public** → cole em `supabaseKey` no `js/config.js`
@@ -53,9 +56,9 @@ Para atualizar o site depois, troque os arquivos no GitHub: o Cloudflare publica
 
 ## 4. Lista da noite no Google Agenda
 
-Cada cliente que tocar em **Vou hoje** vira um evento das **20h às 21h** na agenda do e-mail da barbearia:
-amarelo = novo (falta você confirmar), verde = confirmado, cinza = atendido. Se o cliente desistir, faltar ou você recusar, o evento some.
-A confirmação é feita no painel (`admin.html`). O link dele aparece dentro de cada evento.
+Cada cliente que entrar na fila vira um evento das **20h às 21h** na agenda do e-mail da barbearia:
+verde = na fila, cinza = atendido. Se o cliente desistir, faltar ou você tirar da fila, o evento some.
+O link do painel (`admin.html`) aparece dentro de cada evento.
 
 1. Entre no Google com o **e-mail da barbearia** e abra script.google.com → **Novo projeto**.
 2. Apague o que estiver no editor e cole todo o conteúdo de `google-agenda/Codigo.gs`.
@@ -67,7 +70,13 @@ A confirmação é feita no painel (`admin.html`). O link dele aparece dentro de
 
 ## Como funciona no dia a dia
 
-- **Cliente com cadastro:** de segunda a sexta, entra em `cliente.html` e toca em **Vou hoje**. Vê a posição na lista e se você já confirmou.
-- **Cliente sem cadastro:** manda pelo WhatsApp usando o formulário do site. Você procura o nome no painel e toca em **Pôr na lista de hoje**.
-- **Você:** confirma ou recusa cada nome novo e, depois do corte, toca em **Atendido**. Se o cliente tem plano, o atendimento já desconta dos 4 do mês. Se não tem, você escolhe o serviço avulso.
+- **Cliente com cadastro:** de segunda a sexta, entra em `cliente.html`, escolhe o serviço e toca em **Entrar na fila**. Recebe um bilhete com a senha do dia (não muda se a ordem mudar) e vê quantos estão na frente e a espera, tudo ao vivo. A tela fica verde quando chega a vez.
+- **Cliente sem cadastro:** manda pelo WhatsApp ou chega na hora. No painel, escreva o nome em **Chegou sem cadastro** e toque em **Colocar na fila**.
+- **Você:** toque em **Chamar agora** para começar e, a cada corte, em **Finalizar e chamar o próximo**. Se o cliente tem plano que cobre o serviço, já desconta dos 4 do mês; se não, registra como avulso. **Não apareceu** pula a pessoa, **Subir** e **Descer** mudam a ordem e **Fechar a fila** para de receber gente só naquele dia.
+- **Pagamentos:** o cliente paga dentro da área dele. Quem toca em pagar aparece no painel em **Pagamentos para conferir**. Confira na InfinitePay e toque em **Recebi** (dá para usar uma data anterior). Se for plano, ele já fica ativo.
+- **Dados do cliente:** em **Editar dados** você corrige nome, WhatsApp e data de nascimento, vê o e-mail do cadastro e envia o link de nova senha.
+- **Preço combinado:** no cartão do cliente, toque em **Preço combinado** e preencha o que é, quantas pessoas, valor total e tempo total. Ex.: a mãe entra na fila uma vez para os dois filhos e já vê o valor acertado.
+- **Preferência:** assinante com plano ativo entra na frente dos avulsos, atrás dos outros assinantes. A ordem que você mudar no painel vale mais.
+- **Cartão fidelidade:** nasce desligado. No painel, abra **Cartão fidelidade**, confira as regras e ligue. Cada avulso que você registra carimba sozinho; **Carimbo extra** serve para visita antiga ou bônus. Com o cartão completo, use o prêmio na ficha do cliente ou ao finalizar na fila. **Desfazer último** tira o carimbo ou devolve os carimbos do prêmio.
+- **Tempo de cada serviço:** ajuste no painel. A espera que o cliente vê sai daí. A noite vai até as 4h, então a fila não some à meia-noite.
 - **Assinatura:** o cliente paga pela InfinitePay. Depois do pagamento, no painel, toque em **Ativar plano**, escolha o plano e a data de adesão. O ciclo renova sozinho no mesmo dia de cada mês. Se o pagamento parar, desmarque **Assinatura ativa**.

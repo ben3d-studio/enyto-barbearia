@@ -1,11 +1,10 @@
 /**
  * Enyto Club → Google Agenda
- * Cada cliente que confirmar "Vou hoje" vira um evento das 20h às 21h na agenda
+ * Cada cliente que entrar na fila vira um evento das 20h às 21h na agenda
  * da barbearia. A cor mostra a situação:
- *   amarelo = novo, falta você confirmar no painel
- *   verde   = você confirmou
+ *   verde   = está na fila
  *   cinza   = atendido
- * Se o cliente desistir, faltar ou você recusar, o evento some.
+ * Se o cliente desistir, faltar ou você tirar da fila, o evento some.
  *
  * Como instalar: veja o LEIA-ME.md, parte "Google Agenda".
  */
@@ -23,7 +22,7 @@ function sincronizar() {
 
   const hoje = Utilities.formatDate(new Date(), 'America/Recife', 'yyyy-MM-dd');
   const lista = api_(url, chave, 'GET',
-    `/rest/v1/presencas?dia=gte.${hoje}&select=id,dia,status,aceito,evento_id,criado_em,clientes(nome,telefone,plano,ativo)&order=criado_em`);
+    `/rest/v1/presencas?dia=gte.${hoje}&select=id,dia,status,aceito,evento_id,criado_em,nome,servico,clientes(nome,telefone,plano,ativo)&order=ordem`);
   const agenda = CalendarApp.getCalendarById(AGENDA_ID === 'primary' ? Session.getEffectiveUser().getEmail() : AGENDA_ID)
     || CalendarApp.getDefaultCalendar();
 
@@ -46,8 +45,9 @@ function sincronizar() {
 
     const plano = c.ativo && c.plano ? (c.plano === 'combo' ? 'Plano Combo' : 'Plano Corte') : 'Avulso';
     const sit = p.status === 'atendido' ? 'atendido' : p.aceito ? 'confirmado' : 'CONFIRMAR';
-    const titulo = `${posicao[p.id] || ''}º ${c.nome || 'Cliente'} · ${plano}` + (sit === 'CONFIRMAR' ? ' · confirmar' : '');
-    const desc = [`Situação: ${sit}`, `WhatsApp: ${c.telefone || '-'}`, LINK_PAINEL ? `Painel: ${LINK_PAINEL}` : ''].filter(Boolean).join('\n');
+    const titulo = `${posicao[p.id] || ''}º ${c.nome || p.nome || 'Cliente'} · ${plano}` + (sit === 'CONFIRMAR' ? ' · confirmar' : '');
+    const servico = { corte: 'Corte', combo: 'Corte + barba' }[p.servico];
+    const desc = [`Situação: ${sit}`, servico ? `Serviço: ${servico}` : '', `WhatsApp: ${c.telefone || '-'}`, LINK_PAINEL ? `Painel: ${LINK_PAINEL}` : ''].filter(Boolean).join('\n');
     const cor = sit === 'atendido' ? CalendarApp.EventColor.GRAY : sit === 'confirmado' ? CalendarApp.EventColor.GREEN : CalendarApp.EventColor.YELLOW;
 
     if (!ev) {
@@ -65,7 +65,7 @@ function sincronizar() {
     vivos.add(ev.getId());
   });
 
-  // presenças apagadas (cliente tocou em "Não vou mais"): remove eventos órfãos de hoje em diante
+  // presenças apagadas (cliente tocou em "Sair da fila"): remove eventos órfãos de hoje em diante
   const ini = new Date(`${hoje}T00:00:00-03:00`), fim = new Date(ini.getTime() + 8 * 864e5);
   agenda.getEvents(ini, fim).forEach(ev => {
     if (ev.getTag('enyto') === '1' && !vivos.has(ev.getId())) ev.deleteEvent();

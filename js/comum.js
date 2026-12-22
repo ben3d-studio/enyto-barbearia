@@ -27,7 +27,7 @@
     if (n < 0) n = 0;
     return { de: addMeses(ini, n), ate: addMeses(ini, n + 1) };
   };
-  E.noCiclo = (usos, c) => usos.filter(u => { if (u.tipo === 'avulso') return false; const d = new Date(u.data); return d >= c.de && d < c.ate; });
+  E.noCiclo = (usos, c) => usos.filter(u => { if (u.tipo === 'avulso' || u.tipo === 'premio') return false; const d = new Date(u.data); return d >= c.de && d < c.ate; });
   E.fmtData = d => { d = typeof d === 'string' ? (d.length <= 10 ? parse(d) : new Date(d)) : d; return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`; };
   E.fmtHora = s => { const d = new Date(s); return `${E.fmtData(d)} às ${pad(d.getHours())}h${pad(d.getMinutes())}`; };
   E.esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
