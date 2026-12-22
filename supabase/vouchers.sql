@@ -137,10 +137,10 @@ declare v vouchers;
 begin
   if tg_op = 'DELETE' then
     -- se a pessoa já ativou outro voucher, este volta a ficar livre para dar
-    update vouchers v set uso_id = null,
-      status = case when o.tem then 'aberto' else 'ativado' end, cliente_id = case when o.tem then null else v.cliente_id end
+    update vouchers x set uso_id = null,
+      status = case when o.tem then 'aberto' else 'ativado' end, cliente_id = case when o.tem then null else x.cliente_id end
       from (select exists (select 1 from vouchers where cliente_id = old.cliente_id and status = 'ativado') as tem) o
-      where v.uso_id = old.id and v.status = 'usado';
+      where x.uso_id = old.id and x.status = 'usado';
     return old;
   end if;
   if new.tipo <> 'avulso' or new.servico !~ ' com voucher( |$)' then return null; end if;
