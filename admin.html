@@ -160,7 +160,7 @@ main{max-width:1240px}
   };
 
   const dono = p => clientes.find(c => c.id === p.cliente_id) || { id: p.cliente_id, nome: p.nome || 'Cliente', telefone: '', semCadastro: !p.cliente_id };
-  const detalhe = (c, p) => { const { P, usados } = info(c); return `${F.SERV[p.servico] || 'Serviço a combinar'} · ${P ? `Enyto Club ${usados}/${P.limite}` : c.semCadastro ? 'sem cadastro' : 'avulso'}`; };
+  const detalhe = (c, p) => { const { P, usados } = info(c); return `${p.senha ? `Senha ${F.senha(p.senha)} · ` : ''}${F.SERV[p.servico] || 'Serviço a combinar'} · ${P ? `Enyto Club ${usados}/${P.limite}` : c.semCadastro ? 'sem cadastro' : 'avulso'}`; };
   function renderNoite() {
     if (!config) { $('noite').innerHTML = '<h2>Fila de hoje</h2><span class="mute">Não foi possível carregar a fila.</span>'; return; }
     const l = F.esperando(lista), cad = F.naCadeira(lista), feitos = lista.filter(p => p.status === 'atendido').length;
@@ -321,7 +321,7 @@ main{max-width:1240px}
   $('fSem').addEventListener('submit', e => {
     e.preventDefault();
     const nome = $('semNome').value.trim(); if (!nome) return $('semNome').focus();
-    mexer(e.submitter || e.target.querySelector('button'), async () => { await F.colocar({ nome }, $('semServ').value); $('semNome').value = ''; }, () => `${nome} entrou na fila`)
+    mexer(e.submitter || e.target.querySelector('button'), async () => { await F.colocar({ nome }, $('semServ').value); $('semNome').value = ''; }, () => { const p = lista.filter(x => x.nome === nome).sort((x, y) => y.senha - x.senha)[0]; return `${nome} entrou na fila${p && p.senha ? `: senha ${F.senha(p.senha)}` : ''}`; })
       .finally(() => { e.target.querySelector('button').disabled = false; });
   });
   $('fTempo').addEventListener('submit', e => {

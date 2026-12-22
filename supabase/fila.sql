@@ -64,6 +64,13 @@ revoke execute on function public.eh_club(uuid) from public, anon, authenticated
 -- fixo = avulso que o barbeiro passou na frente de assinante: quem chega depois não passa por ele.
 alter table public.presencas add column if not exists ordem double precision;
 alter table public.presencas add column if not exists fixo boolean not null default false;
+-- senha = número do bilhete: 1, 2, 3... a cada noite. Não muda quando a ordem muda nem se repete se alguém sair
+alter table public.presencas add column if not exists senha int;
+alter table public.fila_config add column if not exists senha_dia date;
+alter table public.fila_config add column if not exists senha_ult int not null default 0;
+update public.presencas p set senha = n.senha
+  from (select id, row_number() over (partition by dia order by criado_em, id) as senha from public.presencas) n
+  where n.id = p.id and p.senha is null;
 update public.presencas set ordem = extract(epoch from criado_em) where ordem is null;
 
 -- depois de qual ponto da fila entra quem chegar agora
@@ -76,13 +83,24 @@ revoke execute on function public.fila_apos(date, boolean) from public, anon, au
 
 create or replace function public.fila_ordem() returns trigger
 language plpgsql security definer set search_path = public as $$
-declare antes double precision; depois double precision;
+declare antes double precision; depois double precision; num int;
 begin
   if tg_op = 'UPDATE' and new.criado_em is not distinct from old.criado_em then return new; end if;
   perform 1 from fila_config where id = 1 for update;   -- uma entrada de cada vez
   antes := fila_apos(new.dia, eh_club(new.cliente_id));
   select min(ordem) into depois from presencas
     where dia = new.dia and status = 'confirmado' and chamado_em is null and ordem > antes and id <> new.id;
+  if tg_op = 'INSERT' then
+    -- quem já tem bilhete hoje (faltou e voltou) fica com o mesmo número
+    select senha into num from presencas where cliente_id = new.cliente_id and dia = new.dia;
+    if num is null then
+      update fila_config c set senha_dia = new.dia, senha_ult = 1 + greatest(
+        case when c.senha_dia = new.dia then c.senha_ult else 0 end,
+        (select coalesce(max(senha), 0) from presencas where dia = new.dia))
+      where id = 1 returning senha_ult into num;
+    end if;
+    new.senha := num;
+  end if;
   new.fixo := false;
   new.ordem := case
     when depois is null then greatest((select coalesce(max(ordem), 0) from presencas where dia = new.dia), 0) + 1
@@ -117,20 +135,20 @@ language sql security definer set search_path = public as $$
     and status = 'confirmado' and chamado_em is null;
 $$;
 
--- a fila de hoje para o cliente: serviços, posição e coroa, sem o nome de ninguém
+-- a fila de hoje para o cliente: senhas, serviços, posição e coroa, sem o nome de ninguém
 create or replace function public.fila_hoje() returns json
 language sql security definer set search_path = public stable as $$
   select json_build_object(
     'dia_util', extract(isodow from dia_da_fila()) <= 5,
     'aberta', c.fechada_dia is distinct from dia_da_fila(),
     'min_corte', c.min_corte, 'min_combo', c.min_combo,
-    'cadeira', (select json_build_object('servico', servico, 'desde', chamado_em, 'club', eh_club(cliente_id)) from presencas
+    'cadeira', (select json_build_object('servico', servico, 'desde', chamado_em, 'senha', senha, 'club', eh_club(cliente_id)) from presencas
                 where dia = dia_da_fila() and status = 'confirmado' and chamado_em is not null order by chamado_em limit 1),
-    'fila', coalesce((select json_agg(json_build_object('servico', servico, 'eu', coalesce(cliente_id = auth.uid(), false), 'club', eh_club(cliente_id)) order by ordem, id)
+    'fila', coalesce((select json_agg(json_build_object('servico', servico, 'senha', senha, 'eu', coalesce(cliente_id = auth.uid(), false), 'club', eh_club(cliente_id)) order by ordem, id)
                 from presencas where dia = dia_da_fila() and status = 'confirmado' and chamado_em is null), '[]'::json),
     'entrada', (select count(*) from presencas where dia = dia_da_fila() and status = 'confirmado' and chamado_em is null
                 and ordem <= fila_apos(dia_da_fila(), eh_club(auth.uid()))),   -- quantos ficam na frente de quem entrar agora
-    'eu', (select json_build_object('status', status, 'servico', servico, 'chamado', chamado_em is not null)
+    'eu', (select json_build_object('status', status, 'servico', servico, 'senha', senha, 'chamado', chamado_em is not null)
            from presencas where dia = dia_da_fila() and cliente_id = auth.uid())
   ) from fila_config c where c.id = 1
 $$;

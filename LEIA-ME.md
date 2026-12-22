@@ -68,7 +68,7 @@ O link do painel (`admin.html`) aparece dentro de cada evento.
 
 ## Como funciona no dia a dia
 
-- **Cliente com cadastro:** de segunda a sexta, entra em `cliente.html`, escolhe o serviço e toca em **Entrar na fila**. Vê o lugar dele, quantos estão na frente e a espera, tudo ao vivo. A tela fica verde quando chega a vez.
+- **Cliente com cadastro:** de segunda a sexta, entra em `cliente.html`, escolhe o serviço e toca em **Entrar na fila**. Recebe um bilhete com a senha do dia (não muda se a ordem mudar) e vê quantos estão na frente e a espera, tudo ao vivo. A tela fica verde quando chega a vez.
 - **Cliente sem cadastro:** manda pelo WhatsApp ou chega na hora. No painel, escreva o nome em **Chegou sem cadastro** e toque em **Colocar na fila**.
 - **Você:** toque em **Chamar agora** para começar e, a cada corte, em **Finalizar e chamar o próximo**. Se o cliente tem plano que cobre o serviço, já desconta dos 4 do mês; se não, registra como avulso. **Não apareceu** pula a pessoa, **Subir** e **Descer** mudam a ordem e **Fechar a fila** para de receber gente só naquele dia.
 - **Preferência:** assinante com plano ativo entra na frente dos avulsos, atrás dos outros assinantes. A ordem que você mudar no painel vale mais.

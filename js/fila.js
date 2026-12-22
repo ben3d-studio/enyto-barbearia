@@ -3,8 +3,9 @@
   const E = window.EnytoApp, F = E.fila = {};
   F.SERV = { corte: 'Corte', combo: 'Corte + barba' };
   F.PRECO = { corte: 'R$ 40', combo: 'R$ 50' };
-  F.COROA = ' <span class="coroa" role="img" aria-label="Assinante Enyto Club" title="Assinante Enyto Club">👑</span>';
+  F.COROA = '\u00a0<span class="coroa" role="img" aria-label="Assinante Enyto Club" title="Assinante Enyto Club">👑</span>';
   F.club = c => !!(c && c.ativo && c.plano && c.inicio);
+  F.senha = n => n ? String(n).padStart(3, '0') : '';
   F.ABRE = 20;                       // atendimento a partir das 20h
   const pad = n => String(n).padStart(2, '0');
 
@@ -31,10 +32,11 @@
 
   if (E.demo) {
     D.config = { min_corte: 30, min_combo: 30, fechada_dia: null };
+    D.senha = 3;
     D.presencas = [
-      { id: 101, ordem: 101, cliente_id: 'd4', servico: 'combo', status: 'confirmado', aceito: true, chamado_em: new Date(Date.now() - 22 * 6e4).toISOString(), criado_em: new Date(Date.now() - 3 * 36e5).toISOString() },
-      { id: 102, ordem: 102, cliente_id: 'd2', servico: 'corte', status: 'confirmado', aceito: true, chamado_em: null, criado_em: new Date(Date.now() - 2 * 36e5).toISOString() },
-      { id: 103, ordem: 103, cliente_id: null, nome: 'Marcos', servico: 'corte', status: 'confirmado', aceito: true, chamado_em: null, criado_em: new Date(Date.now() - 36e5).toISOString() }
+      { id: 101, senha: 1, ordem: 101, cliente_id: 'd4', servico: 'combo', status: 'confirmado', aceito: true, chamado_em: new Date(Date.now() - 22 * 6e4).toISOString(), criado_em: new Date(Date.now() - 3 * 36e5).toISOString() },
+      { id: 102, senha: 2, ordem: 102, cliente_id: 'd2', servico: 'corte', status: 'confirmado', aceito: true, chamado_em: null, criado_em: new Date(Date.now() - 2 * 36e5).toISOString() },
+      { id: 103, senha: 3, ordem: 103, cliente_id: null, nome: 'Marcos', servico: 'corte', status: 'confirmado', aceito: true, chamado_em: null, criado_em: new Date(Date.now() - 36e5).toISOString() }
     ];
   }
   const EU = 'd1';
@@ -43,7 +45,7 @@
   const entradaDemo = (l, club) => club ? l.reduce((n, p, i) => p.fixo || clubDemo(p) ? i + 1 : n, 0) : l.length;
   const porDemo = novo => {
     if (novo.cliente_id) D.presencas = D.presencas.filter(p => p.cliente_id !== novo.cliente_id);
-    const l = F.esperando(D.presencas), p = { id: Date.now(), aceito: true, status: 'confirmado', chamado_em: null, criado_em: new Date().toISOString(), ...novo };
+    const l = F.esperando(D.presencas), p = { id: Date.now(), senha: ++D.senha, aceito: true, status: 'confirmado', chamado_em: null, criado_em: new Date().toISOString(), ...novo };
     l.splice(entradaDemo(l, clubDemo(p)), 0, p); l.forEach((x, i) => { x.ordem = i; });
     D.presencas.push(p);
   };
@@ -56,10 +58,10 @@
     if (!E.demo) return ok(await E.sb.rpc('fila_hoje'));
     const c = F.naCadeira(D.presencas), eu = D.presencas.find(p => p.cliente_id === EU);
     return { dia_util: true, aberta: D.config.fechada_dia !== F.dia(), ...D.config,
-      cadeira: c && { servico: c.servico, desde: c.chamado_em, club: clubDemo(c) },
-      fila: F.esperando(D.presencas).map(p => ({ servico: p.servico, eu: p.cliente_id === EU, club: clubDemo(p) })),
+      cadeira: c && { servico: c.servico, senha: c.senha, desde: c.chamado_em, club: clubDemo(c) },
+      fila: F.esperando(D.presencas).map(p => ({ servico: p.servico, senha: p.senha, eu: p.cliente_id === EU, club: clubDemo(p) })),
       entrada: entradaDemo(F.esperando(D.presencas), clubDemo({ cliente_id: EU })),
-      eu: eu ? { status: eu.status, servico: eu.servico, chamado: !!eu.chamado_em } : null };
+      eu: eu ? { status: eu.status, servico: eu.servico, senha: eu.senha, chamado: !!eu.chamado_em } : null };
   };
   F.entrar = async servico => {
     if (!E.demo) return ok(await E.sb.rpc('entrar_na_fila', { p_servico: servico }));
