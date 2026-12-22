@@ -68,6 +68,12 @@ main{max-width:1240px}
 .noite summary{cursor:pointer;font-weight:600;min-height:32px}
 .tm{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:10px}
 @media(max-width:620px){.addf{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.addf .btn{grid-column:1/-1}}
+.fidl{display:grid;gap:10px;border-top:1px solid var(--line);padding-top:12px}
+.fidl .ren strong{color:var(--g)}
+.boxfid{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px 20px;margin-bottom:22px}
+.boxfid summary{cursor:pointer;font-weight:600;min-height:32px}
+.boxfid form{margin-top:10px}
+.boxfid .acts .chk{margin:6px 12px 0 0}
 .vazio{grid-column:1/-1;text-align:center;color:var(--mute);padding:40px 0}
 </style>
 </head>
@@ -104,6 +110,16 @@ main{max-width:1240px}
         <button class="btn sm" type="submit">Salvar tempos</button></form></details>
     </div>
     <div class="kpis anim" id="kpis"></div>
+    <details class="boxfid anim hide" id="boxFid"><summary>Cartão fidelidade: <span id="fidResumo"></span></summary>
+      <form class="ed" id="fFid">
+        <label class="chk full"><input name="ligado" type="checkbox"> Cartão ligado para os avulsos</label>
+        <label>Serviços pagos para ganhar<input name="meta" type="number" inputmode="numeric" min="2" max="12" required></label>
+        <label>Cada carimbo vale (dias)<input name="validade" type="number" inputmode="numeric" min="30" max="365" required></label>
+        <label class="full">O que ele ganha<input name="premio" minlength="3" maxlength="60" required></label>
+        <div class="full"><span class="mute">Dias em que o prêmio pode ser usado</span><div class="acts" id="fidDias"></div></div>
+        <span class="mute full">Mudar aqui vale também para os cartões que já começaram.</span>
+        <div class="acts full"><button class="btn sm" type="submit">Salvar cartão</button></div>
+      </form></details>
     <div class="bar anim">
       <input id="busca" type="search" placeholder="Buscar por nome ou telefone" aria-label="Buscar cliente">
       <div class="tabs" role="tablist" id="filtros">
@@ -121,10 +137,11 @@ main{max-width:1240px}
 <script src="js/supabase.js"></script>
 <script src="js/comum.js"></script>
 <script src="js/fila.js"></script>
+<script src="js/fidelidade.js"></script>
 <script>
 {
-  const E = window.EnytoApp, F = E.fila, $ = id => document.getElementById(id);
-  let clientes = [], usos = [], lista = [], config = null, filtro = 'todos', aberto = null, meuId = null;
+  const E = window.EnytoApp, F = E.fila, L = E.fidelidade, $ = id => document.getElementById(id);
+  let clientes = [], usos = [], lista = [], config = null, filtro = 'todos', aberto = null, meuId = null, fid = { cfg: null, carimbos: [] };
   const show = v => ['vAuth','vPainel'].forEach(x => $(x).classList.toggle('hide', x !== v));
   const aviso = (t, err) => { $('mAuth').textContent = t; $('mAuth').classList.toggle('err', !!err); };
   let tt; const toast = t => { $('toast').textContent = t; $('toast').classList.add('on'); clearTimeout(tt); tt = setTimeout(() => $('toast').classList.remove('on'), 2600); };
@@ -133,14 +150,15 @@ main{max-width:1240px}
 
   /* ---------- dados ---------- */
   async function carregar() {
-    if (E.demo) { clientes = E.demoDB.clientes; usos = E.demoDB.usos; return carregarFila(true); }
+    if (E.demo) { clientes = E.demoDB.clientes; usos = E.demoDB.usos; fid = await L.carregar(); return carregarFila(true); }
     const desde = new Date(); desde.setDate(desde.getDate() - 70);
-    const [r1, r2] = await Promise.all([
+    const [r1, r2, r3] = await Promise.all([
       E.sb.from('clientes').select('*').order('nome'),
-      E.sb.from('usos').select('*').gte('data', desde.toISOString()).order('data', { ascending: false })
+      E.sb.from('usos').select('*').gte('data', desde.toISOString()).order('data', { ascending: false }),
+      L.carregar()
     ]);
     if (r1.error || r2.error) return toast('Erro ao carregar: ' + (r1.error || r2.error).message);
-    clientes = r1.data; usos = r2.data; await carregarFila(true);
+    clientes = r1.data; usos = r2.data; fid = r3; await carregarFila(true);
   }
   /* só a fila: é o que roda ao vivo, sem mexer no que está aberto nos cartões */
   async function carregarFila(tudo) {
@@ -158,6 +176,9 @@ main{max-width:1240px}
     const ci = E.ciclo(c.inicio);
     return { P, meus, ci, usados: E.noCiclo(meus, ci).length };
   };
+
+  const cartao = c => { const st = fid.cfg && L.estado(fid.carimbos, fid.cfg, c.id); return L.mostra(fid.cfg, c, st) ? st : null; };
+  const premioHoje = c => { const st = cartao(c); return !!st && st.pronto && st.hojeVale; };
 
   const dono = p => clientes.find(c => c.id === p.cliente_id) || { id: p.cliente_id, nome: p.nome || 'Cliente', telefone: '', semCadastro: !p.cliente_id };
   const detalhe = (c, p) => { const { P, usados } = info(c); return `${p.senha ? `Senha ${F.senha(p.senha)} · ` : ''}${F.SERV[p.servico] || 'Serviço a combinar'} · ${P ? `Enyto Club ${usados}/${P.limite}` : c.semCadastro ? 'sem cadastro' : 'avulso'}`; };
@@ -187,13 +208,24 @@ main{max-width:1240px}
     const { P, usados } = info(c);
     return `<div class="conf"><span class="mute">Como registrar este atendimento?</span><div class="acts">
       ${P && usados < P.limite ? `<button class="btn sm" data-a="fim" data-t="plano" data-s="${E.esc(P.servico)}">Pelo plano: ${E.esc(P.servico)}</button>` : ''}
+      ${premioHoje(c) ? `<button class="btn sm" data-a="fim" data-t="premio" data-s="${E.esc(fid.cfg.premio)}">Prêmio do cartão: ${E.esc(fid.cfg.premio)}</button>` : ''}
       <button class="btn sm" data-a="fim" data-t="avulso" data-s="Corte">Avulso: Corte · R$ 40</button>
       <button class="btn sm" data-a="fim" data-t="avulso" data-s="Corte + barba">Avulso: Corte + barba · R$ 50</button>
       <button class="btn ghost sm" data-a="fechar">Cancelar</button></div></div>`;
   };
 
+  function renderFid() {
+    const g = fid.cfg, f = $('fFid');
+    $('boxFid').classList.toggle('hide', !g);
+    if (!g) return;
+    $('fidResumo').textContent = g.ligado ? `paga ${g.meta}, ganha: ${g.premio}` : 'desligado';
+    if (f.contains(document.activeElement)) return;
+    f.ligado.checked = g.ligado; f.meta.value = g.meta; f.premio.value = g.premio; f.validade.value = g.validade_dias;
+    f.querySelectorAll('[name=dia]').forEach(x => { x.checked = g.dias.includes(+x.value); });
+  }
+
   function render() {
-    renderNoite();
+    renderNoite(); renderFid();
     const ativos = clientes.filter(c => c.ativo && c.plano);
     const receita = ativos.reduce((s, c) => s + (c.plano === 'combo' ? 150 : 120), 0);
     const hojeISO = E.hojeISO();
@@ -223,6 +255,8 @@ main{max-width:1240px}
     if (P) h += `<div class="uso"><b>${usados}<small>/${lim}</small></b><div class="dots">${Array.from({ length: lim }, (_, i) => `<i class="${i < usados ? 'u' : ''}"></i>`).join('')}</div></div>
       <div class="ren">Ciclo de ${E.fmtData(ci.de)} · renova em ${E.fmtData(ci.ate)}</div>`;
     else h += `<div class="ren">${meus.length ? `Última visita em ${E.fmtData(meus[0].data)}` : 'Nenhuma visita nos últimos 70 dias'}</div>`;
+    const st = cartao(c);
+    if (st) h += L.linha(fid.cfg, st, c.id);
     h += `<div class="acts">`;
     if (P) h += `<button class="btn sm" data-a="plano" data-id="${E.esc(c.id)}" ${cheio ? 'disabled' : ''}>Dar baixa: ${E.esc(P.servico)}</button>`;
     h += `<button class="btn ${P ? 'ghost ' : ''}sm" data-a="avulso" data-id="${E.esc(c.id)}">Avulso</button>`;
@@ -240,7 +274,7 @@ main{max-width:1240px}
       <label class="chk full"><input name="ativo" type="checkbox" ${c.ativo || !c.plano ? 'checked' : ''}> Assinatura ativa (pagamento em dia)</label>
       <div class="acts full"><button class="btn sm" type="submit">Salvar</button><button class="btn ghost sm" type="button" data-a="fechar">Cancelar</button></div>
     </form>`;
-  const escolhaAvulso = c => `<div class="conf"><span class="mute">Qual serviço avulso?</span><div class="acts">
+  const escolhaAvulso = c => `<div class="conf"><span class="mute">Qual serviço avulso?${fid.cfg && fid.cfg.ligado && !F.club(c) ? ' O carimbo entra sozinho.' : ''}</span><div class="acts">
       <button class="btn sm" data-a="regAvulso" data-s="Corte" data-id="${E.esc(c.id)}">Corte · R$ 40</button>
       <button class="btn sm" data-a="regAvulso" data-s="Corte + barba" data-id="${E.esc(c.id)}">Corte + barba · R$ 50</button>
       <button class="btn ghost sm" data-a="fechar">Cancelar</button></div></div>`;
@@ -258,10 +292,10 @@ main{max-width:1240px}
   const chamado = () => { const p = F.naCadeira(lista); return p ? `${dono(p).nome.split(' ')[0]} foi para a cadeira` : 'Fila vazia'; };
   async function registrar(c, tipo, servico) {
     const novo = { cliente_id: c.id, tipo, servico, data: new Date().toISOString() };
-    if (E.demo) { E.demoDB.usos.unshift({ id: E.demoDB.seq++, ...novo }); }
+    if (E.demo) { E.demoUso({ id: E.demoDB.seq++, ...novo }); }
     else {
       const { error } = await E.sb.from('usos').insert({ cliente_id: c.id, tipo, servico, registrado_por: meuId });
-      if (error) return toast('Não foi possível registrar: ' + error.message);
+      if (error) { render(); return toast('Não foi possível registrar: ' + error.message); }
     }
     const pres = lista.find(p => p.cliente_id === c.id && p.status === 'confirmado');
     if (pres) {
@@ -270,7 +304,7 @@ main{max-width:1240px}
     }
     aberto = null; await carregar();
     const { P, usados } = info(c);
-    toast(tipo === 'plano' && P ? `${c.nome.split(' ')[0]}: ${usados} de ${P.limite} usados` : `Avulso registrado para ${c.nome.split(' ')[0]}`);
+    toast(tipo === 'plano' && P ? `${c.nome.split(' ')[0]}: ${usados} de ${P.limite} usados` : tipo === 'premio' ? `Prêmio usado por ${c.nome.split(' ')[0]}` : `Avulso registrado para ${c.nome.split(' ')[0]}`);
     const el = $('c-' + c.id); if (el) { el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 900); }
   }
 
@@ -292,16 +326,19 @@ main{max-width:1240px}
       if (a === 'faltou') return mexer(b, () => F.concluir(p, 'faltou'), chamado);
       if (a === 'fim') return mexer(b, () => F.concluir(p, 'atendido', b.dataset.t, b.dataset.s), chamado);
       const { P, usados } = info(quem), cobre = P && usados < P.limite && p.servico && (quem.plano === 'combo' || p.servico === 'corte');
-      if (!quem.semCadastro && !cobre && (P || !p.servico)) { aberto = { id: p.id, tipo: 'fim' }; return renderNoite(); }
+      if (!quem.semCadastro && !cobre && (P || !p.servico || premioHoje(quem))) { aberto = { id: p.id, tipo: 'fim' }; return renderNoite(); }
       return mexer(b, () => F.concluir(p, 'atendido', cobre ? 'plano' : 'avulso', cobre ? P.servico : F.SERV[p.servico]), chamado);
     }
     if (a === 'editar' || a === 'avulso' || a === 'porLista') { aberto = aberto && aberto.id === c.id && aberto.tipo === a ? null : { id: c.id, tipo: a }; return render(); }
+    if (a === 'carimbar') return mexer(b, () => L.carimbar(c.id), () => `Carimbo extra para ${c.nome.split(' ')[0]}`);
+    if (a === 'tirarCarimbo') return mexer(b, () => L.tirar(cartao(c).extra), () => 'Carimbo extra retirado');
     b.disabled = true;
+    if (a === 'premio') return registrar(c, 'premio', fid.cfg.premio);
     if (a === 'plano') return registrar(c, 'plano', info(c).P.servico);
     if (a === 'regAvulso') return registrar(c, 'avulso', b.dataset.s);
     if (a === 'desfazer') {
       const ult = usos.find(u => u.cliente_id === c.id); if (!ult) return;
-      if (E.demo) E.demoDB.usos.splice(E.demoDB.usos.indexOf(ult), 1);
+      if (E.demo) E.demoDesfazer(ult);
       else { const { error } = await E.sb.from('usos').delete().eq('id', ult.id); if (error) return toast('Erro: ' + error.message); }
       await carregar(); toast(`Desfeito: ${ult.servico} de ${E.fmtData(ult.data)}`);
     }
@@ -328,6 +365,15 @@ main{max-width:1240px}
     e.preventDefault();
     const b = e.target.querySelector('button'); b.focus();
     mexer(b, () => F.config({ min_corte: +$('tCorte').value, min_combo: +$('tCombo').value }), () => 'Tempos salvos').finally(() => { b.disabled = false; });
+  });
+
+  $('fidDias').innerHTML = L.DIAS.map(d => `<label class="chk"><input type="checkbox" name="dia" value="${d.v}"> ${d.n}</label>`).join('');
+  $('fFid').addEventListener('submit', e => {
+    e.preventDefault();
+    const f = e.target, b = f.querySelector('button'), dias = [...f.querySelectorAll('[name=dia]:checked')].map(x => +x.value);
+    if (!dias.length) return toast('Marque pelo menos um dia');
+    b.focus();
+    mexer(b, () => L.config({ ligado: f.ligado.checked, meta: +f.meta.value, premio: f.premio.value.trim(), dias, validade_dias: +f.validade.value }), () => 'Cartão fidelidade salvo').finally(() => { b.disabled = false; });
   });
 
   $('busca').addEventListener('input', render);
