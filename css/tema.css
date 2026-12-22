@@ -1,0 +1,31 @@
+/* Cores do site. O escuro é o padrão; o claro entra quando js/tema.js marca data-tema="claro".
+   A barra do topo e o rodapé ficam pretos nos dois: é onde a logo, que é branca, aparece. */
+:root,body>nav:not(.tabbar),footer,.escuro{
+  color-scheme:dark;
+  --bg:#070908;--bg2:#0e1311;--bgc:7 9 8;--bgv:#0b1a12;--card:#121915;--inset:#0a0f0c;
+  --ink:#f3f5f4;--ink2:#d0d8d4;--inkv:#d2e6da;--mute:#a9b5af;--apaga:#7fa08e;
+  --line:#22302a;--borda:#2b3a33;--traco:#3a4a42;--trilho:#24322b;
+  --g:#2ed16a;--g2:#0b7a40;--gh:#45e07d;--gd:#06331c;--on:#04140a;
+  --v1:#0f3321;--v2:#101814;--v3:#0f2a1b;--brilho:#0f3b24;--lv:#2a5a3e;--lv2:#2f6b49;--okt:#bff3d2;
+  --am:#ffd27a;--amt:#ffe3ac;--amf:#3a2c0b;--amf2:#2b220c;--aml:#8a6a1f;
+  --red:#ff7a6b;--ert:#ffd0ca;--erf:#3a1512;--erl:#a5483d;--sombra:1}
+:root[data-tema=claro]{
+  color-scheme:light;
+  --bg:#fff;--bg2:#f3f8f5;--bgc:255 255 255;--bgv:#eef7f1;--card:#fff;--inset:#f5f9f6;
+  --ink:#0b100d;--ink2:#2f3a34;--inkv:#23402f;--mute:#53605a;--apaga:#4f6b5b;
+  --line:#dbe5df;--borda:#87968e;--traco:#0b100d;--trilho:#d5e0d9;
+  --g:#0a7a3e;--g2:#0b7a40;--gh:#075c2e;--gd:#e0f4e8;--on:#fff;
+  --v1:#dcf4e5;--v2:#fff;--v3:#e2f6ea;--brilho:#d9f3e3;--lv:#9ccfb1;--lv2:#8cc7a4;--okt:#0a5229;
+  --am:#7a4d00;--amt:#553700;--amf:#fff1cf;--amf2:#fff8e6;--aml:#d9a93a;
+  --red:#b3261e;--ert:#8f1d14;--erf:#fde8e5;--erl:#d98a80;--sombra:.28}
+body>nav:not(.tabbar),footer,.escuro{color:var(--ink)}
+footer{background:var(--bg)}
+.tema{flex:none;margin-block:-6px;width:44px;height:44px;border-radius:50%;border:1.5px solid var(--traco);background:transparent;color:var(--ink);display:grid;place-items:center;cursor:pointer;padding:0;transition:border-color .2s,color .2s}
+.tema:hover{border-color:var(--g);color:var(--g)}
+.tema svg{width:20px;height:20px}
+[data-tema=claro] body>nav:not(.tabbar){background:var(--bg)}
+/* a logo branca precisa de fundo preto também na capa clara */
+[data-tema=claro] .car .sl picture{width:min(94%,400px);aspect-ratio:1;border-radius:50%;background:#070908;box-shadow:0 0 0 6px var(--g)}
+[data-tema=claro] .car .sl picture img{width:72%}
+[data-tema=claro] .car .card::before{background-color:#070908;color:#fff;border-radius:999px;padding:0 14px 0 44px;background-position:12px center;opacity:1}
+[data-tema=claro] .car .card.fest{background-image:radial-gradient(ellipse 80% 60% at 85% 10%,rgba(46,209,106,.18),transparent 70%)}
