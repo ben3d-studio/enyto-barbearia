@@ -93,4 +93,4 @@ O link do painel (`admin.html`) aparece dentro de cada evento.
 
 ## Site claro e escuro
 
-O botão de sol ou lua, no topo de todas as páginas, troca entre o site claro e o escuro. O site abre sempre no escuro, e lembra a escolha de quem tocou no botão. As cores ficam só em `css/tema.css`: para mudar um tom, troque ali. Em telas novas, use essas variáveis (`var(--g)`, `var(--ink)`) no lugar de cores fixas.
+O botão de sol ou lua, no topo de todas as páginas, troca entre o site claro e o escuro. Enquanto a pessoa não toca nele, o site segue o aparelho dela. As cores ficam só em `css/tema.css`: para mudar um tom, troque ali. Em telas novas, use essas variáveis (`var(--g)`, `var(--ink)`) no lugar de cores fixas.
