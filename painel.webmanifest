@@ -1,0 +1,31 @@
+{
+  "id": "/painel",
+  "name": "Painel Enyto",
+  "short_name": "Painel Enyto",
+  "description": "Fila da noite, clientes e pagamentos da Enyto Barbearia.",
+  "start_url": "/admin",
+  "scope": "/admin",
+  "lang": "pt-BR",
+  "dir": "ltr",
+  "display": "standalone",
+  "background_color": "#070908",
+  "theme_color": "#070908",
+  "icons": [
+    {
+      "src": "/img/painel-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/img/painel-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/img/painel-mascara-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

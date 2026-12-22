@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-app="painel">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -8,6 +8,12 @@
 <meta name="robots" content="noindex">
 <link rel="icon" href="img/favicon.ico?v=2" sizes="48x48">
 <link rel="icon" type="image/png" href="img/favicon.png?v=2">
+<link rel="manifest" href="painel.webmanifest">
+<link rel="apple-touch-icon" href="img/painel-iphone.png">
+<meta name="apple-mobile-web-app-title" content="Painel Enyto">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#070908">
+<script src="js/instalar.js" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,600;0,700;0,800;1,800;1,900&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -155,6 +161,7 @@ main{max-width:1240px}
     <div id="ficha" class="hide"></div>
     <div id="geral">
     <div class="top anim"><h1>Enyto Club</h1><span class="mute" id="hoje"></span></div>
+    <div class="inst" data-instalar hidden><span><b>Deixe o painel junto dos seus apps</b> e abra a fila com um toque.</span><button class="btn sm" type="button" data-instalar-ja>Instalar no celular</button><button class="btn ghost sm" type="button" data-instalar-nao>Agora não</button></div>
     <div class="noite anim">
       <div id="noite"></div>
       <form class="addf" id="fSem">

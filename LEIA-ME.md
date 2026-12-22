@@ -17,6 +17,8 @@
 | `supabase/avisos.sql` | Mensagem opcional nas noites fechadas (rodar depois do `datas.sql`) |
 | `supabase/ficha.sql` | Ficha do cliente: valor das visitas, desativar e excluir cadastro |
 | `supabase/senha.sql` | Senha provisória para o cliente que esqueceu (rodar por último) |
+| `app.webmanifest`, `painel.webmanifest` | Nome, ícone e tela inicial do app instalado: um para os clientes, outro para o painel |
+| `js/instalar.js` | Botão **Instalar no celular** e atualização do app quando ele volta a ser aberto |
 | `regulamento.html` | Regulamento do Enyto Club. Se mudar o texto, mude também `VERSAO` em `js/assinatura.js` |
 | `google-agenda/Codigo.gs` | Manda a lista da noite para o Google Agenda da barbearia |
 
@@ -41,7 +43,7 @@ Enquanto o `config.js` estiver sem as chaves do Supabase, a área do cliente e o
    ```sql
    update public.clientes set admin = true where id = (select id from auth.users where email = 'EMAIL-DO-ENIO');
    ```
-3. Pronto: o painel fica em `barbeariadoenyto.com.br/admin.html`. Dica: no celular, abra o painel e use **Adicionar à tela de início**.
+3. Pronto: o painel fica em `barbeariadoenyto.com.br/admin.html`. Dica: no celular, toque em **Instalar no celular**, dentro do painel.
 
 ## 3. Colocar o site no ar (GitHub + Cloudflare Pages + Registro.br)
 
@@ -85,6 +87,7 @@ O link do painel (`admin.html`) aparece dentro de cada evento.
 - **Lista de clientes:** uma linha por cliente. Toque nela para abrir os dados e as opções.
 - **Ficha do cliente:** abra a linha do cliente e toque em **Ver ficha**. Mostra quanto ele deixou, visitas, intervalo, carimbos e histórico, e deixa corrigir nome, WhatsApp e nascimento. Cadastro falso sem visita nem pagamento pode ser **excluído**; quem já tem histórico só pode ser **desativado** (e reativado depois, em **Desativados**). O valor soma avulsos e mensalidades marcadas em **Recebi**. Precisa do `supabase/ficha.sql`, que roda por último.
 - **Login do cliente:** entra uma vez e continua logado naquele celular, até tocar em **Sair**. O `servidor.js` guarda uma cópia do login num cookie do site, porque o iPhone apaga o que a página salva depois de 7 dias sem visita. O navegador de dentro do Instagram guarda um login separado.
+- **Instalar no celular:** o site e o painel têm um botão que põe o ícone junto dos outros apps. No Android instala na hora; no iPhone mostra o passo a passo do Safari. São dois apps: **Enyto** (fundo escuro), para os clientes, e **Painel Enyto** (fundo verde), para você. No iPhone, pode pedir para entrar uma vez, porque o app guarda o login separado do Safari. O app usa sempre a versão atual do site: publicou, mudou.
 - **Cliente esqueceu a senha:** na ficha dele, toque em **Criar senha provisória** e em **Enviar no WhatsApp**. Ao entrar com ela, o site pede para ele criar a própria. Para o cliente resolver sozinho por e-mail, é preciso ligar um envio próprio no Supabase (Authentication → SMTP), porque o envio padrão só atende e-mails da equipe do projeto.
 - **Preço combinado:** no cartão do cliente, toque em **Preço combinado** e preencha o que é, quantas pessoas, valor total e tempo total. Ex.: a mãe entra na fila uma vez para os dois filhos e já vê o valor acertado.
 - **Preferência:** assinante com plano ativo entra na frente dos avulsos, atrás dos outros assinantes. A ordem que você mudar no painel vale mais.
