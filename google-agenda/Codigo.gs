@@ -22,7 +22,7 @@ function sincronizar() {
 
   const hoje = Utilities.formatDate(new Date(), 'America/Recife', 'yyyy-MM-dd');
   const lista = api_(url, chave, 'GET',
-    `/rest/v1/presencas?dia=gte.${hoje}&select=id,dia,status,aceito,evento_id,criado_em,nome,servico,clientes(nome,telefone,plano,ativo)&order=criado_em`);
+    `/rest/v1/presencas?dia=gte.${hoje}&select=id,dia,status,aceito,evento_id,criado_em,nome,servico,clientes(nome,telefone,plano,ativo)&order=ordem`);
   const agenda = CalendarApp.getCalendarById(AGENDA_ID === 'primary' ? Session.getEffectiveUser().getEmail() : AGENDA_ID)
     || CalendarApp.getDefaultCalendar();
 

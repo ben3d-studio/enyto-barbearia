@@ -177,7 +177,7 @@ main{max-width:1240px}
     else h += '<p class="mute" style="margin:14px 0 0">Ninguém na fila. Quem entrar pelo celular aparece aqui na hora.</p>';
     if (l.length) h += `<ol>${l.map((p, i) => {
       const c = dono(p), prev = F.previsao(F.minutos(config, cad && { servico: cad.servico, desde: cad.chamado_em }, l.slice(0, i)), !!cad);
-      return `<li><span class="n">${i + 1}º</span><span class="nm">${E.esc(c.nome)}${F.club(c) ? F.COROA : ''}<small>${E.esc(detalhe(c, p))} · ${prev.t} ${prev.v}${c.telefone ? ' · ' + E.esc(c.telefone) : ''}</small></span>${i ? `<button class="btn ghost sm" data-a="subir" data-p="${E.esc(p.id)}" aria-label="Subir ${E.esc(c.nome)}">Subir</button>` : ''}<button class="btn ghost sm" data-a="tirar" data-p="${E.esc(p.id)}" aria-label="Tirar ${E.esc(c.nome)}">Tirar</button></li>`;
+      return `<li><span class="n">${i + 1}º</span><span class="nm">${E.esc(c.nome)}${F.club(c) ? F.COROA : ''}<small>${E.esc(detalhe(c, p))} · ${prev.t} ${prev.v}${c.telefone ? ' · ' + E.esc(c.telefone) : ''}</small></span>${i ? `<button class="btn ghost sm" data-a="subir" data-p="${E.esc(p.id)}" aria-label="Subir ${E.esc(c.nome)}">Subir</button>` : ''}${i < l.length - 1 ? `<button class="btn ghost sm" data-a="descer" data-p="${E.esc(p.id)}" aria-label="Descer ${E.esc(c.nome)}">Descer</button>` : ''}<button class="btn ghost sm" data-a="tirar" data-p="${E.esc(p.id)}" aria-label="Tirar ${E.esc(c.nome)}">Tirar</button></li>`;
     }).join('')}</ol>`;
     if (fora.length) h += `<div class="fora"><span class="mute">Saíram da fila:</span>${fora.map(p => `<button class="btn ghost sm" data-a="voltar" data-p="${E.esc(p.id)}">Pôr ${E.esc(dono(p).nome.split(' ')[0])} de volta</button>`).join('')}</div>`;
     if ($('noite').dataset.h !== h) { $('noite').innerHTML = h; $('noite').dataset.h = h; }
@@ -282,10 +282,11 @@ main{max-width:1240px}
     if (a === 'chamar') return mexer(b, F.chamar, chamado);
     if (a === 'fecharFila') { const f = config.fechada_dia === F.dia(); return mexer(b, () => F.config({ fechada_dia: f ? null : F.dia() }), () => f ? 'Fila aberta' : 'Fila fechada para novos. Quem já está continua.'); }
     if (a === 'naFila') return mexer(b, () => F.colocar({ cliente_id: c.id }, b.dataset.s), () => `${c.nome.split(' ')[0]} entrou na fila`);
-    if (['finalizar', 'fim', 'faltou', 'subir', 'tirar', 'voltar'].includes(a)) {
+    if (['finalizar', 'fim', 'faltou', 'subir', 'descer', 'tirar', 'voltar'].includes(a)) {
       if (!p) return;
       const quem = dono(p), nome = quem.nome.split(' ')[0];
       if (a === 'subir') return mexer(b, () => F.subir(p), () => `${nome} subiu na fila`);
+      if (a === 'descer') { const l = F.esperando(lista), abaixo = l[l.indexOf(p) + 1]; return abaixo && mexer(b, () => F.subir(abaixo), () => `${nome} desceu na fila`); }
       if (a === 'tirar') return mexer(b, () => F.mudar(p, { status: 'recusado' }), () => `${nome} saiu da fila`);
       if (a === 'voltar') return mexer(b, () => F.mudar(p, { status: 'confirmado', chamado_em: null, aceito: true }), () => `${nome} voltou para a fila`);
       if (a === 'faltou') return mexer(b, () => F.concluir(p, 'faltou'), chamado);

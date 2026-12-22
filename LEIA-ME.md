@@ -70,6 +70,7 @@ O link do painel (`admin.html`) aparece dentro de cada evento.
 
 - **Cliente com cadastro:** de segunda a sexta, entra em `cliente.html`, escolhe o serviço e toca em **Entrar na fila**. Vê o lugar dele, quantos estão na frente e a espera, tudo ao vivo. A tela fica verde quando chega a vez.
 - **Cliente sem cadastro:** manda pelo WhatsApp ou chega na hora. No painel, escreva o nome em **Chegou sem cadastro** e toque em **Colocar na fila**.
-- **Você:** toque em **Chamar agora** para começar e, a cada corte, em **Finalizar e chamar o próximo**. Se o cliente tem plano que cobre o serviço, já desconta dos 4 do mês; se não, registra como avulso. **Não apareceu** pula a pessoa, **Subir** muda a ordem e **Fechar a fila** para de receber gente só naquele dia.
+- **Você:** toque em **Chamar agora** para começar e, a cada corte, em **Finalizar e chamar o próximo**. Se o cliente tem plano que cobre o serviço, já desconta dos 4 do mês; se não, registra como avulso. **Não apareceu** pula a pessoa, **Subir** e **Descer** mudam a ordem e **Fechar a fila** para de receber gente só naquele dia.
+- **Preferência:** assinante com plano ativo entra na frente dos avulsos, atrás dos outros assinantes. A ordem que você mudar no painel vale mais.
 - **Tempo de cada serviço:** ajuste no painel. A espera que o cliente vê sai daí. A noite vai até as 4h, então a fila não some à meia-noite.
 - **Assinatura:** o cliente paga pela InfinitePay. Depois do pagamento, no painel, toque em **Ativar plano**, escolha o plano e a data de adesão. O ciclo renova sozinho no mesmo dia de cada mês. Se o pagamento parar, desmarque **Assinatura ativa**.

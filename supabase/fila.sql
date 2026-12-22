@@ -52,6 +52,49 @@ do $$ begin
   end if;
 end $$;
 
+-- assinante do Enyto Club com plano ativo (ganha a coroa na fila)
+create or replace function public.eh_club(p_cliente uuid) returns boolean
+language sql security definer set search_path = public stable as $$
+  select coalesce((select ativo and plano is not null and inicio is not null from clientes where id = p_cliente), false)
+$$;
+revoke execute on function public.eh_club(uuid) from public, anon, authenticated;
+
+-- ----- ordem da fila -----
+-- assinante entra na frente dos avulsos que esperam, atrás dos outros assinantes.
+-- fixo = avulso que o barbeiro passou na frente de assinante: quem chega depois não passa por ele.
+alter table public.presencas add column if not exists ordem double precision;
+alter table public.presencas add column if not exists fixo boolean not null default false;
+update public.presencas set ordem = extract(epoch from criado_em) where ordem is null;
+
+-- depois de qual ponto da fila entra quem chegar agora
+create or replace function public.fila_apos(p_dia date, p_club boolean) returns double precision
+language sql security definer set search_path = public stable as $$
+  select coalesce(max(ordem), '-infinity') from presencas
+  where dia = p_dia and (not p_club or (status = 'confirmado' and chamado_em is null and (fixo or eh_club(cliente_id))))
+$$;
+revoke execute on function public.fila_apos(date, boolean) from public, anon, authenticated;
+
+create or replace function public.fila_ordem() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare antes double precision; depois double precision;
+begin
+  if tg_op = 'UPDATE' and new.criado_em is not distinct from old.criado_em then return new; end if;
+  perform 1 from fila_config where id = 1 for update;   -- uma entrada de cada vez
+  antes := fila_apos(new.dia, eh_club(new.cliente_id));
+  select min(ordem) into depois from presencas
+    where dia = new.dia and status = 'confirmado' and chamado_em is null and ordem > antes and id <> new.id;
+  new.fixo := false;
+  new.ordem := case
+    when depois is null then greatest((select coalesce(max(ordem), 0) from presencas where dia = new.dia), 0) + 1
+    when antes = '-infinity' then depois - 1
+    else (antes + depois) / 2 end;
+  return new;
+end $$;
+revoke execute on function public.fila_ordem() from public, anon, authenticated;
+drop trigger if exists fila_ordem on public.presencas;
+create trigger fila_ordem before insert or update on public.presencas
+  for each row execute function public.fila_ordem();
+
 -- o cliente entra na fila com o serviço escolhido
 create or replace function public.entrar_na_fila(p_servico text) returns void
 language plpgsql security definer set search_path = public as $$
@@ -74,13 +117,6 @@ language sql security definer set search_path = public as $$
     and status = 'confirmado' and chamado_em is null;
 $$;
 
--- assinante do Enyto Club com plano ativo (ganha a coroa na fila)
-create or replace function public.eh_club(p_cliente uuid) returns boolean
-language sql security definer set search_path = public stable as $$
-  select coalesce((select ativo and plano is not null and inicio is not null from clientes where id = p_cliente), false)
-$$;
-revoke execute on function public.eh_club(uuid) from public, anon, authenticated;
-
 -- a fila de hoje para o cliente: serviços, posição e coroa, sem o nome de ninguém
 create or replace function public.fila_hoje() returns json
 language sql security definer set search_path = public stable as $$
@@ -90,8 +126,10 @@ language sql security definer set search_path = public stable as $$
     'min_corte', c.min_corte, 'min_combo', c.min_combo,
     'cadeira', (select json_build_object('servico', servico, 'desde', chamado_em, 'club', eh_club(cliente_id)) from presencas
                 where dia = dia_da_fila() and status = 'confirmado' and chamado_em is not null order by chamado_em limit 1),
-    'fila', coalesce((select json_agg(json_build_object('servico', servico, 'eu', coalesce(cliente_id = auth.uid(), false), 'club', eh_club(cliente_id)) order by criado_em, id)
+    'fila', coalesce((select json_agg(json_build_object('servico', servico, 'eu', coalesce(cliente_id = auth.uid(), false), 'club', eh_club(cliente_id)) order by ordem, id)
                 from presencas where dia = dia_da_fila() and status = 'confirmado' and chamado_em is null), '[]'::json),
+    'entrada', (select count(*) from presencas where dia = dia_da_fila() and status = 'confirmado' and chamado_em is null
+                and ordem <= fila_apos(dia_da_fila(), eh_club(auth.uid()))),   -- quantos ficam na frente de quem entrar agora
     'eu', (select json_build_object('status', status, 'servico', servico, 'chamado', chamado_em is not null)
            from presencas where dia = dia_da_fila() and cliente_id = auth.uid())
   ) from fila_config c where c.id = 1
@@ -105,7 +143,7 @@ begin
   perform 1 from fila_config where id = 1 for update;   -- um toque de cada vez
   if exists (select 1 from presencas where dia = dia_da_fila() and status = 'confirmado' and chamado_em is not null) then return; end if;
   update presencas set chamado_em = now(), aceito = true where id = (
-    select id from presencas where dia = dia_da_fila() and status = 'confirmado' order by criado_em, id limit 1);
+    select id from presencas where dia = dia_da_fila() and status = 'confirmado' order by ordem, id limit 1);
 end $$;
 
 -- termina quem está na cadeira (atendido ou faltou), registra a visita e chama o próximo, tudo junto
@@ -135,10 +173,11 @@ begin
   select * into eu from presencas where id = p_id and status = 'confirmado' and chamado_em is null;
   if not found then return; end if;
   select * into outro from presencas where dia = eu.dia and status = 'confirmado' and chamado_em is null
-    and (criado_em, id) < (eu.criado_em, eu.id) order by criado_em desc, id desc limit 1;
+    and (ordem, id) < (eu.ordem, eu.id) order by ordem desc, id desc limit 1;
   if not found then return; end if;
-  update presencas set criado_em = case id when eu.id then outro.criado_em
-    else greatest(eu.criado_em, outro.criado_em + interval '1 microsecond') end where id in (eu.id, outro.id);
+  update presencas set ordem = eu.ordem where id = outro.id;
+  update presencas set ordem = outro.ordem, fixo = fixo or (not eh_club(eu.cliente_id) and (outro.fixo or eh_club(outro.cliente_id)))
+    where id = eu.id;
 end $$;
 
 revoke execute on function public.entrar_na_fila(text), public.sair_da_fila(), public.fila_hoje(), public.fila_chamar(),

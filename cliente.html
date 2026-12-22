@@ -191,15 +191,16 @@
     if (i >= 0) {
       const frente = i + (st.cadeira ? 1 : 0), prev = F.previsao(F.minutos(st, st.cadeira, st.fila.slice(0, i)), !!st.cadeira);
       return `<div class="hoje ok"><div class="pos g">${i + 1}º</div>
-        <div style="flex:1 1 240px"><h2>${i ? 'Você está na fila' : 'Você é o próximo'}</h2><p>${i ? 'Pode esperar onde quiser. Esta tela atualiza sozinha.' : F.antesDeAbrir() ? `O atendimento começa às ${E.HORA}.` : 'Pode vir chegando. Deixe esta tela aberta para ver a chamada.'}</p>
+        <div style="flex:1 1 240px"><h2>${i ? 'Você está na fila' : 'Você é o próximo'}</h2><p>${i ? 'Pode esperar onde quiser. Esta tela atualiza sozinha.' : F.antesDeAbrir() && !st.cadeira ? `O atendimento começa às ${E.HORA}.` : 'Pode vir chegando. Deixe esta tela aberta para ver a chamada.'}${F.club(cliAtual) ? '' : ' Assinante Enyto Club tem preferência, então seu lugar pode mudar.'}</p>
           <div class="num"><div><b>${frente}</b><span>na sua frente</span></div><div><b>${prev.v}</b><span>${prev.t}</span></div></div></div>
         <ol class="fila">${st.cadeira ? `<li><b>•</b><span>${E.esc(F.SERV[st.cadeira.servico] || 'Atendimento')}${st.cadeira.club ? F.COROA : ''}</span><i>na cadeira</i></li>` : ''}${st.fila.map((p, k) => `<li class="${p.eu ? 'eu' : ''}"><b>${k + 1}º</b><span>${p.eu ? 'Você, ' : ''}${E.esc(F.SERV[p.servico] || 'Atendimento')}${p.club ? F.COROA : ''}</span></li>`).join('')}</ol>
         <button class="btn ghost" id="bSair" type="button">Sair da fila</button>${erro()}</div>`;
     }
     if (!st.dia_util) return `<div class="hoje"><div><h2>Fila da noite</h2><p>A fila abre de segunda a sexta. O atendimento é a partir das ${E.HORA}, por ordem de chegada na fila.</p></div></div>`;
     if (!st.aberta) return `<div class="hoje"><div><h2>A fila de hoje está fechada</h2><p>Não estamos recebendo mais ninguém hoje. Amanhã ela abre de novo, se for dia de semana.</p></div></div>`;
-    const n = st.fila.length + (st.cadeira ? 1 : 0), prev = F.previsao(F.minutos(st, st.cadeira, st.fila), !!st.cadeira);
-    return `<div class="hoje"><div><h2>O que vai fazer hoje?</h2><p>${eu && eu.status === 'faltou' ? 'Chamamos e você não estava. Se já chegou, entre de novo. ' : ''}${n ? `<strong>${F.pessoas(n)}</strong> na sua frente, ${prev.t} <strong>${prev.v}</strong>.` : `Ninguém na fila ainda. Atendimento a partir das ${E.HORA}.`}</p></div>
+    const frente = st.fila.slice(0, st.entrada ?? st.fila.length), n = frente.length + (st.cadeira ? 1 : 0), prev = F.previsao(F.minutos(st, st.cadeira, frente), !!st.cadeira);
+    const pref = F.club(cliAtual) && st.fila.length > frente.length ? ' Assinante entra na frente dos avulsos.' : '';
+    return `<div class="hoje"><div><h2>O que vai fazer hoje?</h2><p>${eu && eu.status === 'faltou' ? 'Chamamos e você não estava. Se já chegou, entre de novo. ' : ''}${n ? `<strong>${F.pessoas(n)}</strong> na sua frente, ${prev.t} <strong>${prev.v}</strong>.` : `Ninguém na sua frente. Atendimento a partir das ${E.HORA}.`}${pref}</p></div>
       <form id="fFila"><fieldset class="serv" aria-label="Serviço">${Object.keys(F.SERV).map(k => `<label><input type="radio" name="servico" id="sv-${k}" value="${k}" ${escolha === k ? 'checked' : ''}><span>${F.SERV[k]}<small>cerca de ${F.dur(st['min_' + k])}</small></span><b>${coberto.includes(k) ? 'No seu plano' : F.PRECO[k]}</b></label>`).join('')}</fieldset>
       <button class="btn vou" id="bVou" type="submit">Entrar na fila</button></form>${erro()}</div>`;
   }

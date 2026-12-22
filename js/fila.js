@@ -32,30 +32,38 @@
   if (E.demo) {
     D.config = { min_corte: 30, min_combo: 30, fechada_dia: null };
     D.presencas = [
-      { id: 101, cliente_id: 'd4', servico: 'combo', status: 'confirmado', aceito: true, chamado_em: new Date(Date.now() - 22 * 6e4).toISOString(), criado_em: new Date(Date.now() - 3 * 36e5).toISOString() },
-      { id: 102, cliente_id: 'd2', servico: 'corte', status: 'confirmado', aceito: true, chamado_em: null, criado_em: new Date(Date.now() - 2 * 36e5).toISOString() },
-      { id: 103, cliente_id: null, nome: 'Marcos', servico: 'corte', status: 'confirmado', aceito: true, chamado_em: null, criado_em: new Date(Date.now() - 36e5).toISOString() }
+      { id: 101, ordem: 101, cliente_id: 'd4', servico: 'combo', status: 'confirmado', aceito: true, chamado_em: new Date(Date.now() - 22 * 6e4).toISOString(), criado_em: new Date(Date.now() - 3 * 36e5).toISOString() },
+      { id: 102, ordem: 102, cliente_id: 'd2', servico: 'corte', status: 'confirmado', aceito: true, chamado_em: null, criado_em: new Date(Date.now() - 2 * 36e5).toISOString() },
+      { id: 103, ordem: 103, cliente_id: null, nome: 'Marcos', servico: 'corte', status: 'confirmado', aceito: true, chamado_em: null, criado_em: new Date(Date.now() - 36e5).toISOString() }
     ];
   }
   const EU = 'd1';
-  const ordem = (a, b) => a.criado_em.localeCompare(b.criado_em) || a.id - b.id;
+  /* demonstração: a mesma regra de fila_ordem() no banco */
+  const clubDemo = p => F.club(D.clientes.find(x => x.id === p.cliente_id));
+  const entradaDemo = (l, club) => club ? l.reduce((n, p, i) => p.fixo || clubDemo(p) ? i + 1 : n, 0) : l.length;
+  const porDemo = novo => {
+    if (novo.cliente_id) D.presencas = D.presencas.filter(p => p.cliente_id !== novo.cliente_id);
+    const l = F.esperando(D.presencas), p = { id: Date.now(), aceito: true, status: 'confirmado', chamado_em: null, criado_em: new Date().toISOString(), ...novo };
+    l.splice(entradaDemo(l, clubDemo(p)), 0, p); l.forEach((x, i) => { x.ordem = i; });
+    D.presencas.push(p);
+  };
+  const ordem = (a, b) => a.ordem - b.ordem || a.id - b.id;
   F.esperando = l => l.filter(p => p.status === 'confirmado' && !p.chamado_em).sort(ordem);
   F.naCadeira = l => l.find(p => p.status === 'confirmado' && p.chamado_em) || null;
 
   /* ---------- cliente ---------- */
   F.estado = async () => {
     if (!E.demo) return ok(await E.sb.rpc('fila_hoje'));
-    const club = p => F.club(D.clientes.find(x => x.id === p.cliente_id));
     const c = F.naCadeira(D.presencas), eu = D.presencas.find(p => p.cliente_id === EU);
     return { dia_util: true, aberta: D.config.fechada_dia !== F.dia(), ...D.config,
-      cadeira: c && { servico: c.servico, desde: c.chamado_em, club: club(c) },
-      fila: F.esperando(D.presencas).map(p => ({ servico: p.servico, eu: p.cliente_id === EU, club: club(p) })),
+      cadeira: c && { servico: c.servico, desde: c.chamado_em, club: clubDemo(c) },
+      fila: F.esperando(D.presencas).map(p => ({ servico: p.servico, eu: p.cliente_id === EU, club: clubDemo(p) })),
+      entrada: entradaDemo(F.esperando(D.presencas), clubDemo({ cliente_id: EU })),
       eu: eu ? { status: eu.status, servico: eu.servico, chamado: !!eu.chamado_em } : null };
   };
   F.entrar = async servico => {
     if (!E.demo) return ok(await E.sb.rpc('entrar_na_fila', { p_servico: servico }));
-    D.presencas = D.presencas.filter(p => p.cliente_id !== EU);
-    D.presencas.push({ id: Date.now(), cliente_id: EU, servico, status: 'confirmado', aceito: true, chamado_em: null, criado_em: new Date().toISOString() });
+    porDemo({ cliente_id: EU, servico });
   };
   F.sair = async () => {
     if (!E.demo) return ok(await E.sb.rpc('sair_da_fila'));
@@ -66,7 +74,7 @@
   F.painel = async () => {
     if (E.demo) return { lista: D.presencas, config: D.config };
     const [l, c] = await Promise.all([
-      E.sb.from('presencas').select('*').eq('dia', F.dia()).order('criado_em'),
+      E.sb.from('presencas').select('*').eq('dia', F.dia()).order('ordem'),
       E.sb.from('fila_config').select('*').eq('id', 1).single()
     ]);
     return { lista: ok(l), config: ok(c) };
@@ -85,7 +93,9 @@
   F.subir = async p => {
     if (!E.demo) return ok(await E.sb.rpc('fila_subir', { p_id: p.id }));
     const l = F.esperando(D.presencas), i = l.indexOf(p);
-    if (i > 0) [l[i - 1].criado_em, p.criado_em] = [p.criado_em, l[i - 1].criado_em];
+    if (i < 1) return;
+    const o = l[i - 1]; [o.ordem, p.ordem] = [p.ordem, o.ordem];
+    if (!clubDemo(p) && (o.fixo || clubDemo(o))) p.fixo = true;
   };
   F.mudar = async (p, dados) => {
     if (E.demo) Object.assign(p, dados);
@@ -94,7 +104,7 @@
   /* quem = { cliente_id } ou { nome } (chegou sem cadastro) */
   F.colocar = async (quem, servico) => {
     const novo = { ...quem, dia: F.dia(), servico, status: 'confirmado', aceito: true, chamado_em: null, criado_em: new Date().toISOString() };
-    if (E.demo) { if (quem.cliente_id) D.presencas = D.presencas.filter(p => p.cliente_id !== quem.cliente_id); D.presencas.push({ id: Date.now(), ...novo }); return; }
+    if (E.demo) return porDemo(novo);
     ok(await (quem.cliente_id ? E.sb.from('presencas').upsert(novo, { onConflict: 'cliente_id,dia' }) : E.sb.from('presencas').insert(novo)));
   };
   F.config = async dados => {
