@@ -179,7 +179,7 @@
   F.concluir = async (p, resultado, tipo, servico) => {
     if (!E.demo) return ok(await E.sb.rpc('fila_concluir', { p_id: p.id, p_resultado: resultado, p_tipo: tipo || null, p_servico: servico || null }));
     p.status = resultado;
-    if (resultado === 'atendido' && p.cliente_id) D.usos.unshift({ id: D.seq++, cliente_id: p.cliente_id, tipo, servico, data: new Date().toISOString() });
+    if (resultado === 'atendido' && p.cliente_id) E.demoUso({ id: D.seq++, cliente_id: p.cliente_id, tipo, servico, data: new Date().toISOString() });
     await F.chamar();
   };
   F.subir = async p => {

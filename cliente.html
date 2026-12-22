@@ -142,6 +142,7 @@
     <div id="boxLista" class="anim lista"></div>
     <div id="boxFalta" class="lista hide"></div>
     <div id="boxPlano" class="anim"></div>
+    <div id="boxFid" class="anim hide"></div>
     <div class="card anim" id="boxPag"></div>
     <div class="card anim" style="animation-delay:.12s">
       <h3 style="font-size:20px;margin-bottom:6px">Histórico de visitas</h3>
@@ -154,6 +155,7 @@
 <script src="js/supabase.js"></script>
 <script src="js/comum.js"></script>
 <script src="js/fila.js"></script>
+<script src="js/fidelidade.js"></script>
 <script>
 {
   const E = window.EnytoApp, F = E.fila, $ = id => document.getElementById(id);
@@ -190,19 +192,21 @@
       cli = r1.data; usos = r2.data || [];
     }
     usos.sort((a, b) => new Date(b.data) - new Date(a.data));
-    render(cli, usos);
+    render(cli, usos, await E.fidelidade.carregar(cli.id));
     if (irPagar) { irPagar = false; setTimeout(() => $('boxPag').scrollIntoView({ block: 'center' }), 600); }
   }
 
   /* ---------- fila da noite, ao vivo ---------- */
   const titulo = document.title;
-  let cliAtual = null, coberto = [], escolha = 'corte', mexeu = false, erroFila = '', eraVez = null, parar = null;
+  let cliAtual = null, coberto = [], escolha = 'corte', mexeu = false, erroFila = '', eraVez = null, parar = null, statusEu;
   async function renderLista() {
     let st;
     try { st = await F.estado(); } catch (e) {
       if (!$('boxLista').innerHTML) pintar('<div class="hoje"><div><h2>Fila da noite</h2><p>Não foi possível carregar a fila agora. Atualize a página em instantes.</p></div></div>');
       return;
     }
+    const antes = statusEu; statusEu = st.eu ? st.eu.status : '';
+    if (antes === 'confirmado' && statusEu === 'atendido') return carregar();   // carimbo ou uso do plano novo
     const eu = st.eu, vez = !!eu && eu.status === 'confirmado' && eu.chamado;
     if (vez && eraVez === false && navigator.vibrate) navigator.vibrate([300, 150, 300, 150, 600]);
     document.title = vez ? 'É a sua vez!' : titulo;
@@ -271,7 +275,7 @@
   $('boxLista').addEventListener('submit', e => { e.preventDefault(); agir($('bVou'), async () => { const s = marcado(); await (s === 'combinado' ? F.entrarCombinado() : F.entrar(s)); novoAte = Date.now() + 1500; }); });
   $('boxLista').addEventListener('click', e => { if (e.target.id === 'bSair') agir(e.target, F.sair); });
 
-  function render(cli, usos) {
+  function render(cli, usos, fid) {
     cliAtual = cli;
     {
       const p = cli.ativo && cli.plano && cli.inicio ? cli.plano : null;
@@ -313,6 +317,11 @@
           <div class="acoes"><a class="btn ghost" target="_blank" rel="noopener" href="${E.wa(`Olá! Sou ${cli.nome} e tenho uma dúvida.`)}"><svg><use href="#wa"/></svg>Tirar dúvida no WhatsApp</a></div>
         </div>`;
     }
+    {
+      const L = E.fidelidade, st = fid.cfg && L.estado(fid.carimbos, fid.cfg, cli.id), tem = L.mostra(fid.cfg, cli, st);
+      $('boxFid').classList.toggle('hide', !tem);
+      $('boxFid').innerHTML = tem ? L.cartao(fid.cfg, st) : '';
+    }
     renderPag(!!P);
     const falta = 'nascimento' in cli && (!cli.nascimento || !F.telOk(cli.telefone || ''));
     $('boxFalta').classList.toggle('hide', !falta);
@@ -322,7 +331,7 @@
       <p class="mute" style="margin:0;font-size:14px">A data de nascimento é para a barbearia lembrar do seu aniversário. A gente pode te chamar pelo WhatsApp que você informar.</p>
       <div class="msg" id="mFalta" aria-live="polite"></div><button class="btn" type="submit">Salvar</button></form>` : '';
     $('hist').innerHTML = usos.length
-      ? usos.map(u => `<li><span>${E.esc(u.servico)} <span class="mute">· ${u.tipo === 'avulso' ? 'avulso' : 'plano'}</span></span><span class="mute">${E.fmtData(u.data)}</span></li>`).join('')
+      ? usos.map(u => `<li><span>${E.esc(u.servico)} <span class="mute">· ${{ avulso: 'avulso', premio: 'prêmio' }[u.tipo] || 'plano'}</span></span><span class="mute">${E.fmtData(u.data)}</span></li>`).join('')
       : '<li class="mute">Nenhuma visita registrada ainda.</li>';
   }
 
@@ -398,7 +407,7 @@
     carregar();
   });
 
-  $('sair').onclick = async () => { if (parar) { parar(); parar = null; } eraVez = null; document.title = titulo; $('boxLista').innerHTML = ''; $('boxLista').dataset.h = ''; if (!E.demo) await E.sb.auth.signOut(); $('sair').classList.add('hide'); show('vAuth'); };
+  $('sair').onclick = async () => { if (parar) { parar(); parar = null; } eraVez = null; statusEu = undefined; document.title = titulo; $('boxLista').innerHTML = ''; $('boxLista').dataset.h = ''; if (!E.demo) await E.sb.auth.signOut(); $('sair').classList.add('hide'); show('vAuth'); };
 
   /* links do site: #cadastro para quem é novo, #pagar para ir ao pagamento depois de entrar */
   if (['#cadastro', '#pagar'].includes(location.hash)) setModo('cad');
