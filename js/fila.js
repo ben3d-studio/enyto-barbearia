@@ -3,6 +3,8 @@
   const E = window.EnytoApp, F = E.fila = {};
   F.SERV = { corte: 'Corte', combo: 'Corte + barba' };
   F.PRECO = { corte: 'R$ 40', combo: 'R$ 50' };
+  F.COROA = ' <span class="coroa" role="img" aria-label="Assinante Enyto Club" title="Assinante Enyto Club">👑</span>';
+  F.club = c => !!(c && c.ativo && c.plano && c.inicio);
   F.ABRE = 20;                       // atendimento a partir das 20h
   const pad = n => String(n).padStart(2, '0');
 
@@ -43,10 +45,11 @@
   /* ---------- cliente ---------- */
   F.estado = async () => {
     if (!E.demo) return ok(await E.sb.rpc('fila_hoje'));
+    const club = p => F.club(D.clientes.find(x => x.id === p.cliente_id));
     const c = F.naCadeira(D.presencas), eu = D.presencas.find(p => p.cliente_id === EU);
     return { dia_util: true, aberta: D.config.fechada_dia !== F.dia(), ...D.config,
-      cadeira: c && { servico: c.servico, desde: c.chamado_em },
-      fila: F.esperando(D.presencas).map(p => ({ servico: p.servico, eu: p.cliente_id === EU })),
+      cadeira: c && { servico: c.servico, desde: c.chamado_em, club: club(c) },
+      fila: F.esperando(D.presencas).map(p => ({ servico: p.servico, eu: p.cliente_id === EU, club: club(p) })),
       eu: eu ? { status: eu.status, servico: eu.servico, chamado: !!eu.chamado_em } : null };
   };
   F.entrar = async servico => {

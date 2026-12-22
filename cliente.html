@@ -193,7 +193,7 @@
       return `<div class="hoje ok"><div class="pos g">${i + 1}º</div>
         <div style="flex:1 1 240px"><h2>${i ? 'Você está na fila' : 'Você é o próximo'}</h2><p>${i ? 'Pode esperar onde quiser. Esta tela atualiza sozinha.' : F.antesDeAbrir() ? `O atendimento começa às ${E.HORA}.` : 'Pode vir chegando. Deixe esta tela aberta para ver a chamada.'}</p>
           <div class="num"><div><b>${frente}</b><span>na sua frente</span></div><div><b>${prev.v}</b><span>${prev.t}</span></div></div></div>
-        <ol class="fila">${st.cadeira ? `<li><b>•</b><span>${E.esc(F.SERV[st.cadeira.servico] || 'Atendimento')}</span><i>na cadeira</i></li>` : ''}${st.fila.map((p, k) => `<li class="${p.eu ? 'eu' : ''}"><b>${k + 1}º</b><span>${p.eu ? 'Você, ' : ''}${E.esc(F.SERV[p.servico] || 'Atendimento')}</span></li>`).join('')}</ol>
+        <ol class="fila">${st.cadeira ? `<li><b>•</b><span>${E.esc(F.SERV[st.cadeira.servico] || 'Atendimento')}${st.cadeira.club ? F.COROA : ''}</span><i>na cadeira</i></li>` : ''}${st.fila.map((p, k) => `<li class="${p.eu ? 'eu' : ''}"><b>${k + 1}º</b><span>${p.eu ? 'Você, ' : ''}${E.esc(F.SERV[p.servico] || 'Atendimento')}${p.club ? F.COROA : ''}</span></li>`).join('')}</ol>
         <button class="btn ghost" id="bSair" type="button">Sair da fila</button>${erro()}</div>`;
     }
     if (!st.dia_util) return `<div class="hoje"><div><h2>Fila da noite</h2><p>A fila abre de segunda a sexta. O atendimento é a partir das ${E.HORA}, por ordem de chegada na fila.</p></div></div>`;
@@ -229,7 +229,7 @@
     if (!parar) parar = F.aoVivo(renderLista);
     show('vPainel'); $('sair').classList.remove('hide');
     const primeiro = (cli.nome || '').split(' ')[0];
-    $('ola').textContent = primeiro ? `Olá, ${primeiro}` : 'Olá';
+    $('ola').innerHTML = (primeiro ? `Olá, ${E.esc(primeiro)}` : 'Olá') + (F.club(cli) ? F.COROA : '');
     const P = cli.ativo && cli.plano ? E.PLANOS[cli.plano] : null;
 
     if (P && cli.inicio) {

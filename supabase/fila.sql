@@ -74,16 +74,23 @@ language sql security definer set search_path = public as $$
     and status = 'confirmado' and chamado_em is null;
 $$;
 
--- a fila de hoje para o cliente: serviços e posição, sem o nome de ninguém
+-- assinante do Enyto Club com plano ativo (ganha a coroa na fila)
+create or replace function public.eh_club(p_cliente uuid) returns boolean
+language sql security definer set search_path = public stable as $$
+  select coalesce((select ativo and plano is not null and inicio is not null from clientes where id = p_cliente), false)
+$$;
+revoke execute on function public.eh_club(uuid) from public, anon, authenticated;
+
+-- a fila de hoje para o cliente: serviços, posição e coroa, sem o nome de ninguém
 create or replace function public.fila_hoje() returns json
 language sql security definer set search_path = public stable as $$
   select json_build_object(
     'dia_util', extract(isodow from dia_da_fila()) <= 5,
     'aberta', c.fechada_dia is distinct from dia_da_fila(),
     'min_corte', c.min_corte, 'min_combo', c.min_combo,
-    'cadeira', (select json_build_object('servico', servico, 'desde', chamado_em) from presencas
+    'cadeira', (select json_build_object('servico', servico, 'desde', chamado_em, 'club', eh_club(cliente_id)) from presencas
                 where dia = dia_da_fila() and status = 'confirmado' and chamado_em is not null order by chamado_em limit 1),
-    'fila', coalesce((select json_agg(json_build_object('servico', servico, 'eu', coalesce(cliente_id = auth.uid(), false)) order by criado_em, id)
+    'fila', coalesce((select json_agg(json_build_object('servico', servico, 'eu', coalesce(cliente_id = auth.uid(), false), 'club', eh_club(cliente_id)) order by criado_em, id)
                 from presencas where dia = dia_da_fila() and status = 'confirmado' and chamado_em is null), '[]'::json),
     'eu', (select json_build_object('status', status, 'servico', servico, 'chamado', chamado_em is not null)
            from presencas where dia = dia_da_fila() and cliente_id = auth.uid())

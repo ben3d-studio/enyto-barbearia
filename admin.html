@@ -169,15 +169,15 @@ main{max-width:1240px}
     let h = `<div class="cab"><div><h2>Fila de hoje</h2><span class="mute">${l.length} esperando · ${feitos} ${feitos === 1 ? 'atendido' : 'atendidos'}${fechada ? ' · <b style="color:#ffd27a">fechada para novos</b>' : ''}</span></div><button class="btn ghost sm" data-a="fecharFila">${fechada ? 'Abrir a fila' : 'Fechar a fila'}</button></div>`;
     if (cad) {
       const c = dono(cad), min = Math.max(0, Math.floor((Date.now() - new Date(cad.chamado_em)) / 6e4));
-      h += `<div class="agora"><div><span class="mute">Na cadeira há ${min} min</span><h3>${E.esc(c.nome)}</h3><span>${E.esc(detalhe(c, cad))}</span></div>`;
+      h += `<div class="agora"><div><span class="mute">Na cadeira há ${min} min</span><h3>${E.esc(c.nome)}${F.club(c) ? F.COROA : ''}</h3><span>${E.esc(detalhe(c, cad))}</span></div>`;
       h += aberto && aberto.tipo === 'fim' && aberto.id === cad.id ? escolhaFim(c)
         : `<div class="acts"><button class="btn" data-a="finalizar">${l.length ? 'Finalizar e chamar o próximo' : 'Finalizar'}</button><button class="btn ghost" data-a="faltou">Não apareceu</button></div>`;
       h += '</div>';
-    } else if (l.length) h += `<div class="agora"><div><span class="mute">Cadeira livre. O próximo é</span><h3>${E.esc(dono(l[0]).nome)}</h3><span>${E.esc(detalhe(dono(l[0]), l[0]))}</span></div><button class="btn" data-a="chamar">Chamar agora</button></div>`;
+    } else if (l.length) h += `<div class="agora"><div><span class="mute">Cadeira livre. O próximo é</span><h3>${E.esc(dono(l[0]).nome)}${F.club(dono(l[0])) ? F.COROA : ''}</h3><span>${E.esc(detalhe(dono(l[0]), l[0]))}</span></div><button class="btn" data-a="chamar">Chamar agora</button></div>`;
     else h += '<p class="mute" style="margin:14px 0 0">Ninguém na fila. Quem entrar pelo celular aparece aqui na hora.</p>';
     if (l.length) h += `<ol>${l.map((p, i) => {
       const c = dono(p), prev = F.previsao(F.minutos(config, cad && { servico: cad.servico, desde: cad.chamado_em }, l.slice(0, i)), !!cad);
-      return `<li><span class="n">${i + 1}º</span><span class="nm">${E.esc(c.nome)}<small>${E.esc(detalhe(c, p))} · ${prev.t} ${prev.v}${c.telefone ? ' · ' + E.esc(c.telefone) : ''}</small></span>${i ? `<button class="btn ghost sm" data-a="subir" data-p="${E.esc(p.id)}" aria-label="Subir ${E.esc(c.nome)}">Subir</button>` : ''}<button class="btn ghost sm" data-a="tirar" data-p="${E.esc(p.id)}" aria-label="Tirar ${E.esc(c.nome)}">Tirar</button></li>`;
+      return `<li><span class="n">${i + 1}º</span><span class="nm">${E.esc(c.nome)}${F.club(c) ? F.COROA : ''}<small>${E.esc(detalhe(c, p))} · ${prev.t} ${prev.v}${c.telefone ? ' · ' + E.esc(c.telefone) : ''}</small></span>${i ? `<button class="btn ghost sm" data-a="subir" data-p="${E.esc(p.id)}" aria-label="Subir ${E.esc(c.nome)}">Subir</button>` : ''}<button class="btn ghost sm" data-a="tirar" data-p="${E.esc(p.id)}" aria-label="Tirar ${E.esc(c.nome)}">Tirar</button></li>`;
     }).join('')}</ol>`;
     if (fora.length) h += `<div class="fora"><span class="mute">Saíram da fila:</span>${fora.map(p => `<button class="btn ghost sm" data-a="voltar" data-p="${E.esc(p.id)}">Pôr ${E.esc(dono(p).nome.split(' ')[0])} de volta</button>`).join('')}</div>`;
     if ($('noite').dataset.h !== h) { $('noite').innerHTML = h; $('noite').dataset.h = h; }
@@ -218,7 +218,7 @@ main{max-width:1240px}
     const { P, meus, ci, usados } = info(c);
     const lim = P ? P.limite : 0, cheio = P && usados >= lim;
     const ult = meus[0];
-    let h = `<article class="cli" id="c-${E.esc(c.id)}"><header><div><h3>${E.esc(c.nome || 'Sem nome')}</h3><div class="tel">${E.esc(c.telefone || 'sem telefone')}</div></div>
+    let h = `<article class="cli" id="c-${E.esc(c.id)}"><header><div><h3>${E.esc(c.nome || 'Sem nome')}${F.club(c) ? F.COROA : ''}</h3><div class="tel">${E.esc(c.telefone || 'sem telefone')}</div></div>
       <span class="chip ${P ? (cheio ? 'full' : 'on') : ''}">${P ? (cheio ? 'Plano completo' : P.nome.replace('Plano ', '')) : 'Avulso'}</span></header>`;
     if (P) h += `<div class="uso"><b>${usados}<small>/${lim}</small></b><div class="dots">${Array.from({ length: lim }, (_, i) => `<i class="${i < usados ? 'u' : ''}"></i>`).join('')}</div></div>
       <div class="ren">Ciclo de ${E.fmtData(ci.de)} · renova em ${E.fmtData(ci.ate)}</div>`;
