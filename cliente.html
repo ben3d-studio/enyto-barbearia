@@ -42,6 +42,9 @@
 .hoje.ok{border-color:var(--g);background:linear-gradient(120deg,#0f3321,#101814 70%)}
 .hoje h2{font-size:clamp(22px,3vw,28px);font-weight:800}
 .hoje p{margin:6px 0 0;color:var(--mute);max-width:52ch}
+.hoje .prefere{display:flex;gap:10px;max-width:none;margin:14px 0 0;padding:12px 14px;border-radius:14px;background:#0f3321;color:var(--ink);font-size:15px}
+.prefere span:first-child{flex:none}
+.prefere a{color:var(--g);font-weight:700}
 .hoje p strong{color:var(--ink)}
 .pos{font:900 56px/1 Montserrat,sans-serif;color:var(--g);flex:none}
 .pos small{display:block;font:600 13px Inter,sans-serif;color:var(--mute);margin-top:4px}
@@ -337,6 +340,7 @@
       : `${noite.pessoas ? `Por enquanto, <strong>${F.pessoas(noite.pessoas)}</strong> na lista dessa noite.` : 'Ninguém na lista dessa noite ainda.'} Atendimento a partir das ${E.HORA}.`;
     return topo + guardadas + `<div class="hoje"><div><h2>${hoje ? 'O que vai fazer hoje?' : `O que vai fazer ${F.semana(escolhaDia)}, ${F.dm(escolhaDia)}?`}</h2><p>${hoje && eu && eu.status === 'faltou' ? 'Chamamos e você não estava. Se já chegou, entre de novo. ' : ''}${conta}${pref}</p></div>
       <form id="fFila">${dias(st, livres, escolhaDia)}<fieldset class="serv" aria-label="Serviço">${combinado(st.combinado)}${Object.keys(F.SERV).map(k => `<label><input type="radio" name="servico" id="sv-${k}" value="${k}" ${sel === k ? 'checked' : ''}><span>${F.SERV[k]}<small>cerca de ${F.dur(st['min_' + k])}</small></span><b>${coberto.includes(k) ? 'No seu plano' : F.PRECO[k]}</b></label>`).join('')}</fieldset>
+      ${F.club(cliAtual) ? '' : '<p class="prefere"><span aria-hidden="true">👑</span><span><b>Assinante do Enyto Club tem preferência na fila</b> e pode passar na sua frente, mesmo chegando depois. <a href="index.html#club">Conhecer os planos</a></span></p>'}
       <button class="btn vou" id="bVou" type="submit">${hoje ? 'Entrar na fila' : `Entrar na fila de ${F.dm(escolhaDia)}`}</button></form>${erro()}</div>`;
   }
   const erro = () => erroFila ? `<p class="msg err" style="flex:1 1 100%">${E.esc(erroFila)}</p>` : '';
