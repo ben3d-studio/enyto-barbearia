@@ -39,6 +39,7 @@ form{display:grid;gap:14px}
 @keyframes up{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:none}}
 .anim{animation:up .6s cubic-bezier(.2,.7,.2,1) both}
 .hide{display:none!important}
+[data-instalar][hidden]{display:none!important}
 .coroa{font-style:normal;font-size:.9em;white-space:nowrap}
 ul.hist{list-style:none;margin:0;padding:0;display:grid}
 ul.hist li{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
@@ -55,6 +56,14 @@ ul.hist li:last-child{border-bottom:0}
 .casas .c img{width:46px;transform:rotate(var(--r));animation:carimbo .45s var(--d) cubic-bezier(.2,.9,.3,1.2) both}
 .casas .premio{border:0;background:var(--g);color:var(--on);font-size:18px;text-align:center;padding:4px 6px;line-height:1.1;grid-column:1/-1;height:56px}
 .casas .premio span{font-size:14px;overflow-wrap:anywhere}
+/* contagem até vencer */
+.prazo{display:flex;align-items:center;gap:14px;background:rgb(var(--bgc)/.55);border:1px solid var(--line);border-radius:16px;padding:12px 16px}
+.prazo .n{flex:none;text-align:center;line-height:1}
+.prazo .n b{display:block;font:900 34px/1 Montserrat,sans-serif;color:var(--g);font-variant-numeric:tabular-nums}
+.prazo .n span{font-size:14px;color:var(--mute)}
+.prazo small{display:block;border:0;padding:2px 0 0}
+.prazo.perto{border:1.5px solid var(--am);background:var(--amf2)}
+.prazo.perto .n b,.prazo.perto strong{color:var(--am)}
 .fid.pronto{border:2px solid var(--g)}
 .fid.pronto h2 b{color:var(--g)}
 @keyframes carimbo{from{opacity:0;transform:rotate(var(--r)) scale(2.2)}to{opacity:1;transform:rotate(var(--r))}}

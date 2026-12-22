@@ -18,6 +18,8 @@
 | `supabase/preferencia.sql` | Assinante só passa na frente quando o barbeiro confirma, e opção de mostrar a senha (rodar depois do `datas.sql`; repetir se rodar o `fila.sql`) |
 | `supabase/ficha.sql` | Ficha do cliente: valor das visitas, desativar e excluir cadastro |
 | `supabase/senha.sql` | Senha provisória para o cliente que esqueceu (rodar por último) |
+| `app.webmanifest`, `painel.webmanifest` | Nome, ícone e tela inicial do app instalado: um para os clientes, outro para o painel |
+| `js/instalar.js` | Botão **Instalar no celular** e atualização do app quando ele volta a ser aberto |
 | `regulamento.html` | Regulamento do Enyto Club. Se mudar o texto, mude também `VERSAO` em `js/assinatura.js` |
 | `google-agenda/Codigo.gs` | Manda a lista da noite para o Google Agenda da barbearia |
 
@@ -42,7 +44,7 @@ Enquanto o `config.js` estiver sem as chaves do Supabase, a área do cliente e o
    ```sql
    update public.clientes set admin = true where id = (select id from auth.users where email = 'EMAIL-DO-ENIO');
    ```
-3. Pronto: o painel fica em `barbeariadoenyto.com.br/admin.html`. Dica: no celular, abra o painel e use **Adicionar à tela de início**.
+3. Pronto: o painel fica em `barbeariadoenyto.com.br/admin.html`. Dica: no celular, toque em **Instalar no celular**, dentro do painel.
 
 ## 3. Colocar o site no ar (GitHub + Cloudflare Pages + Registro.br)
 
@@ -86,11 +88,12 @@ O link do painel (`admin.html`) aparece dentro de cada evento.
 - **Lista de clientes:** uma linha por cliente. Toque nela para abrir os dados e as opções.
 - **Ficha do cliente:** abra a linha do cliente e toque em **Ver ficha**. Mostra quanto ele deixou, visitas, intervalo, carimbos e histórico, e deixa corrigir nome, WhatsApp e nascimento. Cadastro falso sem visita nem pagamento pode ser **excluído**; quem já tem histórico só pode ser **desativado** (e reativado depois, em **Desativados**). O valor soma avulsos e mensalidades marcadas em **Recebi**. Precisa do `supabase/ficha.sql`, que roda por último.
 - **Login do cliente:** entra uma vez e continua logado naquele celular, até tocar em **Sair**. O `servidor.js` guarda uma cópia do login num cookie do site, porque o iPhone apaga o que a página salva depois de 7 dias sem visita. O navegador de dentro do Instagram guarda um login separado.
+- **Instalar no celular:** o site e o painel têm um botão que põe o ícone junto dos outros apps. No Android instala na hora; no iPhone mostra o passo a passo do Safari. São dois apps: **Enyto** (fundo escuro), para os clientes, e **Painel Enyto** (fundo verde), para você. No iPhone, pode pedir para entrar uma vez, porque o app guarda o login separado do Safari. O app usa sempre a versão atual do site: publicou, mudou.
 - **Cliente esqueceu a senha:** na ficha dele, toque em **Criar senha provisória** e em **Enviar no WhatsApp**. Ao entrar com ela, o site pede para ele criar a própria. Para o cliente resolver sozinho por e-mail, é preciso ligar um envio próprio no Supabase (Authentication → SMTP), porque o envio padrão só atende e-mails da equipe do projeto.
 - **Preço combinado:** no cartão do cliente, toque em **Preço combinado** e preencha o que é, quantas pessoas, valor total e tempo total. Ex.: a mãe entra na fila uma vez para os dois filhos e já vê o valor acertado.
 - **Senha (001, 002…):** continua sendo gerada, mas nasce escondida. Para mostrar no bilhete e na fila, marque **Mostrar a senha** no painel, abaixo de **Tempo de cada serviço**. Pode ligar e desligar quando quiser.
 - **Preferência:** todos entram no fim da fila, por ordem de chegada. Para adiantar um assinante com o plano em dia, abra a linha dele e toque em **Dar preferência**: ele passa quem está esperando, menos quem você já adiantou. **Subir** e **Descer** continuam valendo para qualquer um.
-- **Cartão fidelidade:** nasce desligado. No painel, abra **Cartão fidelidade**, confira as regras e ligue. Cada avulso que você registra carimba sozinho; **Carimbo extra** serve para visita antiga ou bônus. Com o cartão completo, use o prêmio na ficha do cliente ou ao finalizar na fila. **Desfazer último** tira o carimbo ou devolve os carimbos do prêmio.
+- **Cartão fidelidade:** nasce desligado. No painel, abra **Cartão fidelidade**, confira as regras e ligue. Cada avulso que você registra carimba sozinho; **Carimbo extra** serve para visita antiga ou bônus. Com o cartão completo, use o prêmio na ficha do cliente ou ao finalizar na fila. **Desfazer último** tira o carimbo ou devolve os carimbos do prêmio. O cliente vê quantos dias faltam para o carimbo mais antigo ou o prêmio vencer, e a contagem fica amarela nos últimos 15 dias.
 - **Tempo de cada serviço:** ajuste no painel. A espera que o cliente vê sai daí. A noite vai até as 4h, então a fila não some à meia-noite.
 - **Assinatura:** o cliente paga pela InfinitePay. Depois do pagamento, no painel, toque em **Ativar plano**, escolha o plano e a data de adesão. O ciclo renova no mesmo dia de cada mês. No dia do vencimento, o cliente aparece em **Pagamentos para conferir**: confira na InfinitePay e toque em **Recebi**. **Sem essa marcação, ele vê um aviso e, depois de 5 dias, perde a coroa e o uso do plano até você marcar.** Quem já era assinante só entra nesse controle quando você abre **Plano**, confere o vencimento e salva. Para pausar, desmarque **Assinatura ativa**.
 

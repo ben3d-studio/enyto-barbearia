@@ -19,11 +19,29 @@
       .filter(c => c.cliente_id === id && !c.premio_id && mais(c.dia, cfg.validade_dias) >= hoje)
       .sort((a, b) => a.dia.localeCompare(b.dia) || a.id - b.id);
     const pronto = v.length >= cfg.meta, ref = v[pronto ? v.length - cfg.meta : 0];
-    return { total: v.length, n: Math.min(v.length, cfg.meta), sobra: Math.max(0, v.length - cfg.meta), pronto,
-      hojeVale: cfg.dias.includes(semana()), ate: ref ? mais(ref.dia, cfg.validade_dias) : null,
+    const ate = ref ? mais(ref.dia, cfg.validade_dias) : null;
+    /* o prêmio só vale em alguns dias da semana: conta até o último dia em que ainda dá para usar */
+    let usar = pronto ? new Date(ate) : null;
+    while (usar && usar >= hoje && !cfg.dias.includes(usar.getDay())) usar.setDate(usar.getDate() - 1);
+    if (usar && usar < hoje) usar = null;
+    const fim = pronto ? usar : ate;
+    return { usar, resta: fim ? Math.round((fim - hoje) / 864e5) : null, total: v.length, n: Math.min(v.length, cfg.meta), sobra: Math.max(0, v.length - cfg.meta), pronto,
+      hojeVale: cfg.dias.includes(semana()), ate,
       extra: v.filter(c => !c.uso_id).pop() || null };
   };
   L.mostra = (cfg, cli, st) => !!(cfg && cfg.ligado && (!F.club(cli) || st.pronto));
+
+  /* contagem de dias até vencer: 0 = hoje é o último dia */
+  L.emDias = n => n === 0 ? 'hoje' : n === 1 ? 'amanhã' : `em ${n} dias`;
+  L.PERTO = 15;                      // a partir daqui a contagem fica em destaque
+  L.prazo = st => {
+    if (!st.ate) return '';
+    const n = st.resta, num = `<b>${n}</b><span>${n === 1 ? 'dia' : 'dias'}</span>`, data = d => `${F.semana(F.iso(d))}, ${E.fmtData(d)}`;
+    if (st.pronto && !st.usar) return `<div class="prazo perto"><p>Seu prêmio vence em ${data(st.ate)}, e até lá não tem mais dia de usar. <strong>Fale com o barbeiro.</strong></p></div>`;
+    const txt = st.pronto ? n === 0 ? '<strong>Hoje é o último dia</strong> para usar seu prêmio.' : n === 1 ? `<strong>Amanhã é o último dia</strong> para usar seu prêmio (${data(st.usar)}).` : `para usar seu prêmio.<small>O último dia é ${data(st.usar)}.</small>`
+      : n === 0 ? '<strong>Seu carimbo mais antigo vence hoje.</strong> Depois de hoje, ele sai do cartão.' : n === 1 ? `<strong>Seu carimbo mais antigo vence amanhã</strong> (${data(st.ate)}).` : `para o seu carimbo mais antigo vencer.<small>Ele vale até ${data(st.ate)}.</small>`;
+    return `<div class="prazo ${n <= L.PERTO ? 'perto' : ''}">${n > 1 ? `<div class="n">${num}</div>` : ''}<p>${txt}</p></div>`;
+  };
 
   /* o cartão que o cliente vê */
   L.cartao = (cfg, st) => {
@@ -32,16 +50,17 @@
       ? `<li class="c" style="--r:${[-9, 6, -4, 10, -7][i % 5]}deg;--d:${i * .09}s"><img src="img/logo.png" alt=""></li>` : `<li>${i + 1}</li>`).join('');
     return `<div class="card fid ${st.pronto ? 'pronto' : ''}"><h2>Cartão fidelidade<b>${st.pronto ? `${premio}: liberado!` : falta === 1 ? `Falta só 1 para ganhar` : `Faltam ${falta} para ganhar`}</b></h2>
       <ol class="casas" aria-label="${st.n} de ${cfg.meta} carimbos">${casas}<li class="premio"><span>${st.pronto ? '✓ ' : ''}${premio}</span></li></ol>
-      <p>${st.pronto ? `Use ${dias}, até <strong>${E.fmtData(st.ate)}</strong>. É só avisar o barbeiro.${st.sobra ? ` E você já tem ${st.sobra} ${st.sobra > 1 ? 'carimbos' : 'carimbo'} no próximo cartão.` : ''}`
+      ${L.prazo(st)}
+      <p>${st.pronto ? `Use ${dias}. É só avisar o barbeiro.${st.sobra ? ` E você já tem ${st.sobra} ${st.sobra > 1 ? 'carimbos' : 'carimbo'} no próximo cartão.` : ''}`
         : `A cada ${cfg.meta} serviços avulsos pagos, você ganha: <strong>${premio}</strong>.`}</p>
-      <small>1 serviço avulso pago = 1 carimbo. Cada carimbo vale ${cfg.validade_dias} dias${!st.pronto && st.ate ? ` (o mais antigo vale até ${E.fmtData(st.ate)})` : ''}. O prêmio pode ser usado ${dias}.</small></div>`;
+      <small>1 serviço avulso pago = 1 carimbo. Cada carimbo vale ${cfg.validade_dias} dias. O prêmio pode ser usado ${dias}.</small></div>`;
   };
 
   /* linha do cartão na ficha do cliente, no painel */
   L.linha = (cfg, st, id) => {
     const b = (a, t, cls = 'ghost ') => `<button class="btn ${cls}sm" data-a="${a}" data-id="${E.esc(id)}">${t}</button>`;
     return `<div class="fidl"><div class="uso"><b>${st.n}<small>/${cfg.meta}</small></b><div class="dots">${Array.from({ length: cfg.meta }, (_, i) => `<i class="${i < st.n ? 'u' : ''}"></i>`).join('')}</div></div>
-      <div class="ren">${st.pronto ? `<strong>Prêmio liberado</strong> até ${E.fmtData(st.ate)}${st.hojeVale ? '' : ` · vale ${L.diasTxt(cfg.dias)}`}${st.sobra ? ` · mais ${st.sobra} no próximo cartão` : ''}` : 'Cartão fidelidade'}</div>
+      <div class="ren">${st.pronto ? `<strong>Prêmio liberado</strong> ${st.usar ? `até ${E.fmtData(st.usar)}, ${st.resta === 0 ? 'último dia hoje' : `vence ${L.emDias(st.resta)}`}` : `até ${E.fmtData(st.ate)}, sem dia de uso até lá`}${st.hojeVale ? '' : ` · vale ${L.diasTxt(cfg.dias)}`}${st.sobra ? ` · mais ${st.sobra} no próximo cartão` : ''}` : `Cartão fidelidade${st.ate ? ` · carimbo mais antigo vence ${L.emDias(st.resta)}` : ''}`}</div>
       <div class="acts">${st.pronto && st.hojeVale ? b('premio', `Usar prêmio: ${E.esc(cfg.premio)}`, '') : ''}${b('carimbar', 'Carimbo extra')}${st.extra ? b('tirarCarimbo', 'Tirar extra') : ''}</div></div>`;
   };
 
