@@ -83,3 +83,10 @@ ul.hist li:last-child{border-bottom:0}
 .avisos h3{font-size:20px;font-weight:800;margin:0 0 4px}
 .avisos p{margin:0;max-width:52ch}
 .avisos:has([data-instalar-ja])+.inst{display:none!important}   /* iPhone: um botão de instalar só */
+.cx{display:grid;gap:14px;border-color:#2a5a3e}
+.cx h3{font-size:20px}
+.cx p{margin:0}
+.cxv{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}
+.cxv [aria-pressed=true]{border-color:var(--g);color:var(--g)}
+.cxp{display:grid;gap:12px}.cxp:empty{display:none}
+.cxn{justify-self:start;min-height:44px;padding:0;border:0;background:none;color:var(--mute);font:500 15px Inter,sans-serif;text-decoration:underline;cursor:pointer}
