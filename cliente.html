@@ -275,10 +275,10 @@
     if (chamou) $('boxLista').scrollIntoView({ block: 'center' });
   }
   function pintar(h) { const box = $('boxLista'); if (box.dataset.h !== h) { box.innerHTML = h; box.dataset.h = h; } }
-  /* o bilhete: a senha é sempre a mesma, mesmo se a ordem mudar */
+  /* o bilhete mostra o lugar na fila. Com a senha ligada no painel, mostra a senha, que não muda se a ordem mudar */
   let novoAte = 0;
   const barras = n => { let h = '', x = 0, r = n * 7919 + 13; while (x < 96) { r = (r * 1103515245 + 12345) % 2147483648; const w = 1 + (r >> 8) % 3; h += `M${x} 0h${w}v10h-${w}z`; x += w + 1 + (r >> 12) % 2; } return `<svg class="barras" viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true"><path fill="currentColor" d="${h}"/></svg>`; };
-  const bilhete = (eu, lugar, titulo = 'Sua senha') => `<div class="bilhete ${Date.now() < novoAte ? 'sai' : ''}"><div><span>${titulo}</span><b class="num">${F.senha(eu.senha) || '•'}</b>${lugar ? `<span><strong>${lugar}º da fila</strong></span>` : ''}</div>
+  const bilhete = (eu, lugar, noite) => `<div class="bilhete ${Date.now() < novoAte ? 'sai' : ''}"><div>${stAtual.mostrar_senha ? `<span>${noite ? `Senha de ${noite}` : 'Sua senha'}</span><b class="num">${F.senha(eu.senha) || '•'}</b>${lugar ? `<span><strong>${lugar}º da fila</strong></span>` : ''}` : `<span>${!lugar ? 'Pode vir' : noite ? `Seu lugar em ${noite}` : 'Seu lugar na fila'}</span><b class="num">${lugar ? `${lugar}º` : '✓'}</b>`}</div>
     <div><b class="quem">${E.esc(cliAtual.nome || 'Cliente')}${F.club(cliAtual) ? F.COROA : ''}</b><span>${E.esc(F.oQue(eu))}${eu.pessoas > 1 ? ` · ${F.pessoas(eu.pessoas)}` : ''}</span>${eu.valor != null ? `<span><strong>${F.reais(eu.valor)}</strong></span>` : ''}${barras(eu.senha || 0)}</div></div>`;
   /* preço acertado com este cliente: já vem marcado */
   let temCombinado = false;
@@ -290,9 +290,10 @@
   };
   /* da cadeira até você; com muita gente, resume o meio */
   function trilha(st, i) {
-    const ponto = p => `<li><i>${F.senha(p.senha) || '•'}</i>${p.club || p.pessoas > 1 ? `<span>${p.pessoas > 1 ? F.pessoas(p.pessoas) : ''}${p.club ? F.COROA : ''}</span>` : ''}</li>`;
+    const n = (p, k) => st.mostrar_senha ? F.senha(p.senha) || '•' : `${k + 1}º`;
+    const ponto = (p, k) => `<li><i>${n(p, k)}</i>${p.club || p.pessoas > 1 ? `<span>${p.pessoas > 1 ? F.pessoas(p.pessoas) : ''}${p.club ? F.COROA : ''}</span>` : ''}</li>`;
     const meio = st.fila.slice(0, i), corta = meio.length > 3;
-    return `<ol class="trilha" aria-label="Fila até você"><li class="${st.cadeira ? 'on' : ''}"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3v9h10M7 12l-1 4h12v-6M12 16v5M8 21h8"/></svg></i>${st.cadeira ? F.senha(st.cadeira.senha) || 'Cadeira' : 'Livre'}</li>${(corta ? meio.slice(0, 1) : meio).map(ponto).join('')}${corta ? `<li><i>+${meio.length - 2}</i></li>${ponto(meio[meio.length - 1])}` : ''}<li class="eu"><i>${F.senha(st.fila[i].senha) || '•'}</i>Você</li></ol>`;
+    return `<ol class="trilha" aria-label="Fila até você"><li class="${st.cadeira ? 'on' : ''}"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3v9h10M7 12l-1 4h12v-6M12 16v5M8 21h8"/></svg></i>${st.cadeira ? (st.mostrar_senha && F.senha(st.cadeira.senha)) || 'Ocupada' : 'Livre'}</li>${(corta ? meio.slice(0, 1) : meio).map(ponto).join('')}${corta ? `<li><i>+${meio.length - 2}</i></li>${ponto(meio[meio.length - 1], meio.length - 1)}` : ''}<li class="eu"><i>${n(st.fila[i], i)}</i>Você</li></ol>`;
   }
   /* ---------- escolher a noite ---------- */
   let escolhaDia = 'hoje', stAtual = null;
@@ -314,7 +315,7 @@
   const reserva = (st, r) => {
     const q = `${F.semana(r.dia)}, ${F.dm(r.dia)}`;
     if (r.status === 'recusado' || r.folga) return aviso2(`${q}: não vai dar`, `${r.folga && r.mensagem ? `<strong>${ponto(r.mensagem)}</strong>` : 'O barbeiro não vai atender você nessa noite.'} Escolha outra data ou fale com a gente no WhatsApp.`, `<a class="btn ghost" target="_blank" rel="noopener" href="${E.wa(`Olá! Sou ${cliAtual.nome}. Vi que ${F.dm(r.dia)} não vai dar, qual outro dia fica bom?`)}">Falar no WhatsApp</a>`);
-    return `<div class="hoje ok">${bilhete(r, r.frente + 1, `Senha de ${q}`)}
+    return `<div class="hoje ok">${bilhete(r, r.frente + 1, q)}
       <p style="flex:1 1 100%;margin:0">${st.confirmar_no_dia ? `<strong>No dia, abra esta página e confirme que vem até as ${E.HORA}.</strong> Sem confirmar, seu lugar é liberado.` : `Seu lugar está guardado. Atendimento a partir das ${E.HORA}.`}${F.club(cliAtual) ? '' : ' Assinante Enyto Club tem preferência, então seu lugar pode mudar.'} Para trocar de noite, saia desta lista e escolha outra data.</p>
       <button class="btn ghost" data-cancela="${r.dia}" type="button">Sair da lista de ${F.dm(r.dia)}</button></div>`;
   };
@@ -327,7 +328,7 @@
     if (i >= 0) {
       const naFrente = F.gente(st.fila.slice(0, i)), frente = naFrente + (st.cadeira ? st.cadeira.pessoas || 1 : 0), prev = F.previsao(F.minutos(st, st.cadeira, st.fila.slice(0, i)), !!st.cadeira);
       const nota = i ? 'Pode esperar onde quiser. Esta tela atualiza sozinha.' : F.antesDeAbrir() && !st.cadeira ? `Você é o próximo. O atendimento começa às ${E.HORA}.` : 'Você é o próximo. Pode vir chegando e deixe esta tela aberta para ver a chamada.';
-      return vem + `<div class="hoje ok">${bilhete(eu, naFrente + 1)}
+      return vem + `<div class="hoje ok">${bilhete(eu, i + 1)}
         <div class="frente"><span>Na sua frente</span><b>${F.pessoas(frente)}</b></div>
         <div class="frente q"><span>${prev.t[0].toUpperCase() + prev.t.slice(1)}</span><b>${prev.v}</b></div>
         ${trilha(st, i)}
