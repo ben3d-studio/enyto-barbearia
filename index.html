@@ -246,6 +246,26 @@ footer{padding-top:24px}
 footer .soc{margin:10px 0}
 @media(max-width:700px){.how{grid-template-columns:repeat(2,minmax(0,1fr))}.how div{padding:14px 16px;border-right:0;border-bottom:1px solid var(--line)}.how div:nth-child(odd){border-right:1px solid var(--line)}.how div:nth-last-child(-n+2){border-bottom:0}.how span{font-size:14px}.srv p{display:none}.vrow{padding:10px;gap:10px}.opt{padding:16px}}
 @media(prefers-reduced-motion:reduce){.tp.on{animation:none}}
+.car{position:relative;width:min(100%,460px);aspect-ratio:1/1.02;display:grid}
+.car .sl{grid-area:1/1;opacity:0;transform:scale(.96) translateY(10px);transition:opacity .7s ease,transform .7s cubic-bezier(.2,.7,.2,1);pointer-events:none;display:grid;place-items:center}
+.car .sl.on{opacity:1;transform:none;pointer-events:auto}
+.car .sl picture img{width:min(94%,460px)}
+.car .card{place-items:stretch;align-content:center;gap:12px;text-decoration:none;color:var(--ink);background:radial-gradient(ellipse 90% 60% at 20% 0%,rgba(46,209,106,.22),transparent 70%),#0b110e;border:1px solid var(--line);border-radius:28px;padding:clamp(22px,4vw,34px);box-shadow:0 24px 60px rgba(0,0,0,.55)}
+.card .k{font:600 12px Inter,sans-serif;letter-spacing:.22em;text-transform:uppercase;color:var(--mute)}
+.card .t{font:900 clamp(30px,4.4vw,44px)/1 Montserrat,sans-serif;text-transform:uppercase;margin-bottom:6px}
+.card .t em{color:var(--g);font-style:italic;display:block}
+.card .pl{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 16px;font:700 18px Montserrat,sans-serif}
+.card .pl small{display:block;font:500 13px Inter,sans-serif;color:var(--mute)}
+.card .pl strong{font:800 32px Montserrat,sans-serif}
+.card .pl strong i{font:italic 700 16px Montserrat,sans-serif;color:var(--g);margin-right:4px}
+.card .tx{color:#d0d8d4;font-size:16px}
+.card .ck{display:flex;gap:10px;align-items:center;font-size:16px}
+.card .ck::before{content:"✓";display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--g);color:#04130a;font-weight:800;font-size:13px;flex:none}
+.card .go{color:var(--g);font-weight:700;font-size:15px;margin-top:4px}
+.car .dots{position:absolute;left:0;right:0;bottom:-30px;display:flex;justify-content:center;gap:8px}
+.car .dots button{width:8px;height:8px;border-radius:8px;border:0;padding:0;background:#3a4a42;cursor:pointer;transition:width .3s,background .3s}
+.car .dots button.on{width:26px;background:var(--g)}
+@media(prefers-reduced-motion:reduce){.car .sl{transition:none}}
 </style>
 </head>
 <body>
@@ -280,8 +300,25 @@ footer .soc{margin:10px 0}
       </div>
     </div>
     <div class="photo">
-      <picture><source srcset="img/hero-e.webp" type="image/webp"><img src="img/hero-e.png" alt="Logo da Enyto Barbearia" width="900" height="808"></picture>
-      <div class="tag"><img src="img/logo.png" alt=""><div><b>Ênio</b><span>Mais de 10 anos de profissão</span></div></div>
+      <div class="car" aria-roledescription="carrossel" aria-label="Destaques">
+        <div class="sl on" data-i="0"><picture><source srcset="img/hero-e.webp" type="image/webp"><img src="img/hero-e.png" alt="Logo da Enyto Barbearia" width="900" height="808"></picture></div>
+        <a class="sl card" href="#valores" data-i="1"><span class="k">Tabela de preços</span><b class="t">Fique <em>alinhado.</em></b>
+          <span class="pl"><span>Corte <small>Avulso</small></span><strong><i>R$</i>40</strong></span>
+          <span class="pl"><span>Combo <small>Corte + barba</small></span><strong><i>R$</i>50</strong></span>
+          <span class="go">Ver todos os valores →</span></a>
+        <a class="sl card" href="#club" data-i="2"><span class="k">Assinatura</span><b class="t">Enyto <em>Club</em></b>
+          <span class="pl"><span>Plano Corte <small>4 cortes por mês</small></span><strong><i>R$</i>120</strong></span>
+          <span class="pl"><span>Plano Combo <small>4 combos por mês</small></span><strong><i>R$</i>150</strong></span>
+          <span class="go">Sem fidelidade · Ver os planos →</span></a>
+        <a class="sl card" href="#contato" data-i="3"><span class="k">Onde estamos</span><b class="t">Caixa D'Água, <em>Olinda.</em></b>
+          <span class="tx">Rua da União, Caixa D'Água, Olinda-PE</span>
+          <span class="pl"><span>Segunda a sexta <small>Sábado e domingo fechado</small></span><strong>20h</strong></span>
+          <span class="go">Ver endereço e contato →</span></a>
+        <a class="sl card" href="cliente.html#cadastro" data-i="4"><span class="k">Para nossos clientes</span><b class="t">Sua área <em>no site.</em></b>
+          <span class="ck">Faça seu cadastro</span><span class="ck">Entre na fila da noite</span><span class="ck">Acompanhe os cortes do seu plano</span>
+          <span class="go">Criar meu cadastro →</span></a>
+        <div class="dots" role="tablist"><button aria-label="Logo" class="on"></button><button aria-label="Valores"></button><button aria-label="Enyto Club"></button><button aria-label="Localização"></button><button aria-label="Área do cliente"></button></div>
+      </div>
     </div>
   </div>
 </header>
@@ -302,13 +339,13 @@ footer .soc{margin:10px 0}
           <span class="lbl">Avulso</span>
           <div class="pr"><small>R$</small>40</div>
           <span class="sub">por visita</span>
-          <a class="btn ghost" href="cliente.html">Cadastrar e pagar R$ 40</a>
+          <a class="btn ghost" href="cliente.html#pagar">Cadastrar e pagar R$ 40</a>
         </div>
         <div class="opt club">
           <span class="lbl">Enyto Club · Plano Corte</span>
           <div class="pr"><small>R$</small>120<i>/mês</i></div>
           <span class="sub">4 cortes no mês, <b>R$ 30 cada</b>. Você economiza R$ 40.</span>
-          <a class="btn" href="cliente.html">Cadastrar e assinar</a>
+          <a class="btn" href="cliente.html#pagar">Cadastrar e assinar</a>
         </div>
       </article>
       <article class="vrow rv">
@@ -320,14 +357,14 @@ footer .soc{margin:10px 0}
           <span class="lbl">Avulso</span>
           <div class="pr"><small>R$</small>50</div>
           <span class="sub">por visita</span>
-          <a class="btn ghost" href="cliente.html">Cadastrar e pagar R$ 50</a>
+          <a class="btn ghost" href="cliente.html#pagar">Cadastrar e pagar R$ 50</a>
         </div>
         <div class="opt club">
           <span class="badge">Mais completo</span>
           <span class="lbl">Enyto Club · Plano Combo</span>
           <div class="pr"><small>R$</small>150<i>/mês</i></div>
           <span class="sub">4 combos no mês, <b>R$ 37,50 cada</b>. Você economiza R$ 50.</span>
-          <a class="btn" href="cliente.html">Cadastrar e assinar</a>
+          <a class="btn" href="cliente.html#pagar">Cadastrar e assinar</a>
         </div>
       </article>
     </div>
@@ -357,7 +394,7 @@ footer .soc{margin:10px 0}
       <p class="lead rv">Sem horário marcado: de segunda a sexta, a partir das 20h, o atendimento segue a ordem da fila. Para entrar, é só ter o seu cadastro.</p>
     </div>
     <ol class="passos">
-      <li class="rv"><b>1</b><div><h3>Faça seu cadastro</h3><p>Nome, WhatsApp, e-mail e senha. Leva 1 minuto e é feito uma vez só.</p><a class="btn" href="cliente.html">Criar meu cadastro</a></div></li>
+      <li class="rv"><b>1</b><div><h3>Faça seu cadastro</h3><p>Nome, WhatsApp, e-mail e senha. Leva 1 minuto e é feito uma vez só.</p><a class="btn" href="cliente.html#cadastro">Criar meu cadastro</a></div></li>
       <li class="rv"><b>2</b><div><h3>Entre na fila de hoje</h3><p>Na sua área, escolha o serviço e confirme. Você acompanha a sua vez pelo celular.</p><a class="btn ghost" href="cliente.html">Já tenho cadastro: entrar</a></div></li>
       <li class="rv"><b>3</b><div><h3>Chegue a partir das 20h</h3><p>O atendimento segue a ordem da fila, com preferência para assinante do Enyto Club.</p></div></li>
     </ol>
@@ -491,5 +528,14 @@ footer .soc{margin:10px 0}
 }
 </script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+<script>
+(function(){var c=document.querySelector('.car');if(!c)return;var sl=c.querySelectorAll('.sl'),d=c.querySelectorAll('.dots button'),i=0,t;
+function show(n){i=(n+sl.length)%sl.length;sl.forEach(function(e,k){e.classList.toggle('on',k===i)});d.forEach(function(e,k){e.classList.toggle('on',k===i)})}
+function go(){clearInterval(t);t=setInterval(function(){if(!document.hidden)show(i+1)},i===0?4500:5500)}
+d.forEach(function(b,k){b.addEventListener('click',function(){show(k);go()})});
+var x=null;c.addEventListener('touchstart',function(e){x=e.touches[0].clientX},{passive:true});
+c.addEventListener('touchend',function(e){if(x===null)return;var dx=e.changedTouches[0].clientX-x;x=null;if(Math.abs(dx)>40){show(i+(dx<0?1:-1));go()}},{passive:true});
+c.addEventListener('mouseenter',function(){clearInterval(t)});c.addEventListener('mouseleave',go);go()})();
+</script>
 </body>
 </html>
