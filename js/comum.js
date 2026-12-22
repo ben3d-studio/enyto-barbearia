@@ -2,9 +2,40 @@
 (function () {
   const C = window.ENYTO || {};
   const E = window.EnytoApp = {};
+  /* com e sem www o navegador guarda logins separados: usa sempre um endereço só */
+  if (location.hostname.startsWith('www.')) location.replace(location.href.replace('//www.', '//'));
   E.cfg = C;
   E.demo = !(C.supabaseUrl && C.supabaseKey && window.supabase);
   E.sb = E.demo ? null : window.supabase.createClient(C.supabaseUrl, C.supabaseKey);
+
+  /* ---------- continuar logado ----------
+     O login fica no aparelho e uma cópia vai para o cookie do site (servidor.js).
+     Se o navegador apagar o que está no aparelho, a cópia entra de novo sozinha. */
+  const cofre = (method, token) => fetch('/sessao', { method, keepalive: true, headers: { 'Content-Type': 'application/json' }, body: token ? JSON.stringify({ token }) : undefined }).catch(() => null);
+  let copia = '';
+  if (E.sb) E.sb.auth.onAuthStateChange((ev, s) => {
+    if (ev === 'SIGNED_OUT') { copia = ''; cofre('DELETE'); }
+    else if (s && s.refresh_token !== copia) { copia = s.refresh_token; cofre('POST', copia); }
+  });
+  const semRede = e => !!e && (e.name === 'AuthRetryableFetchError' || !e.status || e.status >= 500 || e.status === 429) && e.name !== 'AuthSessionMissingError';
+  /* 'dentro' = logado, 'fora' = precisa entrar, 'rede' = sem internet agora, o login continua guardado */
+  E.sessao = async () => {
+    const { data, error } = await E.sb.auth.getSession();
+    if (data.session) return 'dentro';
+    if (semRede(error)) return 'rede';
+    const r = await cofre('GET');
+    if (!r) return 'rede';
+    const token = r.ok ? ((await r.json().catch(() => ({}))).token || '') : '';
+    if (!token) return 'fora';
+    const v = await E.sb.auth.refreshSession({ refresh_token: token });
+    if (v.data.session) return 'dentro';
+    if (semRede(v.error)) return 'rede';
+    cofre('DELETE');
+    return 'fora';
+  };
+  E.semRede = semRede;
+  /* sair só deste aparelho */
+  E.sair = () => E.sb.auth.signOut({ scope: 'local' });
 
   E.PLANOS = {
     corte: { nome: 'Plano Corte Mensal', valor: 'R$ 120', servico: 'Corte', limite: 4 },

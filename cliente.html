@@ -105,6 +105,12 @@
 <main>
   <p id="demoTag" class="hide" style="text-align:center;margin:0 0 18px"><span class="demo">Modo demonstração: os dados são de exemplo</span></p>
 
+  <!-- abrindo com o login guardado -->
+  <section class="auth hide" id="vAbre" style="text-align:center">
+    <p class="mute" id="mAbre" role="status">Abrindo sua área…</p>
+    <button class="btn hide" type="button" id="bAbre">Tentar de novo</button>
+  </section>
+
   <!-- entrar / cadastrar -->
   <section class="auth anim" id="vAuth">
     <h1>Área do cliente</h1>
@@ -162,7 +168,7 @@
 {
   const E = window.EnytoApp, F = E.fila, A = E.assinatura, $ = id => document.getElementById(id);
   let modo = 'entrar';
-  const show = v => ['vAuth','vNova','vPainel'].forEach(x => $(x).classList.toggle('hide', x !== v));
+  const show = v => ['vAbre','vAuth','vNova','vPainel'].forEach(x => $(x).classList.toggle('hide', x !== v));
   const aviso = (el, t, err) => { $(el).textContent = t; $(el).classList.toggle('err', !!err); };
   if (E.demo) $('demoTag').classList.remove('hide');
 
@@ -179,6 +185,16 @@
   $('tEntrar').onclick = () => setModo('entrar');
   $('tCad').onclick = () => setModo('cad');
 
+  /* ---------- continuar logado ---------- */
+  function semInternet() { $('mAbre').textContent = 'Não consegui abrir sua área agora. Confira a internet. Seu login continua guardado.'; $('bAbre').classList.remove('hide'); show('vAbre'); }
+  async function abrir() {
+    $('mAbre').textContent = 'Abrindo sua área…'; $('bAbre').classList.add('hide'); show('vAbre');
+    const s = await Promise.race([E.sessao().catch(() => 'rede'), new Promise(ok => setTimeout(ok, 12000, 'rede'))]);
+    if (s === 'dentro') return carregar().catch(semInternet);
+    s === 'rede' ? semInternet() : show('vAuth');
+  }
+  $('bAbre').onclick = () => location.reload();
+
   /* ---------- carregar dados do cliente ---------- */
   async function carregar() {
     let cli, usos;
@@ -186,10 +202,11 @@
       cli = E.demoDB.clientes[0];
       usos = E.demoDB.usos.filter(u => u.cliente_id === cli.id);
     } else {
-      const { data: { user } } = await E.sb.auth.getUser();
-      if (!user) return show('vAuth');
+      const { data: { user }, error: eu } = await E.sb.auth.getUser();
+      if (!user) return E.semRede(eu) ? semInternet() : show('vAuth');
       const r1 = await E.sb.from('clientes').select('*').eq('id', user.id).single();
       const r2 = await E.sb.from('usos').select('*').eq('cliente_id', user.id).order('data', { ascending: false }).limit(60);
+      if (r1.error && !r1.error.code) return semInternet();
       if (r1.error) { show('vAuth'); return aviso('mAuth', 'Não foi possível carregar seu cadastro. Tente entrar de novo.', true); }
       cli = r1.data; usos = r2.data || [];
     }
@@ -435,7 +452,7 @@
     carregar();
   });
 
-  $('sair').onclick = async () => { if (parar) { parar(); parar = null; } eraVez = null; statusEu = undefined; document.title = titulo; $('boxLista').innerHTML = ''; $('boxLista').dataset.h = ''; if (!E.demo) await E.sb.auth.signOut(); $('sair').classList.add('hide'); show('vAuth'); };
+  $('sair').onclick = async () => { if (parar) { parar(); parar = null; } eraVez = null; statusEu = undefined; document.title = titulo; $('boxLista').innerHTML = ''; $('boxLista').dataset.h = ''; if (!E.demo) await E.sair(); $('sair').classList.add('hide'); show('vAuth'); };
 
   /* links do site: #cadastro para quem é novo, #pagar para ir ao pagamento depois de entrar */
   if (['#cadastro', '#pagar'].includes(location.hash)) setModo('cad');
@@ -443,7 +460,7 @@
   if (E.demo) show('vAuth');
   else {
     E.sb.auth.onAuthStateChange(ev => { if (ev === 'PASSWORD_RECOVERY') show('vNova'); });
-    E.sb.auth.getSession().then(({ data }) => { if (data.session && !location.hash.includes('type=recovery')) carregar(); });
+    if (!location.hash.includes('type=recovery')) abrir();
   }
 }
 </script>

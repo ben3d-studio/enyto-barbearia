@@ -4,3 +4,5 @@ wrangler.jsonc
 supabase
 google-agenda
 LEIA-ME.md
+servidor.js
+.wrangler
