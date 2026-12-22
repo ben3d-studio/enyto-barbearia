@@ -164,8 +164,8 @@ main{max-width:1240px}
       <form class="ed" id="fData"><fieldset class="full fecha"><legend>Fechar datas</legend><span class="mute">Toque em uma data para fechar só ela, ou em várias para fechar todas com o mesmo motivo.</span><div id="fechaDias"></div></fieldset>
         <label>Outra data<input id="fechaOutra" type="date"></label>
         <label>Motivo<select name="situacao"><option value="folga">Não vou atender</option><option value="lotada">Lotou, sem mais gente</option></select></label>
-        <div class="full hide" id="fechaMsg"><label>Mensagem para o cliente (opcional)<input name="mensagem" maxlength="120" placeholder="Ex.: Fechado devido ao feriado" autocomplete="off"></label>
-        <div class="acts prontas"><button class="btn ghost sm" type="button" data-pronta="feriado">Fechado devido ao feriado</button><button class="btn ghost sm" type="button" data-pronta="datas">Não iremos abrir dia…</button></div></div>
+        <div class="full hide" id="fechaMsg"><label>Mensagem para o cliente (opcional)<input name="mensagem" maxlength="120" placeholder="Escreva ou toque em uma frase pronta" autocomplete="off"></label>
+        <div class="acts prontas" id="prontas"></div></div>
         <div class="acts full"><button class="btn sm" type="submit" id="bFecha" disabled>Fechar</button></div></form>
       <form class="ed" id="fDias"><label class="chk full"><input name="confirmar" type="checkbox"> Quem marcou outra noite confirma no dia que vem</label>
         <span class="mute full">Sem confirmar até as 20h, o lugar é liberado e a pessoa não é chamada. Desligado, todos ficam na fila sem confirmar.</span>
@@ -305,6 +305,21 @@ main{max-width:1240px}
   /* abre o WhatsApp do cliente com o lembrete pronto */
   const lembrar = c => F.telOk(c.telefone) ? `<a class="btn ghost sm" target="_blank" rel="noopener" href="https://wa.me/55${F.telNum(c.telefone)}?text=${encodeURIComponent(`Oi, ${c.nome.split(' ')[0]}! Você está na lista da Enyto Barbearia hoje. Confirma que vem até as 20h? ${new URL('cliente.html', location.href).href}`)}">Lembrar</a>` : '';
   /* fechar várias datas de uma vez: as próximas três semanas e as que ele acrescentar */
+  const FRASES = [
+    ['Feriado', 'Devido ao feriado, estaremos fechados.'],
+    ['Descanso', 'Pausa para descanso. Voltamos em breve!'],
+    ['Férias', 'Estamos de férias. Voltamos em breve!'],
+    ['Motivos pessoais', 'Fechado por motivos pessoais.'],
+    ['Motivos de saúde', 'Fechado por motivos de saúde.'],
+    ['Não iremos abrir dia…', '']   // vazio: a frase é montada com as datas
+  ];
+  const prontas = () => FRASES.map(([nome], i) => `<button class="btn ghost sm" type="button" data-pronta="${i}">${nome}</button>`).join('');
+  $('prontas').innerHTML = prontas();
+  const usarFrase = (e, dias) => {
+    const f = FRASES[e.target.dataset.pronta]; if (!f) return;
+    if (!f[1] && !dias.length) return toast('Marque as datas primeiro');
+    e.target.closest('form').mensagem.value = f[1] || `Não iremos abrir ${dias.length > 1 ? 'nos dias' : 'no dia'} ${F.junta(dias.map(F.dm))}`.slice(0, 120);
+  };
   let msgDia = null; const marcadas = new Set(), extras = new Set();
   function renderFecha() {
     const fechadas = agenda.noites.map(n => n.dia), prox = Array.from({ length: 21 }, (_, i) => F.soma(F.dia(), i)).filter(d => !['sáb', 'dom'].includes(F.semana(d)));
@@ -322,12 +337,8 @@ main{max-width:1240px}
     if (agenda.noites.some(n => n.dia === d)) toast(`${F.dm(d)} já está fechada`); else { extras.add(d); marcadas.add(d); renderFecha(); }
     e.target.value = '';
   });
-  $('fData').addEventListener('click', e => {
-    const t = e.target.dataset.pronta; if (!t) return;
-    const ds = [...marcadas].sort().map(F.dm);
-    if (t === 'datas' && !ds.length) return toast('Marque as datas primeiro');
-    $('fData').mensagem.value = t === 'feriado' ? 'Fechado devido ao feriado' : `Não iremos abrir ${ds.length > 1 ? 'nos dias' : 'no dia'} ${F.junta(ds)}`.slice(0, 120);
-  });
+  $('fData').addEventListener('click', e => usarFrase(e, [...marcadas].sort()));
+  $('dias').addEventListener('click', e => { const f = e.target.closest('form[data-msg]'); if (f) usarFrase(e, [f.dataset.msg]); });
   $('dias').addEventListener('submit', e => {
     e.preventDefault(); const d = e.target.dataset.msg, n = agenda.noites.find(x => x.dia === d), t = e.target.mensagem.value;
     mexer(e.target.querySelector('[type=submit]'), async () => { await F.fecharNoites([d], n.situacao, t); msgDia = null; }, () => t.trim() ? 'Mensagem salva' : 'Voltou ao aviso padrão');
@@ -344,7 +355,7 @@ main{max-width:1240px}
     const h = ds.length ? ds.map(d => {
       const l = porDia[d], n = agenda.noites.find(x => x.dia === d), b = (v, t) => `<button class="btn ghost sm" data-a="noite" data-d="${d}" data-s="${v}">${t}</button>`;
       return `<section><div class="cab"><div><h3>${F.semana(d)}, ${F.dm(d)}</h3><span class="mute">${l.length ? `${F.pessoas(F.gente(l))} na lista` : 'ninguém na lista'}${n ? ` · <b style="color:#ffd27a">${n.situacao === 'folga' ? 'você não atende' : 'lotada, fechada para novos'}</b>` : ''}</span></div><div class="acts">${n ? (agenda.mensagens ? b('msg', n.mensagem ? 'Editar mensagem' : 'Pôr mensagem') : '') + b('', 'Abrir de novo') : b('lotada', 'Lotou') + b('folga', 'Não vou atender')}</div></div>
-        ${n && msgDia === d ? `<form class="ed" data-msg="${d}"><label class="full">Mensagem para o cliente<input name="mensagem" id="msgTexto" maxlength="120" placeholder="Vazio mostra o aviso padrão" value="${E.esc(n.mensagem || '')}"></label><div class="acts full"><button class="btn sm" type="submit">Salvar</button><button class="btn ghost sm" type="button" data-a="msgFecha">Cancelar</button></div></form>` : n && n.mensagem ? `<p class="recado">“${E.esc(n.mensagem)}”</p>` : ''}
+        ${n && msgDia === d ? `<form class="ed" data-msg="${d}"><label class="full">Mensagem para o cliente<input name="mensagem" id="msgTexto" maxlength="120" placeholder="Vazio mostra o aviso padrão" value="${E.esc(n.mensagem || '')}"></label><div class="acts full">${prontas()}</div><div class="acts full"><button class="btn sm" type="submit">Salvar</button><button class="btn ghost sm" type="button" data-a="msgFecha">Cancelar</button></div></form>` : n && n.mensagem ? `<p class="recado">“${E.esc(n.mensagem)}”</p>` : ''}
         ${n && n.situacao === 'folga' && l.length ? '<p class="aviso2">Estes clientes já estavam na lista. O site mostra a eles que não vai dar; avise também no WhatsApp.</p>' : ''}
         ${l.length ? `<ol>${l.map((p, i) => { const c = dono(p); return `<li><span class="n">${i + 1}º</span><span class="nm">${E.esc(c.nome)}${F.club(c) ? F.COROA : ''}<small>${E.esc(detalhe(c, p))}${c.telefone ? ' · ' + E.esc(c.telefone) : ''}</small></span><button class="btn ghost sm" data-a="tirarNoite" data-n="${E.esc(p.id)}" aria-label="Tirar ${E.esc(c.nome)}">Tirar</button></li>`; }).join('')}</ol>` : ''}</section>`;
     }).join('') : '<p class="mute">Quando um cliente escolher outra noite, ele aparece aqui.</p>';
