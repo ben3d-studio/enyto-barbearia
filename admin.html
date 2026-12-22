@@ -492,10 +492,10 @@ main{max-width:1240px}
     if (error) return aviso(/Invalid login/i.test(error.message) ? 'E-mail ou senha incorretos.' : error.message, true);
     aviso(''); entrarPainel();
   });
-  $('sair').onclick = async () => { if (parar) { parar(); parar = null; } if (!E.demo) await E.sb.auth.signOut(); $('sair').classList.add('hide'); show('vAuth'); };
+  $('sair').onclick = async () => { if (parar) { parar(); parar = null; } if (!E.demo) await E.sair(); $('sair').classList.add('hide'); show('vAuth'); };
 
   if (E.demo) entrarPainel();
-  else E.sb.auth.getSession().then(({ data }) => { if (data.session) entrarPainel(); });
+  else E.sessao().then(s => { if (s === 'dentro') entrarPainel(); else if (s === 'rede') aviso('Sem internet agora. Abra de novo quando voltar: seu login continua guardado.', true); });
 }
 </script>
 </body>

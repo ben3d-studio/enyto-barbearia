@@ -18,7 +18,7 @@
   A.FAQ = [
     ['Quantas vezes posso usar?', 'São 4 atendimentos por ciclo, no máximo 1 por dia. Use nas semanas que quiser. No Plano Combo, corte + barba conta como 1 uso.'],
     ['Se sobrar, passa para o outro mês?', 'Não. O que não for usado até o fim do ciclo não acumula nem vira dinheiro.'],
-    ['Quando renova?', 'Todo mês, no mesmo dia em que você assinou. Exemplo: assinou em 08/10, o ciclo vai até 07/11 e renova em 08/11.'],
+    ['Quando renova?', 'Todo mês, no mesmo dia em que você assinou. Exemplo: assinou no dia 10, renova todo dia 10, e tem até o dia 15 para pagar. Depois do dia 15, o plano fica suspenso até o pagamento, e a próxima renovação continua no dia 10.'],
     ['E se eu atrasar o pagamento?', 'Você tem 5 dias corridos com uso normal. Depois, o plano fica suspenso até o pagamento ser confirmado. A data de renovação continua a mesma.'],
     ['Tenho horário marcado?', 'Não. O atendimento é pela fila da noite, e o assinante entra na frente dos avulsos que estão esperando.'],
     ['Entrei na fila e não vou poder ir. Perco um uso?', 'Não. Saia da fila pelo site. O uso só é descontado quando o atendimento acontece.'],
