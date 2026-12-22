@@ -14,6 +14,7 @@
 | `supabase/fidelidade.sql` | Acrescenta o cartão fidelidade ao banco (rodar por último, depois do `clientes.sql`) |
 | `supabase/assinatura.sql` | Vencimento, atraso e aceite do regulamento do Enyto Club (rodar depois do `fidelidade.sql`) |
 | `supabase/datas.sql` | O cliente escolhe a noite, e o barbeiro fecha datas |
+| `supabase/avisos.sql` | Mensagem opcional nas noites fechadas (rodar depois do `datas.sql`) |
 | `supabase/ficha.sql` | Ficha do cliente: valor das visitas, desativar e excluir cadastro |
 | `supabase/senha.sql` | Senha provisória para o cliente que esqueceu (rodar por último) |
 | `regulamento.html` | Regulamento do Enyto Club. Se mudar o texto, mude também `VERSAO` em `js/assinatura.js` |
@@ -26,7 +27,7 @@ Enquanto o `config.js` estiver sem as chaves do Supabase, a área do cliente e o
 ## 1. Banco de dados (Supabase, plano gratuito)
 
 1. Crie uma conta em supabase.com com o e-mail da barbearia e clique em **New project**. Escolha a região **South America (São Paulo)** e guarde a senha do banco.
-2. Abra **SQL Editor**, cole todo o conteúdo de `supabase/banco.sql` e clique em **Run**. Depois faça o mesmo com `supabase/fila.sql`, `supabase/clientes.sql`, `supabase/fidelidade.sql`, `supabase/assinatura.sql`, `supabase/datas.sql`, `supabase/ficha.sql` e, por último, `supabase/senha.sql`.
+2. Abra **SQL Editor**, cole todo o conteúdo de `supabase/banco.sql` e clique em **Run**. Depois faça o mesmo com `supabase/fila.sql`, `supabase/clientes.sql`, `supabase/fidelidade.sql`, `supabase/assinatura.sql`, `supabase/datas.sql`, `supabase/avisos.sql`, `supabase/ficha.sql` e, por último, `supabase/senha.sql`.
 3. Vá em **Project Settings → API** e copie:
    - **Project URL** → cole em `supabaseUrl` no `js/config.js`
    - **anon public** → cole em `supabaseKey` no `js/config.js`
@@ -76,7 +77,7 @@ O link do painel (`admin.html`) aparece dentro de cada evento.
 ## Como funciona no dia a dia
 
 - **Cliente com cadastro:** de segunda a sexta, entra em `cliente.html`, escolhe o serviço e toca em **Entrar na fila**. Recebe um bilhete com a senha do dia (não muda se a ordem mudar) e vê quantos estão na frente e a espera, tudo ao vivo. A tela fica verde quando chega a vez.
-- **Outra noite:** o cliente escolhe a data (segunda a sexta, até 15 dias antes) e já recebe a senha. Marca uma noite por vez, além da fila do dia. No dia, ele confirma que vem até as 20h; sem confirmar, o lugar é liberado e ele não é chamado. Em **Próximas noites**, no painel, você vê quem está em cada data, marca **Lotou** ou **Não vou atender** e muda a antecedência ou desliga a confirmação.
+- **Outra noite:** o cliente escolhe a data (segunda a sexta, até 15 dias antes) e já recebe a senha. Marca uma noite por vez, além da fila do dia. No dia, ele confirma que vem até as 20h; sem confirmar, o lugar é liberado e ele não é chamado. Em **Próximas noites**, no painel, você vê quem está em cada data, marca **Lotou** ou **Não vou atender** e muda a antecedência ou desliga a confirmação. Em **Fechar datas**, marque várias de uma vez e, se quiser, escreva uma mensagem (ex.: "Fechado devido ao feriado"): ela aparece para o cliente e, nos 7 dias antes, no topo do site. Dá para mudar depois em **Editar mensagem**.
 - **Cliente sem cadastro:** manda pelo WhatsApp ou chega na hora. No painel, escreva o nome em **Chegou sem cadastro** e toque em **Colocar na fila**.
 - **Você:** toque em **Chamar agora** para começar e, a cada corte, em **Finalizar e chamar o próximo**. Se o cliente tem plano que cobre o serviço, já desconta dos 4 do mês; se não, registra como avulso. **Não apareceu** pula a pessoa, **Subir** e **Descer** mudam a ordem e **Fechar a fila** para de receber gente só naquele dia.
 - **Pagamentos:** o cliente paga dentro da área dele. Quem toca em pagar aparece no painel em **Pagamentos para conferir**. Confira na InfinitePay e toque em **Recebi** (dá para usar uma data anterior). Se for plano, ele já fica ativo.
