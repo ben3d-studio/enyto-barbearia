@@ -13,7 +13,7 @@ create table if not exists public.gestao_config (
   id int primary key default 1 check (id = 1),
   margem numeric(5,1) not null default 80 check (margem between 0 and 500),        -- ganho sobre o custo do produto, em %
   desconto numeric(4,1) not null default 10 check (desconto between 0 and 90),     -- desconto do assinante, em %
-  taxa numeric(4,1) not null default 5 check (taxa between 0 and 30),              -- maquininha ou link, em %
+  taxa numeric(4,1) not null default 0 check (taxa between 0 and 30),              -- maquininha ou link, em %. 0 = repassa ao cliente
   valor_hora numeric(8,2) not null default 80 check (valor_hora between 0 and 2000) -- corte de R$ 40 em 30 min = R$ 80 a hora
 );
 insert into public.gestao_config (id) values (1) on conflict do nothing;

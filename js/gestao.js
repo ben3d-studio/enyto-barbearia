@@ -14,7 +14,7 @@
 
   /* ---------- as contas da sugestão ----------
      A lei não fixa porcentagem máxima. O teto de verdade é o preço de quem vende o mesmo por perto, por isso ele entra na conta. */
-  const PADRAO = { margem: 80, desconto: 10, taxa: 5, valor_hora: 80 };
+  const PADRAO = { margem: 80, desconto: 10, taxa: 0, valor_hora: 80 };
   const CLUB = 0.75;                              // no plano o corte sai a R$ 30 em vez de R$ 40: a hora do assinante vale 75%
   const liquido = c => 1 - c.taxa / 100;          // o que sobra depois da maquininha
   const doClub = (cliente, chao, c) => Math.min(cliente, Math.max(Math.round(cliente * (1 - c.desconto / 100)), cima(chao)));
@@ -185,7 +185,7 @@
       <div class="top gsub"><h2>Procedimentos químicos</h2><div class="acts">${bt('form', 'Novo procedimento', produtos.length ? '' : 'ghost ', 'data-t="proc"')}</div></div>
       <div class="lista">${pv.length ? pv.map(cartaoProc).join('') : '<p class="vazio">Relaxamento, progressiva, luzes, platinado… Diga o que gasta e quanto tempo leva, e eu sugiro o preço.</p>'}</div>
       <details class="boxfid gsub"><summary>Como eu calculo a sugestão</summary><p class="mute">A lei não fixa uma porcentagem máxima de lucro. O que o Código de Defesa do Consumidor proíbe é exigir vantagem manifestamente excessiva e subir o preço sem justa causa (artigo 39, V e X). Por isso comparo com o que cobram por perto. Deixe o preço à vista antes de fazer o serviço.</p>
-        <form class="ed" data-form="cfg">${campo('margem', 'Ganho sobre o produto (%)', br(cfg.margem), 'inputmode="decimal" required')}${campo('desconto', 'Desconto do assinante (%)', br(cfg.desconto), 'inputmode="decimal" required')}${campo('taxa', 'Taxa da maquininha (%)', br(cfg.taxa), 'inputmode="decimal" required', 'Confira a sua na InfinitePay.')}${din('valor_hora', 'Sua hora na cadeira (R$)', cfg.valor_hora, 'required', 'Corte de R$ 40 em 30 min = R$ 80.')}
+        <form class="ed" data-form="cfg">${campo('margem', 'Ganho sobre o produto (%)', br(cfg.margem), 'inputmode="decimal" required')}${campo('desconto', 'Desconto do assinante (%)', br(cfg.desconto), 'inputmode="decimal" required')}${campo('taxa', 'Taxa da maquininha (%)', br(cfg.taxa), 'inputmode="decimal" required', 'Deixe 0 se você repassa a taxa ao cliente.')}${din('valor_hora', 'Sua hora na cadeira (R$)', cfg.valor_hora, 'required', 'Corte de R$ 40 em 30 min = R$ 80.')}
         <div class="acts full"><button class="btn sm" type="submit">Salvar</button></div></form></details>
       ${movs.length ? `<details class="boxfid"><summary>Últimos registros</summary><ol class="fhis">${movs.map(m => { const p = achar(produtos, m.produto_id) || achar(procs, m.procedimento_id) || {}; return `<li><time>${E.fmtData(m.dia)}</time><span>${TIPO[m.tipo]} ${m.produto_id ? qtd(Math.abs(m.quantidade)) + ' ' : ''}${esc(p.nome || '')}<small>${esc(m.nota || '')}${m.valor ? `${m.nota ? ' · ' : ''}${R(m.valor)}` : ''}</small></span>${desfazer('estoque', m.id)}</li>`; }).join('')}</ol></details>` : ''}
       ${fora.length ? `<details class="boxfid"><summary>Fora da lista: ${fora.length}</summary><ol class="fhis">${fora.map(([k, x]) => `<li><span>${esc(x.nome)}</span>${bt('voltar', 'Pôr de volta', 'ghost ', `data-k="${k}"`)}</li>`).join('')}</ol></details>` : ''}`;
@@ -228,7 +228,7 @@
       ${grafico(fin.meses)}
       <div class="fcol">${porCategoria('entrada', 'De onde veio')}${porCategoria('saida', 'Para onde foi')}</div>
       <section class="fbox"><h2>Tudo de ${nomeMes(mes)}</h2>${l.length ? `<ol class="fhis">${l.map(m => `<li class="${m.tipo === 'entrada' ? 'pg' : ''}"><time>${E.fmtData(m.dia).slice(0, 5)}</time><span>${esc(m.descricao)}<small>${esc(m.categoria)}</small></span><b>${m.tipo === 'entrada' ? '+' : '−'} ${R(m.valor)}</b>${m.origem === 'mao' || m.origem === 'estoque' ? desfazer(m.origem, m.ref) : ''}</li>`).join('')}</ol>${fin.mov.length > l.length ? bt('tudo', `Ver todos os ${fin.mov.length}`) : ''}` : '<p class="mute">Nada neste mês.</p>'}
-        <small class="mute">A mensalidade só entra depois que você toca em <b>Recebi</b>. Os valores são os cheios: lance a taxa da maquininha em Saída.</small></section>`;
+        <small class="mute">A mensalidade só entra depois que você toca em <b>Recebi</b>. Se você absorver a taxa da maquininha em alguma venda, lance em Saída.</small></section>`;
   }
 
   /* ---------- ligar tudo ---------- */
@@ -376,8 +376,8 @@
     const P = (id, nome, quantidade, custo, preco, pa, x = {}) => ({ id, nome, vende: true, foto: null, quantidade, minimo: 2, custo, preco, preco_assinante: pa, preco_mercado: null, custo_no_preco: custo, ativo: true, ...x });
     const d = {
       cfg: { ...PADRAO }, seq: 100, lancs: [],
-      produtos: [P(1, 'Pomada modeladora', 8, 20, 38, 34, { foto: 'd1', preco_mercado: 40 }), P(2, 'Óleo para barba', 2, 18, 18, 16, { foto: 'd2' }), P(3, 'Creme relaxante', 0.7, 60, null, null, { vende: false, foto: 'd3', minimo: 0.5 }), P(4, 'Pó descolorante', 1, 45, null, null, { vende: false, minimo: 0.5 })],
-      procs: [{ id: 1, nome: 'Relaxamento', minutos: 45, outros: 2, preco: 75, preco_assinante: 68, preco_mercado: null, ativo: true, itens: [{ produto_id: 3, rende: 10 }] }, { id: 2, nome: 'Platinado', minutos: 120, outros: 5, preco: 120, preco_assinante: 110, preco_mercado: null, ativo: true, itens: [{ produto_id: 4, rende: 4 }] }],
+      produtos: [P(1, 'Pomada modeladora', 8, 20, 36, 32, { foto: 'd1', preco_mercado: 40 }), P(2, 'Óleo para barba', 2, 18, 18, 16, { foto: 'd2' }), P(3, 'Creme relaxante', 0.7, 60, null, null, { vende: false, foto: 'd3', minimo: 0.5 }), P(4, 'Pó descolorante', 1, 45, null, null, { vende: false, minimo: 0.5 })],
+      procs: [{ id: 1, nome: 'Relaxamento', minutos: 45, outros: 2, preco: 70, preco_assinante: 63, preco_mercado: null, ativo: true, itens: [{ produto_id: 3, rende: 10 }] }, { id: 2, nome: 'Platinado', minutos: 120, outros: 5, preco: 120, preco_assinante: 110, preco_mercado: null, ativo: true, itens: [{ produto_id: 4, rende: 4 }] }],
       movs: []
     };
     const mov = m => { const n = { id: ++d.seq, quantidade: 0, valor: 0, custo: 0, ...m }; d.movs.unshift(n); return n; };
@@ -423,9 +423,9 @@
     /* seis meses de exemplo */
     mov({ tipo: 'compra', produto_id: 1, quantidade: 10, valor: 200, custo: 200, dia: dia(16) });
     mov({ tipo: 'compra', produto_id: 2, quantidade: 4, valor: 72, custo: 72, dia: dia(48) });
-    mov({ tipo: 'venda', produto_id: 1, quantidade: -2, valor: 72, custo: 40, dia: dia(6), cliente_id: 'd1' });
+    mov({ tipo: 'venda', produto_id: 1, quantidade: -2, valor: 64, custo: 40, dia: dia(6), cliente_id: 'd1' });
     mov({ tipo: 'venda', produto_id: 2, quantidade: -2, valor: 36, custo: 36, dia: dia(35) });
-    mov({ tipo: 'procedimento', procedimento_id: 1, valor: 75, custo: 8, dia: dia(4), cliente_id: 'd4', usos: [] });
+    mov({ tipo: 'procedimento', procedimento_id: 1, valor: 70, custo: 8, dia: dia(4), cliente_id: 'd4', usos: [] });
     [[1, 'saida', 'Retirada para mim', 'Retirada da semana', 60], [30, 'saida', 'Equipamento', 'Máquina de acabamento', 180], [45, 'entrada', 'Serviço', 'Cortes da semana', 240], [75, 'entrada', 'Serviço', 'Cortes da semana', 200], [78, 'saida', 'Material', 'Lâminas e capas', 90], [106, 'entrada', 'Serviço', 'Cortes da semana', 160], [135, 'entrada', 'Serviço', 'Cortes da semana', 200], [137, 'saida', 'Contas da barbearia', 'Luz', 80], [165, 'entrada', 'Serviço', 'Cortes da semana', 120]]
       .forEach(([n, tipo, categoria, descricao, valor]) => d.lanc({ tipo, categoria, descricao, valor, dia: dia(n) }));
     return d;
