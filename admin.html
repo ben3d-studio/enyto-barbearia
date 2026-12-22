@@ -82,6 +82,34 @@ main{max-width:1240px}
 #dias .n{font:900 20px Montserrat,sans-serif;color:var(--g);flex:none}
 #dias .nm{flex:1 1 150px;font-weight:600}
 #dias .nm small{display:block;font-weight:400;color:var(--mute);font-size:14px}
+#ficha{display:grid;gap:18px;justify-items:start}
+#ficha>*{width:100%}#ficha>.btn{width:auto}#ficha .kpis{margin:0}
+.fch{display:flex;gap:14px;align-items:start;justify-content:space-between}
+.fch h1{font-size:clamp(28px,5vw,40px);font-weight:900;font-style:italic;overflow-wrap:anywhere}
+.fch .mute{overflow-wrap:anywhere}.fch a{color:var(--g)}
+#ficha .kpis b{font-size:28px}
+@media(max-width:620px){#ficha .kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}#ficha .kpis div{padding:14px}#ficha .kpis b{font-size:23px}}
+.fnota,#ficha .aviso2{margin:0;font-size:14px}
+.fcol{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px}
+.fbox{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px 20px;display:grid;gap:12px;align-content:start;justify-items:start}
+.fbox>*{width:100%}.fbox>.btn{width:auto}.fbox h2{font-size:18px;font-weight:800}.fbox p{margin:0}
+.fbox .ed,.fbox .conf{border:0;padding:0}
+.fbox ul,.fbox ol{list-style:none;margin:0;padding:0}
+.fval li{display:flex;justify-content:space-between;gap:12px;padding:6px 0}.fval b{white-space:nowrap}
+.fval .t{border-top:1px solid var(--line);margin-top:4px;padding-top:10px}.fval .t b{color:var(--g);font-size:20px}
+.fmes{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;text-align:center}
+.fmes li{background:#0a0f0c;border:1px solid var(--line);border-radius:12px;padding:8px 2px;color:var(--mute)}
+.fmes b{display:block;font:800 20px Montserrat,sans-serif}.fmes span{font-size:13px}
+.fmes .on{border-color:#2a5a3e}.fmes .on b{color:var(--g)}
+.fcar b{font:900 30px/1 Montserrat,sans-serif;color:var(--g)}
+.fhis li{display:flex;gap:8px 14px;align-items:baseline;padding:10px 0;border-top:1px solid var(--line)}
+.fhis li:first-child{border:0}
+.fhis time{min-width:84px;color:var(--mute);font-size:14px;flex:none}.fhis span{flex:1;min-width:0;overflow-wrap:anywhere}.fhis b{white-space:nowrap}
+.fhis small{display:block;color:var(--mute)}.fhis .pg b{color:var(--g)}
+.fsenha{font:800 30px/1.2 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em;color:var(--g);user-select:all}
+.btn.perigo{background:#b3261e;color:#fff}
+.cli h3 button{all:unset;cursor:pointer;text-decoration:underline;text-decoration-color:#2a5a3e;text-underline-offset:4px}
+.cli h3 button:focus-visible{outline:2px solid var(--g);outline-offset:3px}
 .vazio{grid-column:1/-1;text-align:center;color:var(--mute);padding:40px 0}
 </style>
 </head>
@@ -104,6 +132,8 @@ main{max-width:1240px}
   </section>
 
   <section class="hide" id="vPainel">
+    <div id="ficha" class="hide"></div>
+    <div id="geral">
     <div class="top anim"><h1>Enyto Club</h1><span class="mute" id="hoje"></span></div>
     <div class="noite anim">
       <div id="noite"></div>
@@ -145,9 +175,11 @@ main{max-width:1240px}
         <button type="button" role="tab" data-f="todos" aria-selected="true">Todos</button>
         <button type="button" role="tab" data-f="assin" aria-selected="false">Assinantes</button>
         <button type="button" role="tab" data-f="avulso" aria-selected="false">Avulsos</button>
+        <button type="button" role="tab" data-f="off" aria-selected="false" class="hide" id="fOff">Desativados</button>
       </div>
     </div>
     <div class="lista" id="lista"></div>
+    </div>
   </section>
 </main>
 <div class="toast" id="toast" role="status"></div>
@@ -158,9 +190,10 @@ main{max-width:1240px}
 <script src="js/fila.js"></script>
 <script src="js/fidelidade.js"></script>
 <script src="js/assinatura.js"></script>
+<script src="js/ficha.js"></script>
 <script>
 {
-  const E = window.EnytoApp, F = E.fila, L = E.fidelidade, A = E.assinatura, $ = id => document.getElementById(id);
+  const E = window.EnytoApp, F = E.fila, L = E.fidelidade, A = E.assinatura, K = E.ficha, $ = id => document.getElementById(id);
   let clientes = [], usos = [], lista = [], config = null, combinados = null, emails = null, pagos = null, aceites = null, agenda = null, filtro = 'todos', aberto = null, meuId = null, fid = { cfg: null, carimbos: [] };
   const show = v => ['vAuth','vPainel'].forEach(x => $(x).classList.toggle('hide', x !== v));
   const aviso = (t, err) => { $('mAuth').textContent = t; $('mAuth').classList.toggle('err', !!err); };
@@ -192,6 +225,26 @@ main{max-width:1240px}
     if (!tudo) { try { pagos = await F.pagamentos(); } catch (e) { /* fica com os que já tinha */ } }
     tudo ? render() : (renderNoite(), renderDias(), renderPag());
   }
+
+  /* ---------- ficha do cliente: #cliente=id, para o botão voltar do celular funcionar ---------- */
+  let ficha = null;
+  const naFicha = () => (location.hash.match(/^#cliente=(.+)$/) || [])[1] || null;
+  function renderFicha() {
+    const c = ficha && clientes.find(x => x.id === ficha.id);
+    if (!c) return;
+    $('ficha').innerHTML = K.html({ ...ficha, c, fid, email: emails && emails[c.id], editor: editorDados(c), chip: chip(c) });
+  }
+  async function abrirFicha() {
+    const id = naFicha(), c = id && clientes.find(x => x.id === id), era = ficha;
+    $('ficha').classList.toggle('hide', !c); $('geral').classList.toggle('hide', !!c);
+    if (!c) { ficha = null; $('ficha').innerHTML = ''; if (era) { const el = $('c-' + era.id); if (el) el.scrollIntoView({ block: 'center' }); } return; }
+    if (!era || era.id !== id) { ficha = { id }; renderFicha(); scrollTo(0, 0); }
+    const f = ficha;
+    try { f.dados = await K.carregar(id); f.erro = ''; } catch (e) { f.erro = e.message; }
+    if (ficha === f) renderFicha();
+  }
+  addEventListener('hashchange', () => { if (!$('vPainel').classList.contains('hide')) abrirFicha(); });
+  const fechaFicha = () => { history.replaceState(null, '', location.pathname + location.search); abrirFicha(); };
 
   const info = c => {
     const P = c.ativo && c.plano && c.inicio ? E.PLANOS[c.plano] : null;
@@ -295,6 +348,8 @@ main{max-width:1240px}
 
   function render() {
     renderNoite(); renderDias(); renderPag(); renderFid();
+    const off = clientes.filter(c => c.desativado_em).length;
+    $('fOff').classList.toggle('hide', !off && filtro !== 'off');
     const ativos = clientes.filter(c => c.ativo && c.plano);
     const receita = ativos.reduce((s, c) => s + (c.plano === 'combo' ? 150 : 120), 0);
     const hojeISO = E.hojeISO();
@@ -303,24 +358,30 @@ main{max-width:1240px}
       [ativos.length, 'assinantes ativos'],
       ['R$ ' + receita.toLocaleString('pt-BR'), 'em assinaturas por mês'],
       [hoje, 'atendimentos registrados hoje'],
-      [clientes.length - ativos.length, 'clientes avulsos']
+      [clientes.length - ativos.length - off, 'clientes avulsos']
     ].map(([v, t]) => `<div><b>${E.esc(v)}</b><span>${t}</span></div>`).join('');
 
     const q = $('busca').value.trim().toLowerCase();
     const achados = clientes
       .filter(c => c.id !== meuId || E.demo)
-      .filter(c => filtro === 'todos' || (filtro === 'assin') === !!(c.ativo && c.plano))
+      .filter(c => !!c.desativado_em === (filtro === 'off'))
+      .filter(c => filtro === 'todos' || filtro === 'off' || (filtro === 'assin') === !!(c.ativo && c.plano))
       .filter(c => !q || (c.nome + ' ' + c.telefone).toLowerCase().includes(q) || c.telefone.replace(/\D/g, '').includes(q.replace(/\D/g, '') || '§'));
 
     $('lista').innerHTML = achados.length ? achados.map(card).join('') : '<p class="vazio">Nenhum cliente encontrado.</p>';
   }
 
+  const chip = c => {
+    const { P, usados } = info(c), cheio = P && usados >= P.limite;
+    return `<span class="chip ${P ? (F.situacao(c) !== 'ok' || cheio ? 'full' : 'on') : ''}">${F.situacao(c) === 'pausada' ? 'Pausada' : P ? (susp(c) ? 'Em atraso' : F.situacao(c) === 'aberta' ? 'Vencida' : cheio ? 'Plano completo' : P.nome.replace('Plano ', '')) : 'Avulso'}</span>`;
+  };
   function card(c) {
+    if (c.desativado_em) return `<article class="cli" id="c-${E.esc(c.id)}"><header><div><h3>${E.esc(c.nome || 'Sem nome')}</h3><div class="tel">${E.esc(c.telefone || 'sem telefone')}</div></div><span class="chip full">Desativado</span></header><div class="acts"><button class="btn sm" data-a="ficha" data-id="${E.esc(c.id)}">Ver ficha</button></div></article>`;
     const { P, meus, ci, usados } = info(c);
     const lim = P ? P.limite : 0, cheio = P && usados >= lim;
     const ult = meus[0];
-    let h = `<article class="cli" id="c-${E.esc(c.id)}"><header><div><h3>${E.esc(c.nome || 'Sem nome')}${F.club(c) ? F.COROA : ''}</h3><div class="tel">${E.esc(c.telefone || 'sem telefone')}${c.nascimento ? ` · faz aniversário em ${c.nascimento.slice(8, 10)}/${c.nascimento.slice(5, 7)}` : ''}</div></div>
-      <span class="chip ${P ? (F.situacao(c) !== 'ok' || cheio ? 'full' : 'on') : ''}">${F.situacao(c) === 'pausada' ? 'Pausada' : P ? (susp(c) ? 'Em atraso' : F.situacao(c) === 'aberta' ? 'Vencida' : cheio ? 'Plano completo' : P.nome.replace('Plano ', '')) : 'Avulso'}</span></header>`;
+    let h = `<article class="cli" id="c-${E.esc(c.id)}"><header><div><h3><button type="button" data-a="ficha" data-id="${E.esc(c.id)}">${E.esc(c.nome || 'Sem nome')}</button>${F.club(c) ? F.COROA : ''}</h3><div class="tel">${E.esc(c.telefone || 'sem telefone')}${c.nascimento ? ` · faz aniversário em ${c.nascimento.slice(8, 10)}/${c.nascimento.slice(5, 7)}` : ''}</div></div>
+      ${chip(c)}</header>`;
     if (P) h += `<div class="uso"><b>${usados}<small>/${lim}</small></b><div class="dots">${Array.from({ length: lim }, (_, i) => `<i class="${i < usados ? 'u' : ''}"></i>`).join('')}</div></div>
       <div class="ren">Ciclo de ${E.fmtData(ci.de)} · renova em ${E.fmtData(ci.ate)}</div>
       <div class="ren">Desde ${E.fmtData(c.inicio)}${c.pago_ate ? ` · ${F.situacao(c) === 'ok' ? `pago até ${E.fmtData(F.soma(c.pago_ate, -1))}` : `venceu em ${E.fmtData(c.pago_ate)}`}` : 'pago_ate' in c ? ' · pagamento sem controle: abra <b>Plano</b> e salve' : ''}${!aceites ? '' : A.aceitou(aceites, c.id, c.plano) ? ` · regulamento aceito em ${E.fmtData(A.aceitou(aceites, c.id, c.plano).criado_em)}` : ' · ainda não aceitou o regulamento'}</div>`;
@@ -334,11 +395,11 @@ main{max-width:1240px}
     h += `<button class="btn ${P ? 'ghost ' : ''}sm" data-a="avulso" data-id="${E.esc(c.id)}">Avulso</button>`;
     h += `<button class="btn ghost sm" data-a="editar" data-id="${E.esc(c.id)}">${P ? 'Plano' : 'Ativar plano'}</button>`;
     if (!lista.some(p => p.cliente_id === c.id && (p.status === 'confirmado' || p.status === 'atendido'))) h += `<button class="btn ghost sm" data-a="porLista" data-id="${E.esc(c.id)}">Pôr na fila de hoje</button>`;
-    h += `<button class="btn ghost sm" data-a="dados" data-id="${E.esc(c.id)}">Editar dados</button>`;
+    h += `<button class="btn ghost sm" data-a="ficha" data-id="${E.esc(c.id)}">Ver ficha</button>`;
     if (combinados) h += `<button class="btn ghost sm" data-a="acordo" data-id="${E.esc(c.id)}">${k ? 'Editar combinado' : 'Preço combinado'}</button>`;
     if (ult) h += `<button class="btn ghost sm" data-a="desfazer" data-id="${E.esc(c.id)}" title="Apaga o último registro">Desfazer último</button>`;
     h += `</div>`;
-    if (aberto && aberto.id === c.id && aberto.tipo !== 'fim') h += aberto.tipo === 'editar' ? editor(c) : aberto.tipo === 'repete' ? repete(c) : aberto.tipo === 'acordo' ? editorAcordo(c) : aberto.tipo === 'dados' ? editorDados(c) : aberto.tipo === 'porLista' ? escolhaFila(c) : escolhaAvulso(c);
+    if (aberto && aberto.id === c.id && aberto.tipo !== 'fim') h += aberto.tipo === 'editar' ? editor(c) : aberto.tipo === 'repete' ? repete(c) : aberto.tipo === 'acordo' ? editorAcordo(c) : aberto.tipo === 'porLista' ? escolhaFila(c) : escolhaAvulso(c);
     return h + `</article>`;
   }
 
@@ -358,14 +419,14 @@ main{max-width:1240px}
       <button class="btn sm" data-a="regAvulso" data-s="Corte + barba" data-id="${E.esc(c.id)}">Corte + barba · R$ 50</button>
       <button class="btn ghost sm" data-a="fechar">Cancelar</button></div></div>`;
 
-  const editorDados = c => {
+  const editorDados = c => {   // fica dentro da ficha
     const email = emails && emails[c.id];
     return `<form class="ed" data-dados="${E.esc(c.id)}">
       <label class="full">Nome<input name="nome" maxlength="80" required value="${E.esc(c.nome)}"></label>
       <label class="full">WhatsApp<input name="telefone" type="tel" inputmode="tel" maxlength="30" placeholder="(81) 91234-5678" value="${E.esc(c.telefone)}"></label>
       ${'nascimento' in c ? `<label class="full">Data de nascimento<input name="nascimento" type="date" min="1900-01-01" max="${E.hojeISO()}" value="${E.esc(c.nascimento || '')}"></label>` : ''}
       ${email ? `<span class="mute full" style="overflow-wrap:anywhere">Entra com o e-mail <b style="color:var(--ink)">${E.esc(email)}</b></span>` : ''}
-      <div class="acts full"><button class="btn sm" type="submit">Salvar</button>${email ? `<button class="btn ghost sm" type="button" data-a="senha" data-id="${E.esc(c.id)}">Enviar link de nova senha</button>` : ''}<button class="btn ghost sm" type="button" data-a="fechar">Cancelar</button></div>
+      <div class="acts full"><button class="btn sm" type="submit">Salvar</button></div>
     </form>`;
   };
   const editorAcordo = c => {
@@ -388,7 +449,7 @@ main{max-width:1240px}
   /* ---------- ações ---------- */
   async function mexer(b, fn, msg) {
     b.disabled = true;
-    try { await fn(); aberto = null; await carregar(); toast(msg()); }
+    try { await fn(); aberto = null; await carregar(); toast(msg()); if (ficha) await abrirFicha(); }
     catch (e) { b.disabled = false; toast('Erro: ' + e.message); }
   }
   const chamado = () => { const p = F.naCadeira(lista); return p ? `${dono(p).nome.split(' ')[0]} foi para a cadeira` : 'Fila vazia'; };
@@ -414,6 +475,12 @@ main{max-width:1240px}
     const b = e.target.closest('button[data-a]'); if (!b) return;
     const a = b.dataset.a, c = clientes.find(x => x.id === b.dataset.id);
     if (a === 'fechar') { aberto = null; return render(); }
+    if (a === 'ficha') { location.hash = 'cliente=' + c.id; return; }
+    if (a === 'voltarLista') return fechaFicha();
+    if (a === 'fichaTudo') { ficha.tudo = true; return renderFicha(); }
+    if (a === 'excluir' || a === 'desativar' || a === 'senha' || a === 'fichaNao') { ficha.confirma = a === 'fichaNao' ? null : a; return renderFicha(); }
+    if (a === 'desativarSim' || a === 'reativar') { const sim = a !== 'reativar'; return mexer(b, async () => { await K.desativar(c, sim); ficha.confirma = null; }, () => sim ? 'Cadastro desativado' : 'Cadastro reativado'); }
+    if (a === 'excluirSim') return mexer(b, async () => { await K.excluir(c); fechaFicha(); }, () => `Cadastro de ${c.nome || 'sem nome'} excluído`);
     const p = b.dataset.p ? lista.find(x => String(x.id) === b.dataset.p) : F.naCadeira(lista);
     if (a === 'chamar') return mexer(b, F.chamar, chamado);
     if (a === 'noite') { const s = b.dataset.s; return mexer(b, () => F.fecharNoite(b.dataset.d, s || null), () => `${F.dm(b.dataset.d)}: ${s === 'folga' ? 'você não atende' : s ? 'fechada para novos' : 'aberta'}`); }
@@ -421,7 +488,9 @@ main{max-width:1240px}
     if (a === 'vem') return mexer(b, () => F.mudar(p, { aceito: true }), () => `${dono(p).nome.split(' ')[0]} confirmado`);
     if (a === 'fecharFila') { const f = config.fechada_dia === F.dia(), nt = agenda && agenda.noites.some(n => n.dia === F.dia()); return mexer(b, async () => { if (nt) await F.fecharNoite(F.dia(), null); await F.config({ fechada_dia: f || nt ? null : F.dia() }); }, () => f || nt ? 'Fila aberta' : 'Fila fechada para novos. Quem já está continua.'); }
     if (a === 'naFilaAcordo') return mexer(b, () => F.entrarCombinado(c.id), () => `${c.nome.split(' ')[0]} entrou na fila`);
-    if (a === 'senha') return mexer(b, () => F.linkSenha(emails[c.id]), () => `Link enviado para ${emails[c.id]}`);
+    if (a === 'linkSenha') { b.disabled = true; try { await F.linkSenha(emails[c.id]); toast(`Link enviado para ${emails[c.id]}`); } catch (e) { toast('O e-mail não saiu. Use a senha provisória.'); } b.disabled = false; return; }
+    if (a === 'senhaSim') { b.disabled = true; try { ficha.senha = await K.senha(c); ficha.confirma = null; renderFicha(); } catch (e) { b.disabled = false; toast('Erro: ' + e.message); } return; }
+    if (a === 'copiarSenha') return navigator.clipboard.writeText(ficha.senha).then(() => toast('Senha copiada'), () => toast('Não copiou. Anote a senha.'));
     if (a === 'pago' || a === 'naoPago') {
       const g = pagos.find(x => String(x.id) === b.dataset.g), sim = a === 'pago', dia = $('pg-' + g.id).value;
       if (sim && (!dia || dia > E.hojeISO())) return toast('Confira a data do pagamento');
@@ -443,7 +512,7 @@ main{max-width:1240px}
       if (!quem.semCadastro && !cobre && (P || !p.servico || premioHoje(quem))) { aberto = { id: p.id, tipo: 'fim' }; return renderNoite(); }
       return mexer(b, () => F.concluir(p, 'atendido', cobre ? 'plano' : 'avulso', cobre ? P.servico : F.SERV[p.servico]), chamado);
     }
-    if (a === 'editar' || a === 'avulso' || a === 'porLista' || a === 'acordo' || a === 'dados') { aberto = aberto && aberto.id === c.id && aberto.tipo === a ? null : { id: c.id, tipo: a }; return render(); }
+    if (a === 'editar' || a === 'avulso' || a === 'porLista' || a === 'acordo') { aberto = aberto && aberto.id === c.id && aberto.tipo === a ? null : { id: c.id, tipo: a }; return render(); }
     if (a === 'carimbar') return mexer(b, () => L.carimbar(c.id), () => `Carimbo extra para ${c.nome.split(' ')[0]}`);
     if (a === 'tirarCarimbo') return mexer(b, () => L.tirar(cartao(c).extra), () => 'Carimbo extra retirado');
     if (a === 'mensal') {
@@ -464,7 +533,7 @@ main{max-width:1240px}
     }
   });
 
-  $('lista').addEventListener('submit', async e => {
+  const enviar = async e => {
     e.preventDefault();
     const f = e.target;
     if (f.dataset.dados) {
@@ -482,7 +551,8 @@ main{max-width:1240px}
     else { const { error } = await E.sb.from('clientes').update(dados).eq('id', c.id); if (error) return toast('Erro: ' + error.message); }
     aberto = null; await carregar();
     toast(plano ? (dados.ativo ? `${c.nome.split(' ')[0]} agora é assinante` : 'Assinatura pausada') : 'Plano removido');
-  });
+  };
+  $('lista').addEventListener('submit', enviar); $('ficha').addEventListener('submit', enviar);
 
   /* mudou a adesão: sugere o vencimento que combina com ela */
   $('lista').addEventListener('change', e => { const f = e.target.form; if (e.target.name === 'inicio' && f.pago_ate && e.target.value) f.pago_ate.value = F.proximo(e.target.value, F.dia()); });
@@ -535,7 +605,7 @@ main{max-width:1240px}
       const { data } = await E.sb.from('clientes').select('admin').eq('id', user.id).single();
       if (!data || !data.admin) { show('vAuth'); return aviso('Esta conta não tem acesso ao painel.', true); }
     }
-    show('vPainel'); $('sair').classList.remove('hide'); await carregar();
+    show('vPainel'); $('sair').classList.remove('hide'); await carregar(); if (naFicha()) abrirFicha();
     if (!parar) parar = F.aoVivo(() => carregarFila());
   }
   $('fAuth').addEventListener('submit', async e => {

@@ -145,16 +145,19 @@
       <div class="msg" id="mAuth" aria-live="polite"></div>
       <button class="btn" id="bAuth" type="submit">Entrar</button>
       <button class="btn ghost sm" id="bEsqueci" type="button">Esqueci minha senha</button>
+      <a class="btn ghost sm hide" id="zapSenha" target="_blank" rel="noopener">Pedir nova senha no WhatsApp</a>
     </form>
   </section>
 
-  <!-- nova senha (link do e-mail) -->
+  <!-- nova senha: link do e-mail, senha provisória ou Trocar senha -->
   <section class="auth hide" id="vNova">
     <h1>Nova senha</h1>
+    <p class="mute hide" id="tNova" style="margin:0">Você entrou com a senha provisória. Crie agora a sua, que só você vai saber.</p>
     <form id="fNova" class="card" novalidate>
       <label>Nova senha<input id="nova" type="password" autocomplete="new-password" minlength="6"></label>
       <div class="msg" id="mNova" aria-live="polite"></div>
-      <button class="btn" type="submit">Salvar senha</button>
+      <button class="btn" id="bNova" type="submit">Salvar senha</button>
+      <button class="btn ghost sm hide" id="bNovaNao" type="button">Cancelar</button>
     </form>
   </section>
 
@@ -171,6 +174,7 @@
       <h3 style="font-size:20px;margin-bottom:6px">Histórico de visitas</h3>
       <ul class="hist" id="hist"></ul>
     </div>
+    <button class="btn ghost sm" id="bTrocar" type="button" style="justify-self:start">Trocar minha senha</button>
   </section>
 </main>
 
@@ -226,6 +230,7 @@
       if (r1.error) { show('vAuth'); return aviso('mAuth', 'Não foi possível carregar seu cadastro. Tente entrar de novo.', true); }
       cli = r1.data; usos = r2.data || [];
     }
+    if (cli.trocar_senha) return novaSenha('provisoria');
     usos.sort((a, b) => new Date(b.data) - new Date(a.data));
     const [fid, ac] = await Promise.all([E.fidelidade.carregar(cli.id), A.aceites(cli.id).catch(() => null)]);
     aceites = ac; render(cli, usos, fid);
@@ -493,18 +498,40 @@
   $('bEsqueci').onclick = async () => {
     const email = $('email').value.trim();
     if (!/^\S+@\S+\.\S+$/.test(email)) return aviso('mAuth', 'Digite seu e-mail acima e toque de novo em "Esqueci minha senha".', true);
-    if (E.demo) return aviso('mAuth', 'No modo demonstração nenhum e-mail é enviado.');
-    const { error } = await E.sb.auth.resetPasswordForEmail(email, { redirectTo: location.href.split('#')[0] });
-    aviso('mAuth', error ? 'Não deu certo: ' + error.message : 'Pronto! Enviamos um link para criar uma nova senha.', !!error);
+    $('bEsqueci').disabled = true;
+    const error = E.demo ? { demo: true } : (await E.sb.auth.resetPasswordForEmail(email, { redirectTo: location.href.split('#')[0] })).error;
+    $('bEsqueci').disabled = false;
+    /* sem erro não quer dizer que chegou: o banco não diz se o e-mail tem cadastro */
+    aviso('mAuth', error ? 'Não conseguimos enviar o link por e-mail agora. Peça uma nova senha ao barbeiro pelo WhatsApp.'
+      : 'Se este e-mail tiver cadastro, o link chega em alguns minutos. Olhe também no spam. Se não chegar, peça uma nova senha ao barbeiro pelo WhatsApp.', !!error);
+    $('zapSenha').href = E.wa(`Olá! Esqueci a senha da minha área do cliente. Meu e-mail de cadastro é ${email}. Pode criar uma senha provisória para mim?`);
+    $('zapSenha').classList.remove('hide');
   };
+
+  /* 'provisoria' = entrou com a senha que o barbeiro criou, precisa escolher a própria antes de continuar.
+     'link' = veio do e-mail. 'trocar' = já está na área dele e pode desistir */
+  function novaSenha(como) {
+    $('tNova').classList.toggle('hide', como !== 'provisoria'); $('bNovaNao').classList.toggle('hide', como !== 'trocar');
+    $('nova').value = ''; aviso('mNova', ''); show('vNova'); $('sair').classList.remove('hide'); scrollTo(0, 0); $('nova').focus();
+  }
+  $('bTrocar').onclick = () => novaSenha('trocar');
+  $('bNovaNao').onclick = () => show('vPainel');
 
   $('fNova').addEventListener('submit', async e => {
     e.preventDefault();
     const s = $('nova').value;
     if (s.length < 6) return aviso('mNova', 'Mínimo de 6 caracteres.', true);
-    const { error } = await E.sb.auth.updateUser({ password: s });
-    if (error) return aviso('mNova', 'Não deu certo: ' + error.message, true);
-    carregar();
+    $('bNova').disabled = true;
+    try {
+      if (!E.demo) {
+        const { error } = await E.sb.auth.updateUser({ password: s });
+        if (error) return aviso('mNova', error.code === 'same_password' ? 'Escolha uma senha diferente da atual.' : error.code === 'weak_password' ? 'Senha fraca. Use mais letras e números.'
+          : error.code === 'reauthentication_needed' ? 'Por segurança, toque em Sair, entre de novo e troque a senha.' : 'Não deu certo: ' + error.message, true);
+        const r = await E.sb.rpc('senha_trocada');
+        if (r.error && !['PGRST202', '42883'].includes(r.error.code)) return aviso('mNova', 'A senha nova já vale, mas a página não abriu. Atualize e entre com ela.', true);
+      } else E.demoDB.clientes[0].trocar_senha = false;
+      await carregar();
+    } finally { $('bNova').disabled = false; }
   });
 
   $('sair').onclick = async () => { if (parar) { parar(); parar = null; } eraVez = null; statusEu = undefined; document.title = titulo; $('boxLista').innerHTML = ''; $('boxLista').dataset.h = ''; if (!E.demo) await E.sair(); $('sair').classList.add('hide'); show('vAuth'); };
@@ -514,7 +541,7 @@
   let irPagar = location.hash === '#pagar';
   if (E.demo) show('vAuth');
   else {
-    E.sb.auth.onAuthStateChange(ev => { if (ev === 'PASSWORD_RECOVERY') show('vNova'); });
+    E.sb.auth.onAuthStateChange(ev => { if (ev === 'PASSWORD_RECOVERY') novaSenha('link'); });
     if (!location.hash.includes('type=recovery')) abrir();
   }
 }
