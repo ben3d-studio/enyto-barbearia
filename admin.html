@@ -75,6 +75,18 @@ main{max-width:1240px}
 .boxfid form{margin-top:10px}
 .boxfid .acts .chk{margin:6px 12px 0 0}
 .aviso2{margin:10px 0 0;color:#ffd27a}
+.recado{margin:10px 0 0;font-weight:600;overflow-wrap:anywhere}
+.fecha{border:0;margin:0;padding:0}
+.fecha legend{font-weight:600;padding:0}
+#fechaDias{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:8px;margin-top:10px}
+#fechaDias label{position:relative;gap:0;justify-items:center;align-content:start;text-align:center;border:2px solid var(--line);border-radius:14px;padding:8px 4px;background:#0a0f0c;cursor:pointer;min-height:64px}
+#fechaDias input{position:absolute;inset:0;width:100%;height:100%;min-height:0;opacity:0;cursor:pointer}
+#fechaDias b{font:700 14px Montserrat,sans-serif;text-transform:capitalize}
+#fechaDias span{font:800 17px/1.3 Montserrat,sans-serif}
+#fechaDias small{font-size:12px;color:#ffd27a}
+#fechaDias label:has(:checked){border-color:#ffd27a;background:#3a2c0b}
+#fechaDias label:has(:focus-visible){outline:3px solid var(--g);outline-offset:2px}
+.prontas{margin-top:10px}
 #dias section{border-top:1px solid var(--line);padding:14px 0}
 #dias h3{font-size:19px;font-weight:800;text-transform:capitalize}
 #dias ol{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
@@ -149,9 +161,12 @@ main{max-width:1240px}
     </div>
     <details class="boxfid anim hide" id="boxDias"><summary>Próximas noites: <span id="diasResumo"></span></summary>
       <div id="dias"></div>
-      <form class="ed" id="fData"><label>Fechar outra data<input name="dia" type="date" required></label>
+      <form class="ed" id="fData"><fieldset class="full fecha"><legend>Fechar datas</legend><span class="mute">Toque em uma data para fechar só ela, ou em várias para fechar todas com o mesmo motivo.</span><div id="fechaDias"></div></fieldset>
+        <label>Outra data<input id="fechaOutra" type="date"></label>
         <label>Motivo<select name="situacao"><option value="folga">Não vou atender</option><option value="lotada">Lotou, sem mais gente</option></select></label>
-        <div class="acts full"><button class="btn ghost sm" type="submit">Fechar a data</button></div></form>
+        <div class="full hide" id="fechaMsg"><label>Mensagem para o cliente (opcional)<input name="mensagem" maxlength="120" placeholder="Ex.: Fechado devido ao feriado" autocomplete="off"></label>
+        <div class="acts prontas"><button class="btn ghost sm" type="button" data-pronta="feriado">Fechado devido ao feriado</button><button class="btn ghost sm" type="button" data-pronta="datas">Não iremos abrir dia…</button></div></div>
+        <div class="acts full"><button class="btn sm" type="submit" id="bFecha" disabled>Fechar</button></div></form>
       <form class="ed" id="fDias"><label class="chk full"><input name="confirmar" type="checkbox"> Quem marcou outra noite confirma no dia que vem</label>
         <span class="mute full">Sem confirmar até as 20h, o lugar é liberado e a pessoa não é chamada. Desligado, todos ficam na fila sem confirmar.</span>
         <label class="full">O cliente pode marcar até quantos dias antes<input name="antecedencia" type="number" inputmode="numeric" min="0" max="60" required></label>
@@ -289,6 +304,34 @@ main{max-width:1240px}
   }
   /* abre o WhatsApp do cliente com o lembrete pronto */
   const lembrar = c => F.telOk(c.telefone) ? `<a class="btn ghost sm" target="_blank" rel="noopener" href="https://wa.me/55${F.telNum(c.telefone)}?text=${encodeURIComponent(`Oi, ${c.nome.split(' ')[0]}! Você está na lista da Enyto Barbearia hoje. Confirma que vem até as 20h? ${new URL('cliente.html', location.href).href}`)}">Lembrar</a>` : '';
+  /* fechar várias datas de uma vez: as próximas três semanas e as que ele acrescentar */
+  let msgDia = null; const marcadas = new Set(), extras = new Set();
+  function renderFecha() {
+    const fechadas = agenda.noites.map(n => n.dia), prox = Array.from({ length: 21 }, (_, i) => F.soma(F.dia(), i)).filter(d => !['sáb', 'dom'].includes(F.semana(d)));
+    const ds = [...new Set([...prox, ...extras])].filter(d => d >= F.dia() && !fechadas.includes(d)).sort();
+    marcadas.forEach(d => { if (!ds.includes(d)) marcadas.delete(d); });
+    const h = ds.map(d => { const n = F.gente(d === F.dia() ? F.esperando(lista) : agenda.futuras.filter(p => p.dia === d)); return `<label><input type="checkbox" id="fd-${d}" value="${d}" ${marcadas.has(d) ? 'checked' : ''}><b>${d === F.dia() ? 'hoje' : F.semana(d)}</b><span>${F.dm(d)}</span><small>${n ? `${n} na lista` : ''}</small></label>`; }).join('');
+    const foco = document.activeElement && document.activeElement.id;
+    if ($('fechaDias').dataset.h !== h) { $('fechaDias').innerHTML = h; $('fechaDias').dataset.h = h; if (foco && foco.startsWith('fd-') && $(foco)) $(foco).focus({ preventScroll: true }); }
+    $('fechaMsg').classList.toggle('hide', !agenda.mensagens); $('fechaOutra').min = F.dia();
+    const n = marcadas.size; $('bFecha').disabled = !n; $('bFecha').textContent = n > 1 ? `Fechar ${n} datas juntas` : n ? `Fechar só ${F.dm([...marcadas][0])}` : 'Escolha a data';
+  }
+  $('fechaDias').addEventListener('change', e => { e.target.checked ? marcadas.add(e.target.value) : marcadas.delete(e.target.value); renderFecha(); });
+  $('fechaOutra').addEventListener('change', e => {
+    const d = e.target.value; if (!d || d < F.dia()) return;
+    if (agenda.noites.some(n => n.dia === d)) toast(`${F.dm(d)} já está fechada`); else { extras.add(d); marcadas.add(d); renderFecha(); }
+    e.target.value = '';
+  });
+  $('fData').addEventListener('click', e => {
+    const t = e.target.dataset.pronta; if (!t) return;
+    const ds = [...marcadas].sort().map(F.dm);
+    if (t === 'datas' && !ds.length) return toast('Marque as datas primeiro');
+    $('fData').mensagem.value = t === 'feriado' ? 'Fechado devido ao feriado' : `Não iremos abrir ${ds.length > 1 ? 'nos dias' : 'no dia'} ${F.junta(ds)}`.slice(0, 120);
+  });
+  $('dias').addEventListener('submit', e => {
+    e.preventDefault(); const d = e.target.dataset.msg, n = agenda.noites.find(x => x.dia === d), t = e.target.mensagem.value;
+    mexer(e.target.querySelector('[type=submit]'), async () => { await F.fecharNoites([d], n.situacao, t); msgDia = null; }, () => t.trim() ? 'Mensagem salva' : 'Voltou ao aviso padrão');
+  });
   /* as próximas noites: só as que têm gente ou estão fechadas, e a data a fechar */
   function renderDias() {
     $('boxDias').classList.toggle('hide', !agenda || !config);
@@ -300,12 +343,14 @@ main{max-width:1240px}
     $('diasResumo').textContent = total ? `${F.pessoas(total)} na lista` : 'ninguém ainda';
     const h = ds.length ? ds.map(d => {
       const l = porDia[d], n = agenda.noites.find(x => x.dia === d), b = (v, t) => `<button class="btn ghost sm" data-a="noite" data-d="${d}" data-s="${v}">${t}</button>`;
-      return `<section><div class="cab"><div><h3>${F.semana(d)}, ${F.dm(d)}</h3><span class="mute">${l.length ? `${F.pessoas(F.gente(l))} na lista` : 'ninguém na lista'}${n ? ` · <b style="color:#ffd27a">${n.situacao === 'folga' ? 'você não atende' : 'lotada, fechada para novos'}</b>` : ''}</span></div><div class="acts">${n ? b('', 'Abrir de novo') : b('lotada', 'Lotou') + b('folga', 'Não vou atender')}</div></div>
+      return `<section><div class="cab"><div><h3>${F.semana(d)}, ${F.dm(d)}</h3><span class="mute">${l.length ? `${F.pessoas(F.gente(l))} na lista` : 'ninguém na lista'}${n ? ` · <b style="color:#ffd27a">${n.situacao === 'folga' ? 'você não atende' : 'lotada, fechada para novos'}</b>` : ''}</span></div><div class="acts">${n ? (agenda.mensagens ? b('msg', n.mensagem ? 'Editar mensagem' : 'Pôr mensagem') : '') + b('', 'Abrir de novo') : b('lotada', 'Lotou') + b('folga', 'Não vou atender')}</div></div>
+        ${n && msgDia === d ? `<form class="ed" data-msg="${d}"><label class="full">Mensagem para o cliente<input name="mensagem" id="msgTexto" maxlength="120" placeholder="Vazio mostra o aviso padrão" value="${E.esc(n.mensagem || '')}"></label><div class="acts full"><button class="btn sm" type="submit">Salvar</button><button class="btn ghost sm" type="button" data-a="msgFecha">Cancelar</button></div></form>` : n && n.mensagem ? `<p class="recado">“${E.esc(n.mensagem)}”</p>` : ''}
         ${n && n.situacao === 'folga' && l.length ? '<p class="aviso2">Estes clientes já estavam na lista. O site mostra a eles que não vai dar; avise também no WhatsApp.</p>' : ''}
         ${l.length ? `<ol>${l.map((p, i) => { const c = dono(p); return `<li><span class="n">${i + 1}º</span><span class="nm">${E.esc(c.nome)}${F.club(c) ? F.COROA : ''}<small>${E.esc(detalhe(c, p))}${c.telefone ? ' · ' + E.esc(c.telefone) : ''}</small></span><button class="btn ghost sm" data-a="tirarNoite" data-n="${E.esc(p.id)}" aria-label="Tirar ${E.esc(c.nome)}">Tirar</button></li>`; }).join('')}</ol>` : ''}</section>`;
     }).join('') : '<p class="mute">Quando um cliente escolher outra noite, ele aparece aqui.</p>';
     if ($('dias').dataset.h !== h) { $('dias').innerHTML = h; $('dias').dataset.h = h; }
-    const f = $('fDias'); $('fData').dia.min = F.dia();
+    renderFecha();
+    const f = $('fDias');
     if (!f.contains(document.activeElement)) { f.confirmar.checked = config.confirmar_no_dia; f.antecedencia.value = config.antecedencia; }
   }
   /* o plano não cobre o serviço (ou acabou): o barbeiro escolhe como registrar */
@@ -483,6 +528,7 @@ main{max-width:1240px}
     if (a === 'excluirSim') return mexer(b, async () => { await K.excluir(c); fechaFicha(); }, () => `Cadastro de ${c.nome || 'sem nome'} excluído`);
     const p = b.dataset.p ? lista.find(x => String(x.id) === b.dataset.p) : F.naCadeira(lista);
     if (a === 'chamar') return mexer(b, F.chamar, chamado);
+    if (a === 'msgFecha' || (a === 'noite' && b.dataset.s === 'msg')) { msgDia = a === 'noite' ? b.dataset.d : null; renderDias(); if (msgDia) $('msgTexto').focus(); return; }
     if (a === 'noite') { const s = b.dataset.s; return mexer(b, () => F.fecharNoite(b.dataset.d, s || null), () => `${F.dm(b.dataset.d)}: ${s === 'folga' ? 'você não atende' : s ? 'fechada para novos' : 'aberta'}`); }
     if (a === 'tirarNoite') { const q = agenda.futuras.find(x => String(x.id) === b.dataset.n); return mexer(b, () => F.tirarNoite(q), () => `${dono(q).nome.split(' ')[0]} saiu da lista de ${F.dm(q.dia)}`); }
     if (a === 'vem') return mexer(b, () => F.mudar(p, { aceito: true }), () => `${dono(p).nome.split(' ')[0]} confirmado`);
@@ -564,8 +610,9 @@ main{max-width:1240px}
       .finally(() => { e.target.querySelector('button').disabled = false; });
   });
   $('fData').addEventListener('submit', e => {
-    e.preventDefault(); const f = e.target, d = f.dia.value, s = f.situacao.value;
-    mexer(f.querySelector('button'), () => F.fecharNoite(d, s), () => `${F.dm(d)}: ${s === 'folga' ? 'você não atende' : 'fechada para novos'}`).finally(() => { f.querySelector('button').disabled = false; f.dia.value = ''; });
+    e.preventDefault(); const f = e.target, ds = [...marcadas].sort(), s = f.situacao.value;
+    if (!ds.length) return;
+    mexer($('bFecha'), async () => { await F.fecharNoites(ds, s, agenda.mensagens ? f.mensagem.value : undefined); marcadas.clear(); extras.clear(); f.mensagem.value = ''; }, () => ds.length > 1 ? `${ds.length} datas fechadas` : `${F.dm(ds[0])} fechada`);
   });
   $('fDias').addEventListener('submit', e => {
     e.preventDefault(); const f = e.target, b = f.querySelector('button');

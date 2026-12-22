@@ -266,6 +266,8 @@ footer .soc{margin:10px 0}
 .car .dots{position:absolute;left:0;right:0;bottom:-30px;display:flex;justify-content:center;gap:8px}
 .car .dots button{width:8px;height:8px;border-radius:8px;border:0;padding:0;background:#3a4a42;cursor:pointer;transition:width .3s,background .3s}
 .car .dots button.on{width:26px;background:var(--g)}
+.fechado{background:#3a2c0b;color:#ffe3ac;border-bottom:1px solid #8a6a1f;padding:12px max(5vw,16px);text-align:center;font-weight:500}
+.fechado p{margin:0;overflow-wrap:anywhere}.fechado p+p{margin-top:4px}.fechado b{color:#ffd27a}
 @media(prefers-reduced-motion:reduce){.car .sl{transition:none}}
 </style>
 </head>
@@ -284,6 +286,7 @@ footer .soc{margin:10px 0}
 </nav>
 
 <main class="tabs">
+<div class="fechado" id="fechado" role="status" hidden></div>
 <header class="band hero tp" data-tab="inicio" id="inicio">
   <div class="wrap">
     <div class="txt">
@@ -512,6 +515,23 @@ footer .soc{margin:10px 0}
   addEventListener('scroll', () => nav.classList.toggle('min', scrollY > 40), {passive:true});
   const count = el => { const end = +el.dataset.n; const t0 = performance.now(); const tick = t => { const k = Math.min(1,(t-t0)/1100); el.textContent = Math.round(end*(1-(1-k)**3)); if (k<1) requestAnimationFrame(tick); }; requestAnimationFrame(tick); };
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) document.querySelectorAll('[data-n]').forEach(count);
+  /* noites fechadas nos próximos 7 dias, com a mensagem do barbeiro. Sem o avisos.sql no banco, não aparece nada */
+  if (CFG.supabaseUrl) fetch(CFG.supabaseUrl + '/rest/v1/rpc/noites_fechadas', { method: 'POST', headers: { apikey: CFG.supabaseKey, 'Content-Type': 'application/json' }, body: '{}' })
+    .then(r => r.ok ? r.json() : []).then(fechado).catch(() => {});
+  function fechado(l) {
+    const lim = new Date(Date.now() + 7 * 864e5).toLocaleDateString('en-CA', { timeZone: 'America/Recife' }), g = new Map();
+    l.filter(n => n.situacao === 'folga' && n.dia <= lim).forEach(n => {
+      const d = new Date(n.dia + 'T12:00'), t = n.mensagem || 'não vamos abrir';
+      g.set(t, [...(g.get(t) || []), `${['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'][d.getDay()]} ${n.dia.slice(8)}/${n.dia.slice(5, 7)}`]);
+    });
+    g.forEach((ds, t) => {
+      const p = document.createElement('p'), b = document.createElement('b');
+      b.textContent = (ds.length > 1 ? ds.slice(0, -1).join(', ') + ' e ' : '') + ds[ds.length - 1] + ': ';
+      ds.every(d => t.includes(d.slice(4))) ? p.append(t) : p.append(b, t);   // a mensagem já diz as datas
+      $('fechado').append(p);
+    });
+    $('fechado').hidden = !g.size;
+  }
   /* ===== abas ===== */
   const alias = { inicio:'inicio', valores:'valores', servicos:'valores', club:'valores', lista:'lista', agendar:'lista', contato:'contato', local:'contato' };
   const goTab = (h, push) => {

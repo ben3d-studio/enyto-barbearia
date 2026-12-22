@@ -28,6 +28,13 @@
   const SEM = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
   F.semana = iso => SEM[new Date(iso + 'T12:00').getDay()];
   F.dm = iso => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+  F.junta = l => l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} e ${l[l.length - 1]}`;
+  /* noites fechadas com a mesma mensagem viram uma linha só */
+  F.avisos = ns => {
+    const g = new Map();
+    ns.filter(n => n.mensagem).forEach(n => g.set(n.mensagem, [...(g.get(n.mensagem) || []), F.dm(n.dia)]));
+    return [...g].map(([texto, datas]) => ({ datas: datas.every(d => texto.includes(d)) ? '' : F.junta(datas) + ':', texto }));   // a mensagem já diz as datas
+  };
   F.pessoas = n => n === 1 ? '1 pessoa' : `${n} pessoas`;
   F.dur = m => { m = Math.ceil(m / 5) * 5; return m < 60 ? `${m} min` : `${Math.floor(m / 60)}h${m % 60 ? pad(m % 60) : ''}`; };
 
@@ -55,7 +62,7 @@
     D.senha = 3;
     Object.assign(D.config, { confirmar_no_dia: true, antecedencia: 15 });
     const util = Array.from({ length: 15 }, (_, i) => F.soma(F.dia(), i + 1)).filter(d => !['sáb', 'dom'].includes(F.semana(d)));
-    D.noites = [{ dia: util[2], situacao: 'folga' }];
+    D.noites = [{ dia: util[2], situacao: 'folga', mensagem: 'Fechado devido ao feriado' }];
     D.futuras = [
       { id: 201, dia: util[0], senha: 1, ordem: 1, cliente_id: 'd3', servico: 'corte', status: 'confirmado', aceito: false },
       { id: 202, dia: util[5], senha: 1, ordem: 1, cliente_id: 'd2', servico: 'corte', status: 'confirmado', aceito: false },
@@ -186,7 +193,23 @@
   };
 
   /* ---------- cliente ---------- */
+  /* mensagens das noites fechadas entram no estado da fila. Sem o avisos.sql, fica o aviso padrão */
+  let semAviso = false;
   F.estado = async () => {
+    const [st, fechadas] = await Promise.all([filaAgora(), mensagens()]);
+    const msg = d => (fechadas.find(n => n.dia === d) || {}).mensagem || '';
+    st.mensagem = msg(F.dia());
+    [...(st.noites || []), ...(st.reservas || [])].forEach(n => { n.mensagem = msg(n.dia); });
+    return st;
+  };
+  const mensagens = async () => {
+    if (E.demo) return D.noites;
+    if (semAviso) return [];
+    const r = await E.sb.rpc('noites_fechadas');
+    if (falta(r.error)) semAviso = true;
+    return r.data || [];
+  };
+  const filaAgora = async () => {
     if (!E.demo) {
       if (!semCombinado) {
         const r = await E.sb.rpc('fila_agora');
@@ -242,17 +265,20 @@
   };
   /* próximas noites: quem já está na lista e as datas fechadas. null = o banco ainda não tem (datas.sql) */
   F.agenda = async () => {
-    if (E.demo) return { noites: D.noites, futuras: D.futuras };
+    if (E.demo) return { noites: D.noites, futuras: D.futuras, mensagens: true };
     const [n, p] = await Promise.all([
       E.sb.from('noites').select('*').gte('dia', F.dia()).order('dia'),
       E.sb.from('presencas').select('*').gt('dia', F.dia()).eq('status', 'confirmado').order('ordem')
     ]);
-    return falta(n.error) ? null : { noites: ok(n), futuras: ok(p) };
+    return falta(n.error) ? null : { noites: ok(n), futuras: ok(p), mensagens: !semAviso && !falta((await E.sb.rpc('noites_fechadas')).error) };
   };
   /* situacao: 'folga', 'lotada' ou null para abrir de novo */
-  F.fecharNoite = async (dia, situacao) => {
-    if (E.demo) { D.noites = D.noites.filter(n => n.dia !== dia); if (situacao) D.noites.push({ dia, situacao }); return; }
-    ok(await (situacao ? E.sb.from('noites').upsert({ dia, situacao }) : E.sb.from('noites').delete().eq('dia', dia)));
+  F.fecharNoite = (dia, situacao) => F.fecharNoites([dia], situacao);
+  /* mensagem: undefined não mexe nela; '' volta ao aviso padrão */
+  F.fecharNoites = async (dias, situacao, mensagem) => {
+    const linhas = dias.map(dia => ({ dia, situacao, ...(mensagem === undefined ? {} : { mensagem: mensagem.trim() || null }) }));
+    if (E.demo) { D.noites = D.noites.filter(n => !dias.includes(n.dia)); if (situacao) D.noites.push(...linhas); D.noites.sort((a, b) => a.dia.localeCompare(b.dia)); return; }
+    ok(await (situacao ? E.sb.from('noites').upsert(linhas) : E.sb.from('noites').delete().in('dia', dias)));
   };
   F.tirarNoite = async p => {
     if (E.demo) D.futuras = D.futuras.filter(x => x !== p);
