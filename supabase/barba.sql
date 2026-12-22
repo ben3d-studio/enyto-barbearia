@@ -1,11 +1,11 @@
 -- ===== Serviço só barba (R$ 25) =====
 -- Rode no Supabase > SQL Editor DEPOIS do ficha.sql e ANTES do vouchers.sql e do gestao.sql. Pode rodar mais de uma vez.
--- Se rodar de novo o fila.sql, o clientes.sql, o fidelidade.sql, o datas.sql ou o ficha.sql, rode este outra vez.
+-- Se rodar de novo o fila.sql, o clientes.sql, o datas.sql ou o ficha.sql, rode este outra vez.
 -- Os planos não cobrem barba sozinha: a visita é sempre avulsa.
 
 do $$ begin
-  if to_regprocedure('public.valor_do_uso(text, text)') is null or to_regprocedure('public.reservar_noite(date, text)') is null or to_regclass('public.fidelidade_config') is null then
-    raise exception 'Rode primeiro o fidelidade.sql, o datas.sql e o ficha.sql, e depois este arquivo.';
+  if to_regprocedure('public.valor_do_uso(text, text)') is null or to_regprocedure('public.reservar_noite(date, text)') is null then
+    raise exception 'Rode primeiro o datas.sql e o ficha.sql, e depois este arquivo.';
   end if;
 end $$;
 
@@ -19,9 +19,6 @@ alter table public.pagamentos add constraint pagamentos_tipo_check check (tipo i
 -- tempo na cadeira, mudado no painel como os outros
 alter table public.fila_config add column if not exists min_barba int not null default 30 check (min_barba between 5 and 180);
 grant update (min_barba) on public.fila_config to authenticated;
--- só barba ganha carimbo? Desligado até o barbeiro marcar no painel
-alter table public.fidelidade_config add column if not exists barba_carimba boolean not null default false;
-grant update (barba_carimba) on public.fidelidade_config to authenticated;
 
 -- as funções abaixo são as mesmas de antes, agora com a barba
 create or replace function public.entrar_na_fila(p_servico text) returns void
@@ -83,30 +80,6 @@ begin
   if v is null then raise exception 'Escolha o que vai pagar'; end if;
   insert into pagamentos (cliente_id, tipo, valor) values (auth.uid(), p_tipo, v)
   on conflict (cliente_id, tipo) where status = 'aberto' do update set criado_em = now(), valor = excluded.valor;
-end $$;
-
-create or replace function public.fidelidade_uso() returns trigger
-language plpgsql security definer set search_path = public as $$
-declare c fidelidade_config; gastos int;
-begin
-  if new.tipo = 'plano' then return null; end if;
-  select * into c from fidelidade_config where id = 1;
-  if new.tipo = 'avulso' then
-    if c.ligado and not eh_club(new.cliente_id) and (c.barba_carimba or new.servico !~ '^Barba( com voucher|$)') then
-      insert into carimbos (cliente_id, uso_id, dia)
-      values (new.cliente_id, new.id, ((new.data at time zone 'America/Recife') - interval '4 hours')::date);
-    end if;
-    return null;
-  end if;
-  if not c.ligado then raise exception 'O cartão fidelidade está desligado'; end if;
-  if not extract(isodow from dia_da_fila())::int = any (c.dias) then raise exception 'Hoje não é dia de usar o prêmio'; end if;
-  perform 1 from clientes where id = new.cliente_id for update;   -- toque duplo não gasta duas vezes
-  update carimbos set premio_id = new.id where id in (
-    select id from carimbos where cliente_id = new.cliente_id and premio_id is null
-      and dia >= dia_da_fila() - c.validade_dias order by dia, id limit c.meta);
-  get diagnostics gastos = row_count;
-  if gastos < c.meta then raise exception 'Cartão incompleto: % de % carimbos', gastos, c.meta; end if;
-  return null;
 end $$;
 
 notify pgrst, 'reload schema';

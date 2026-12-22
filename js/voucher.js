@@ -69,7 +69,7 @@
       return `<div class="card vch"><h2>Seu voucher está valendo<b>${V.txt(v)} de desconto</b></h2>
         <ul>${linha('corte', 'Corte')}${linha('combo', 'Corte + barba')}${linha('barba', 'Só barba')}</ul>
         <p>${regra(v)}. O desconto entra sozinho quando você entra na fila, e você paga na barbearia.${v.de ? ` Indicação de <strong>${E.esc(v.de)}</strong>.` : ''}</p>
-        ${m.carimbo ? `<p>A visita com voucher também vale <strong>1 carimbo</strong> no cartão fidelidade${m.barba_carimba ? '' : ', menos se for só barba'}.</p>` : ''}<small>Código ${E.esc(v.codigo)}</small></div>`;
+        ${m.carimbo ? '<p>O que você pagar com o voucher também <strong>soma no seu cartão fidelidade</strong>.</p>' : ''}<small>Código ${E.esc(v.codigo)}</small></div>`;
     }
     if (club) {
       const l = m.dar.filter(v => ['aberto', 'ativado'].includes(v.status)), usado = m.dar.find(v => v.status === 'usado');
@@ -130,7 +130,7 @@
       const grupo = s => d.lista.filter(v => s.includes(V.situacao(v))).sort((a, b) => b.id - a.id), vivos = grupo(['aberto', 'ativado']), usados = grupo(['usado']), fim = grupo(['vencido', 'cancelado']);
       const kpi = (n, t) => `<div><b>${n}</b><span>${t}</span></div>`;
       el.innerHTML = `<div class="top"><h1>Vouchers</h1></div>
-        ${fid && !fid.ligado ? '<p class="aviso2" style="margin:0 0 18px">O cartão fidelidade está desligado. Ligue na aba Fila para o convidado ganhar o carimbo.</p>' : ''}
+        ${fid && !fid.ligado ? '<p class="aviso2" style="margin:0 0 18px">O cartão fidelidade está desligado. Ligue em Fila e clientes para a visita do convidado somar no cartão dele.</p>' : ''}
         <div class="noite vmes"><div class="cab"><div><h2>Um para cada assinante</h2><span class="mute">${V.txt(g)} de desconto: ${V.lista(g)}.</span></div>
           ${novos.length ? `<button class="btn" type="button" data-v="mes">Criar ${novos.length === 1 ? `para ${E.esc(novos[0].nome.split(' ')[0])}` : `os ${novos.length} que faltam`}</button>` : `<span class="chip on">${club.length ? 'Todos já têm o deste mês' : 'Nenhum assinante em dia'}</span>`}</div></div>
         <details class="boxfid" id="vNovo" ${criado ? 'open' : ''}><summary>Criar um voucher com código e desconto seus</summary>
@@ -218,7 +218,7 @@
   const serve = (v, id) => v.cliente_id === id && v.status === 'ativado' && v.vence >= F.dia() && !F.club(cli(id)) && !(v.so_novo && cortou(id));
   const meusDemo = id => {
     const v = D.vouchers.find(x => serve(x, id)), p = v && cli(v.padrinho);
-    return { meu: v ? { ...v, de: p ? p.nome.split(' ')[0] : null } : null, dar: D.vouchers.filter(x => x.padrinho === id && x.status !== 'cancelado').map(x => ({ ...x, status: V.situacao(x) })).reverse(), carimbo: D.fidelidade.ligado, barba_carimba: D.fidelidade.barba_carimba };
+    return { meu: v ? { ...v, de: p ? p.nome.split(' ')[0] : null } : null, dar: D.vouchers.filter(x => x.padrinho === id && x.status !== 'cancelado').map(x => ({ ...x, status: V.situacao(x) })).reverse(), carimbo: D.fidelidade.ligado};
   };
   const ativarDemo = (codigo, id) => {
     const v = D.vouchers.find(x => chave(x.codigo) === chave(codigo));

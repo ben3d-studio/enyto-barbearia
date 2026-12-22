@@ -5,7 +5,7 @@
 
 do $$ begin
   if to_regprocedure('public.valor_do_uso(text, text)') is null or to_regclass('public.carimbos') is null or to_regclass('public.noites') is null
-     or not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'fidelidade_config' and column_name = 'barba_carimba') then
+     or not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'fila_config' and column_name = 'min_barba') then
     raise exception 'Rode primeiro o fidelidade.sql, o datas.sql, o ficha.sql e o barba.sql, e depois este arquivo.';
   end if;
 end $$;
@@ -293,8 +293,7 @@ language sql security definer set search_path = public stable as $$
     'dar', coalesce((select json_agg(json_build_object('codigo', v.codigo, 'desconto', v.desconto, 'em_reais', v.em_reais, 'dias', v.dias, 'vence', v.vence,
               'status', case when v.status in ('aberto','ativado') and v.vence < dia_da_fila() then 'vencido' else v.status end) order by v.id desc)
             from vouchers v where v.padrinho = auth.uid() and v.status <> 'cancelado' and v.mes >= date_trunc('month', dia_da_fila())::date - interval '1 month'), '[]'::json),
-    'carimbo', coalesce((select ligado from fidelidade_config where id = 1), false),
-    'barba_carimba', coalesce((select barba_carimba from fidelidade_config where id = 1), false))
+    'carimbo', coalesce((select ligado from fidelidade_config where id = 1), false))
 $$;
 
 revoke execute on function public.voucher_chave(text), public.voucher_preco(text, int, boolean), public.ja_cortou(uuid, bigint), public.voucher_para(uuid, date, bigint), public.voucher_na_fila(),
