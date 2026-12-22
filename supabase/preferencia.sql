@@ -1,4 +1,4 @@
--- ===== Preferência do assinante confirmada pelo barbeiro =====
+-- ===== Preferência do assinante confirmada pelo barbeiro, e senha escondida =====
 -- Rode no Supabase > SQL Editor DEPOIS do datas.sql. Pode rodar mais de uma vez.
 -- Se rodar o fila.sql de novo, rode este outra vez.
 -- Antes: o assinante entrava sozinho na frente dos avulsos.
@@ -9,6 +9,10 @@ do $$ begin
     raise exception 'Rode primeiro o fila.sql e o datas.sql e depois este arquivo.';
   end if;
 end $$;
+
+-- a senha do dia continua sendo gerada, mas só aparece se o barbeiro ligar no painel
+alter table public.fila_config add column if not exists mostrar_senha boolean not null default false;
+grant update (mostrar_senha) on public.fila_config to authenticated;
 
 -- quem chega entra sempre depois do último da noite
 create or replace function public.fila_apos(p_dia date, p_club boolean) returns double precision
@@ -56,3 +60,5 @@ end $$;
 
 revoke execute on function public.fila_preferir(bigint), public.fila_subir(bigint) from public, anon;
 grant execute on function public.fila_preferir(bigint), public.fila_subir(bigint) to authenticated;
+
+notify pgrst, 'reload schema';

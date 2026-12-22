@@ -166,6 +166,7 @@ main{max-width:1240px}
         <form class="tm" id="fTempo"><label>Corte (minutos)<input id="tCorte" type="number" inputmode="numeric" min="5" max="180" required></label>
         <label>Corte + barba (minutos)<input id="tCombo" type="number" inputmode="numeric" min="5" max="180" required></label>
         <button class="btn sm" type="submit">Salvar tempos</button></form></details>
+      <label class="chk hide" id="rSenha" style="display:flex;align-items:center;gap:10px;margin-top:14px;font-weight:500"><input id="mSenha" type="checkbox"> Mostrar a senha (001, 002…) no bilhete e na fila</label>
     </div>
     <details class="boxfid anim hide" id="boxDias"><summary>Próximas noites: <span id="diasResumo"></span></summary>
       <div id="dias"></div>
@@ -245,6 +246,8 @@ main{max-width:1240px}
     agenda = await F.agenda().catch(() => agenda);
     if (!tudo && !E.demo && lista.concat(agenda ? agenda.futuras : []).some(p => p.cliente_id && !clientes.some(c => c.id === p.cliente_id))) return carregar();
     if (!$('fTempo').contains(document.activeElement)) { $('tCorte').value = config.min_corte; $('tCombo').value = config.min_combo; }
+    $('rSenha').classList.toggle('hide', config.mostrar_senha === undefined);   // só depois do preferencia.sql
+    $('mSenha').checked = !!config.mostrar_senha;
     if (!tudo) { try { pagos = await F.pagamentos(); } catch (e) { /* fica com os que já tinha */ } }
     tudo ? render() : (renderNoite(), renderDias(), renderPag());
   }
@@ -285,7 +288,8 @@ main{max-width:1240px}
   /* o regulamento permite 1 uso do plano por dia */
   const usouHoje = c => usos.some(u => u.cliente_id === c.id && u.tipo === 'plano' && F.iso(new Date(new Date(u.data) - 4 * 36e5)) === F.dia());
   const acordo = c => (combinados || []).find(x => x.cliente_id === c.id);
-  const detalhe = (c, p) => { const { P, usados } = info(c); return `${p.senha ? `Senha ${F.senha(p.senha)} · ` : ''}${p.descricao || F.SERV[p.servico] || 'Serviço a combinar'}${p.pessoas > 1 ? ` · ${F.pessoas(p.pessoas)}` : ''}${p.valor != null ? ` · ${F.reais(p.valor)}` : ''} · ${P ? `Enyto Club ${susp(c) ? 'em atraso' : `${usados}/${P.limite}`}` : c.semCadastro ? 'sem cadastro' : 'avulso'}${p.cliente_id && !(p.dia > F.dia()) ? pagoHoje(p) : ''}`; };
+  const comSenha = p => config && config.mostrar_senha && p.senha ? `Senha ${F.senha(p.senha)} · ` : '';
+  const detalhe = (c, p) => { const { P, usados } = info(c); return `${comSenha(p)}${p.descricao || F.SERV[p.servico] || 'Serviço a combinar'}${p.pessoas > 1 ? ` · ${F.pessoas(p.pessoas)}` : ''}${p.valor != null ? ` · ${F.reais(p.valor)}` : ''} · ${P ? `Enyto Club ${susp(c) ? 'em atraso' : `${usados}/${P.limite}`}` : c.semCadastro ? 'sem cadastro' : 'avulso'}${p.cliente_id && !(p.dia > F.dia()) ? pagoHoje(p) : ''}`; };
   /* linha que abre as opções, uma por vez: na fila de hoje e na lista de clientes */
   const SETA = '<svg class="seta" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
   let naFilaAberto = null, expandido = null;
@@ -309,7 +313,7 @@ main{max-width:1240px}
     if (l.length) h += `<ol>${l.map((p, i) => {
       const c = dono(p), prev = F.previsao(F.minutos(config, cad && { servico: cad.servico, minutos: cad.minutos, desde: cad.chamado_em }, l.slice(0, i).filter(x => F.vale(x, config))), !!cad);
       const abre = naFilaAberto === p.id, id = E.esc(p.id), nome = E.esc(c.nome);
-      return `<li><button class="linha" type="button" data-a="abreFila" data-p="${id}" aria-expanded="${abre}"><span class="n">${i + 1}º</span><span class="q">${nome}${F.club(c) ? F.COROA : ''}<small>${p.senha ? `Senha ${F.senha(p.senha)} · ` : ''}${E.esc(F.oQue(p))}${p.pessoas > 1 ? ` · ${F.pessoas(p.pessoas)}` : ''} · ${prev.t.split(' ')[0]} ${prev.v}${espera(p) ? ' · <b style="color:var(--am)">sem confirmar</b>' : ''}</small></span>${SETA}</button>${abre ? `<div class="mais"><div class="ren">${E.esc(detalhe(c, p))} · ${prev.t} ${prev.v}${c.telefone ? ' · ' + E.esc(c.telefone) : ''}</div>
+      return `<li><button class="linha" type="button" data-a="abreFila" data-p="${id}" aria-expanded="${abre}"><span class="n">${F.vale(p, config) ? `${l.slice(0, i).filter(x => F.vale(x, config)).length + 1}º` : '–'}</span><span class="q">${nome}${F.club(c) ? F.COROA : ''}<small>${comSenha(p)}${E.esc(F.oQue(p))}${p.pessoas > 1 ? ` · ${F.pessoas(p.pessoas)}` : ''} · ${prev.t.split(' ')[0]} ${prev.v}${espera(p) ? ' · <b style="color:var(--am)">sem confirmar</b>' : ''}</small></span>${SETA}</button>${abre ? `<div class="mais"><div class="ren">${E.esc(detalhe(c, p))} · ${prev.t} ${prev.v}${c.telefone ? ' · ' + E.esc(c.telefone) : ''}</div>
         <div class="acts">${espera(p) ? `<button class="btn sm" data-a="vem" data-p="${id}">Ele vem</button>${lembrar(c)}` : ''}${F.club(c) && F.podePreferir(l, p) ? `<button class="btn sm" data-a="preferir" data-p="${id}">👑 Dar preferência</button>` : ''}${i ? `<button class="btn ghost sm" data-a="subir" data-p="${id}">Subir</button>` : ''}${i < l.length - 1 ? `<button class="btn ghost sm" data-a="descer" data-p="${id}">Descer</button>` : ''}<button class="btn ghost sm" data-a="tirar" data-p="${id}">Tirar da fila</button></div></div>` : ''}</li>`;
     }).join('')}</ol>`;
     if (fora.length) h += `<div class="fora"><span class="mute">Saíram da fila:</span>${fora.map(p => `<button class="btn ghost sm" data-a="voltar" data-p="${E.esc(p.id)}">Pôr ${E.esc(dono(p).nome.split(' ')[0])} de volta</button>`).join('')}</div>`;
@@ -635,7 +639,7 @@ main{max-width:1240px}
   $('fSem').addEventListener('submit', e => {
     e.preventDefault();
     const nome = $('semNome').value.trim(); if (!nome) return $('semNome').focus();
-    mexer(e.submitter || e.target.querySelector('button'), async () => { await F.colocar({ nome }, $('semServ').value); $('semNome').value = ''; }, () => { const p = lista.filter(x => x.nome === nome).sort((x, y) => y.senha - x.senha)[0]; return `${nome} entrou na fila${p && p.senha ? `: senha ${F.senha(p.senha)}` : ''}`; })
+    mexer(e.submitter || e.target.querySelector('button'), async () => { await F.colocar({ nome }, $('semServ').value); $('semNome').value = ''; }, () => { const p = lista.filter(x => x.nome === nome).sort((x, y) => y.senha - x.senha)[0]; return `${nome} entrou na fila${p && p.senha && config.mostrar_senha ? `: senha ${F.senha(p.senha)}` : ''}`; })
       .finally(() => { e.target.querySelector('button').disabled = false; });
   });
   $('fData').addEventListener('submit', e => {
@@ -647,6 +651,10 @@ main{max-width:1240px}
     e.preventDefault(); const f = e.target, b = f.querySelector('button');
     document.activeElement.blur();
     mexer(b, () => F.config({ confirmar_no_dia: f.confirmar.checked, antecedencia: +f.antecedencia.value }), () => 'Regras salvas').finally(() => { b.disabled = false; });
+  });
+  $('mSenha').addEventListener('change', e => {
+    const b = e.target, liga = b.checked;
+    mexer(b, () => F.config({ mostrar_senha: liga }), () => liga ? 'Senha aparecendo no bilhete e na fila' : 'Senha escondida').finally(() => { b.disabled = false; b.checked = !!config.mostrar_senha; });
   });
   $('fTempo').addEventListener('submit', e => {
     e.preventDefault();

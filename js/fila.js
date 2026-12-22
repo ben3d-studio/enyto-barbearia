@@ -60,7 +60,7 @@
     D.pagamentos = [{ id: 1, cliente_id: 'd4', tipo: 'combo', valor: 50, status: 'aberto', criado_em: new Date(Date.now() - 40 * 6e4).toISOString() }];
     D.clientes.forEach(c => { c.pago_ate = c.inicio ? F.proximo(c.inicio, F.dia()) : null; });
     D.senha = 3;
-    Object.assign(D.config, { confirmar_no_dia: true, antecedencia: 15 });
+    Object.assign(D.config, { confirmar_no_dia: true, antecedencia: 15, mostrar_senha: false });
     const util = Array.from({ length: 15 }, (_, i) => F.soma(F.dia(), i + 1)).filter(d => !['sáb', 'dom'].includes(F.semana(d)));
     D.noites = [{ dia: util[2], situacao: 'folga', mensagem: 'Fechado devido ao feriado' }];
     D.futuras = [
@@ -207,6 +207,12 @@
     const r = await E.sb.rpc('noites_fechadas');
     if (falta(r.error)) semAviso = true;
     return r.data || [];
+  };
+  /* a senha do dia existe sempre; o barbeiro escolhe no painel se ela aparece. Sem a coluna (preferencia.sql), fica escondida */
+  F.mostraSenha = async () => {
+    if (E.demo) return D.config.mostrar_senha;
+    const r = await E.sb.from('fila_config').select('mostrar_senha').eq('id', 1).maybeSingle();
+    return !!(r.data && r.data.mostrar_senha);
   };
   const filaAgora = async () => {
     if (!E.demo) {
