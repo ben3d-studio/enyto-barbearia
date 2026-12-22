@@ -218,6 +218,9 @@
     if (s === 'dentro') return carregar().catch(semInternet);
     s === 'rede' ? semInternet() : show('vAuth');
   }
+  /* página que ficou aberta de um dia para o outro: atualiza as contagens ao voltar */
+  let diaAberto = F.dia();
+  document.addEventListener('visibilitychange', () => { if (document.hidden || diaAberto === F.dia()) return; diaAberto = F.dia(); if (!$('vPainel').classList.contains('hide')) carregar().catch(() => {}); });
   $('bAbre').onclick = () => location.reload();
 
   /* ---------- carregar dados do cliente ---------- */
