@@ -59,3 +59,20 @@ ul.hist li:last-child{border-bottom:0}
 .fid.pronto{border:2px solid var(--g)}
 .fid.pronto h2 b{color:var(--g)}
 @keyframes carimbo{from{opacity:0;transform:rotate(var(--r)) scale(2.2)}to{opacity:1;transform:rotate(var(--r))}}
+.avisop{background:#3a2c0b;border:1.5px solid #8a6a1f;border-radius:18px;padding:16px 18px;display:grid;gap:8px;justify-items:start}
+.avisop b{font:800 18px/1.25 Montserrat,sans-serif;color:#ffd27a}
+.avisop p{margin:0}
+.avisop.forte{background:#3a1512;border-color:#a5483d}
+.avisop.forte b{color:#ffd0ca}
+.termo{border:1.5px solid #2a5a3e;border-radius:18px;padding:16px 18px;background:#0a0f0c;display:grid;gap:12px;margin-top:10px}
+.termo h4{font:800 18px/1.25 Montserrat,sans-serif;margin:0}
+.termo ul{margin:0;padding-left:20px;display:grid;gap:6px}
+.termo a:not(.btn){color:var(--g);font-weight:600}
+.aceito{display:flex;gap:12px;align-items:start;font-weight:600;cursor:pointer}
+.aceito input{width:24px;height:24px;min-height:0;flex:none;accent-color:var(--g)}
+.faq h3{font-size:20px;margin-bottom:6px}
+.faq details{border-bottom:1px solid var(--line)}
+.faq summary{cursor:pointer;font-weight:600;padding:13px 0}
+.faq details p{margin:0 0 14px;color:var(--mute)}
+.faq .btn{margin-top:16px}
+.dica{font-weight:500;font-size:14px;color:#ffd27a}.dica.ok{color:var(--g)}.dica:empty{display:none}

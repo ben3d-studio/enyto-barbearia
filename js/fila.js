@@ -1,6 +1,7 @@
 /* Fila online: conversa com o banco e calcula a espera. Usado por cliente.html e admin.html */
 (function () {
   const E = window.EnytoApp, F = E.fila = {};
+  const pad = n => String(n).padStart(2, '0');
   F.SERV = { corte: 'Corte', combo: 'Corte + barba' };
   F.PRECO = { corte: 'R$ 40', combo: 'R$ 50' };
   F.VALOR = { corte: 40, combo: 50 };
@@ -9,10 +10,15 @@
   F.gente = l => l.reduce((s, p) => s + (p.pessoas || 1), 0);
   F.oQue = p => p.descricao || F.SERV[p.servico] || 'Atendimento';
   F.COROA = '\u00a0<span class="coroa" role="img" aria-label="Assinante Enyto Club" title="Assinante Enyto Club">👑</span>';
-  F.club = c => !!(c && c.ativo && c.plano && c.inicio);
+  /* pago_ate = dia do próximo vencimento. Vazio = pagamento ainda não controlado: conta como em dia */
+  F.TOLERA = 5;                      // dias de tolerância, igual a eh_club() no banco
+  F.iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  F.soma = (iso, n) => { const [a, m, d] = iso.split('-').map(Number); return F.iso(new Date(a, m - 1, d + n)); };
+  F.proximo = (inicio, apos) => F.iso(E.ciclo(inicio, new Date(apos + 'T12:00')).ate);
+  F.situacao = c => !c || !c.plano || !c.inicio ? 'avulso' : !c.ativo ? 'pausada' : !c.pago_ate || F.dia() < c.pago_ate ? 'ok' : F.dia() <= F.soma(c.pago_ate, F.TOLERA) ? 'aberta' : 'suspensa';
+  F.club = c => ['ok', 'aberta'].includes(F.situacao(c));
   F.senha = n => n ? String(n).padStart(3, '0') : '';
   F.ABRE = 20;                       // atendimento a partir das 20h
-  const pad = n => String(n).padStart(2, '0');
 
   /* a noite vai até as 4h, igual a dia_da_fila() no banco */
   F.dia = () => { const d = new Date(Date.now() - 4 * 36e5); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
@@ -40,6 +46,7 @@
     D.combinados = [{ cliente_id: 'd4', descricao: 'Corte dos gêmeos', servico: 'corte', pessoas: 2, valor: 60, minutos: 30 }];
     D.clientes.forEach((c, i) => { c.nascimento = ['1994-03-12', '1990-07-25', '1988-11-03', '1999-01-18'][i]; });
     D.pagamentos = [{ id: 1, cliente_id: 'd4', tipo: 'combo', valor: 50, status: 'aberto', criado_em: new Date(Date.now() - 40 * 6e4).toISOString() }];
+    D.clientes.forEach(c => { c.pago_ate = c.inicio ? F.proximo(c.inicio, F.dia()) : null; });
     D.senha = 3;
     D.presencas = [
       { id: 101, senha: 1, ordem: 101, cliente_id: 'd4', servico: 'combo', status: 'confirmado', aceito: true, chamado_em: new Date(Date.now() - 22 * 6e4).toISOString(), criado_em: new Date(Date.now() - 3 * 36e5).toISOString() },
@@ -102,7 +109,31 @@
   };
 
   /* ---------- cadastro e pagamentos ---------- */
-  F.telOk = t => { const n = t.replace(/\D/g, '').length; return n >= 10 && n <= 13; };
+  /* WhatsApp: DDD + 9 números, 11 no total. Aceita colado com +55 ou com 0 na frente */
+  F.telNum = t => { let n = String(t || '').replace(/\D/g, ''); if (/^\s*\+\s*55/.test(t) || (n.startsWith('55') && n.length > 11)) n = n.slice(2); return n.replace(/^0+/, ''); };
+  F.telOk = t => /^[1-9]{2}9\d{8}$/.test(F.telNum(t));
+  F.telFmt = t => { const n = F.telNum(t); return n.length < 3 ? n && '(' + n : `(${n.slice(0, 2)}) ${n.length > 7 ? n.slice(2, 7) + '-' + n.slice(7) : n.slice(2)}`; };
+  F.telErro = t => {
+    const n = F.telNum(t), q = 11 - n.length, num = k => k === 1 ? '1 número' : `${k} números`;
+    if (!n) return 'Digite o WhatsApp com DDD.';
+    if (n.length > 2 && n[2] !== '9') return 'Depois do DDD, o WhatsApp começa com 9.';
+    if (q) return q > 0 ? `${q === 1 ? 'Falta' : 'Faltam'} ${num(q)}.` : `${q === -1 ? 'Sobrou' : 'Sobraram'} ${num(-q)}.`;
+    return F.telOk(t) ? '' : 'Confira o DDD.';
+  };
+  /* número salvo antes desta regra: só pede de novo se estiver claramente incompleto */
+  F.telSalvo = t => { const n = F.telNum(t).length; return n === 10 || n === 11; };
+  /* formata enquanto digita e diz quantos números faltam */
+  document.addEventListener('input', e => {
+    const i = e.target; if (i.type !== 'tel') return;
+    if (i.selectionStart === i.value.length || F.telNum(i.value).length === 11) {
+      const fim = i.selectionStart === i.value.length, novo = F.telFmt(i.value);
+      if (novo !== i.value && (fim || !e.inputType || e.inputType.startsWith('insertFromPaste'))) i.value = novo;
+    }
+    let d = i.parentElement.querySelector('.dica');
+    if (!d) { d = document.createElement('small'); d.className = 'dica'; d.setAttribute('aria-live', 'polite'); i.after(d); }
+    d.textContent = i.value ? F.telErro(i.value) || '✓ Número completo' : ''; d.classList.toggle('ok', F.telOk(i.value));
+  });
+  document.addEventListener('focusout', e => { if (e.target.type === 'tel' && F.telOk(e.target.value)) e.target.value = F.telFmt(e.target.value); });
   F.nascOk = d => /^\d{4}-\d{2}-\d{2}$/.test(d) && d >= '1900-01-01' && d <= E.hojeISO();
   F.completar = async (telefone, nascimento) => {
     if (E.demo) return void Object.assign(D.clientes[0], { telefone, nascimento });
@@ -132,7 +163,13 @@
     if (!E.demo) return ok(await E.sb.rpc('conferir_pagamento', { p_id: g.id, p_pago: pago, p_data: data || null }));
     Object.assign(g, { status: pago ? 'pago' : 'cancelado', pago_em: pago ? data : null });
     const c = D.clientes.find(x => x.id === g.cliente_id), pl = g.tipo.slice(6);
-    if (pago && F.PAGAR[g.tipo].plano) Object.assign(c, { inicio: c.ativo && c.plano === pl && c.inicio ? c.inicio : data, plano: pl, ativo: true });
+    if (pago && F.PAGAR[g.tipo].plano) F.renovarDemo(c, pl, data);
+  };
+  /* demonstração: o mesmo que renovar_plano() no banco */
+  F.renovarDemo = (c, pl, data) => {
+    if (!(c.ativo && c.plano === pl && c.inicio)) Object.assign(c, { inicio: data, plano: pl, ativo: true, pago_ate: F.proximo(data, data) });
+    else if (!c.pago_ate) c.pago_ate = F.proximo(c.inicio, data);
+    else if (c.pago_ate <= F.soma(F.dia(), 7)) c.pago_ate = F.proximo(c.inicio, c.pago_ate);
   };
 
   /* ---------- cliente ---------- */
