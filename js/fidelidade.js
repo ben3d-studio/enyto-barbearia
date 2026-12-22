@@ -53,7 +53,7 @@
       ${L.prazo(st)}
       <p>${st.pronto ? `Use ${dias}. É só avisar o barbeiro.${st.sobra ? ` E você já tem ${st.sobra} ${st.sobra > 1 ? 'carimbos' : 'carimbo'} no próximo cartão.` : ''}`
         : `A cada ${cfg.meta} serviços avulsos pagos, você ganha: <strong>${premio}</strong>.`}</p>
-      <small>1 serviço avulso pago = 1 carimbo. Cada carimbo vale ${cfg.validade_dias} dias. O prêmio pode ser usado ${dias}.</small></div>`;
+      <small>1 serviço avulso pago = 1 carimbo.${cfg.barba_carimba === false ? ' Só barba não ganha carimbo.' : ''} Cada carimbo vale ${cfg.validade_dias} dias. O prêmio pode ser usado ${dias}.</small></div>`;
   };
 
   /* linha do cartão na ficha do cliente, no painel */
@@ -67,7 +67,7 @@
   /* ---------- dados ---------- */
   const ok = r => { if (r.error) throw new Error(r.error.message); return r.data; };
   if (E.demo) {
-    D.fidelidade = { ligado: true, meta: 5, premio: 'Corte grátis', dias: [1, 2, 3], validade_dias: 120 };
+    D.fidelidade = { barba_carimba: false, ligado: true, meta: 5, premio: 'Corte grátis', dias: [1, 2, 3], validade_dias: 120 };
     const iso = n => { const d = mais(F.dia(), -n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
     D.carimbos = [45, 30, 15].map((n, i) => ({ id: i + 1, cliente_id: 'd4', uso_id: n === 15 ? 0 : null, premio_id: null, dia: iso(n) }));
   }
@@ -98,7 +98,7 @@
   /* demonstração: o que o banco faz sozinho ao registrar e ao desfazer uma visita */
   E.demoUso = u => {
     const cfg = D.fidelidade;
-    if (u.tipo === 'avulso' && cfg.ligado && !F.club(D.clientes.find(c => c.id === u.cliente_id))) D.carimbos.push({ id: seq(), cliente_id: u.cliente_id, uso_id: u.id, premio_id: null, dia: F.dia() });
+    if (u.tipo === 'avulso' && cfg.ligado && (cfg.barba_carimba || !/^Barba( com voucher|$)/.test(u.servico)) && !F.club(D.clientes.find(c => c.id === u.cliente_id))) D.carimbos.push({ id: seq(), cliente_id: u.cliente_id, uso_id: u.id, premio_id: null, dia: F.dia() });
     if (u.tipo === 'premio') D.carimbos.filter(c => c.cliente_id === u.cliente_id && !c.premio_id && mais(c.dia, cfg.validade_dias) >= mais(F.dia(), 0))
       .sort((a, b) => a.dia.localeCompare(b.dia) || a.id - b.id).slice(0, cfg.meta).forEach(c => { c.premio_id = u.id; });
     D.usos.unshift(u);

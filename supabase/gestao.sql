@@ -262,8 +262,8 @@ language sql security definer set search_path = public stable as $$
          c.nome || ': ' || regexp_replace(u.servico, ' \(R\$ [\d.,]+\)$', ''), u.valor, 'visita', u.id
     from usos u join clientes c on c.id = u.cliente_id where u.tipo = 'avulso' and u.valor > 0
   union all
-  select p.dia, 'entrada', 'Serviços avulsos', coalesce(p.nome, 'Sem cadastro') || ': ' || coalesce(p.descricao, case p.servico when 'combo' then 'Corte + barba' else 'Corte' end),
-         coalesce(p.valor, case p.servico when 'combo' then 50 else 40 end), 'fila', p.id
+  select p.dia, 'entrada', 'Serviços avulsos', coalesce(p.nome, 'Sem cadastro') || ': ' || coalesce(p.descricao, case p.servico when 'combo' then 'Corte + barba' when 'barba' then 'Barba' else 'Corte' end),
+         coalesce(p.valor, case p.servico when 'combo' then 50 when 'barba' then 25 else 40 end), 'fila', p.id
     from presencas p where p.cliente_id is null and p.status = 'atendido'
   union all
   select coalesce(g.pago_em, ((g.criado_em at time zone 'America/Recife') - interval '4 hours')::date), 'entrada',

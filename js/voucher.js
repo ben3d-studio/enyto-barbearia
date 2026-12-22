@@ -12,7 +12,9 @@
   V.vale = (v, dia) => !!v && v.vence >= dia && v.dias.includes(semana(dia));
   V.situacao = v => ['aberto', 'ativado'].includes(v.status) && v.vence < F.dia() ? 'vencido' : v.status;
   V.link = codigo => new URL('cliente.html#voucher=' + encodeURIComponent(codigo), location.href).href;
-  const precos = v => `corte por ${F.reais(V.preco(v, 'corte'))} (normal ${F.PRECO.corte}) ou corte + barba por ${F.reais(V.preco(v, 'combo'))} (normal ${F.PRECO.combo})`;
+  const NOMES = { corte: 'corte', combo: 'corte + barba', barba: 'só barba' };
+  V.lista = (v, normal) => { const l = Object.keys(NOMES).map(k => `${NOMES[k]} por ${F.reais(V.preco(v, k))}${normal ? ` (normal ${F.PRECO[k]})` : ''}`); return `${l.slice(0, -1).join(', ')} ou ${l[l.length - 1]}`; };
+  const precos = v => V.lista(v, true);
   const regra = v => `${v.so_novo ? 'Vale na primeira visita' : 'Vale uma vez'}, ${L.diasTxt(v.dias)}, até ${F.dm(v.vence)}`;
   /* mensagem pronta para o convidado */
   V.convite = v => `Tenho um voucher da Enyto Barbearia para você: ${precos(v)}.\n\n${regra(v)}. Faça seu cadastro por este link e o desconto entra sozinho:\n${V.link(v.codigo)}\n\nCódigo: ${v.codigo}`;
@@ -65,9 +67,9 @@
     if (m.meu) {
       const v = m.meu, linha = (k, t) => `<li><span>${t}</span><b><s>${F.PRECO[k]}</s> ${F.reais(V.preco(v, k))}</b></li>`;
       return `<div class="card vch"><h2>Seu voucher está valendo<b>${V.txt(v)} de desconto</b></h2>
-        <ul>${linha('corte', 'Corte')}${linha('combo', 'Corte + barba')}</ul>
+        <ul>${linha('corte', 'Corte')}${linha('combo', 'Corte + barba')}${linha('barba', 'Só barba')}</ul>
         <p>${regra(v)}. O desconto entra sozinho quando você entra na fila, e você paga na barbearia.${v.de ? ` Indicação de <strong>${E.esc(v.de)}</strong>.` : ''}</p>
-        ${m.carimbo ? '<p>A visita com voucher também vale <strong>1 carimbo</strong> no cartão fidelidade.</p>' : ''}<small>Código ${E.esc(v.codigo)}</small></div>`;
+        ${m.carimbo ? `<p>A visita com voucher também vale <strong>1 carimbo</strong> no cartão fidelidade${m.barba_carimba ? '' : ', menos se for só barba'}.</p>` : ''}<small>Código ${E.esc(v.codigo)}</small></div>`;
     }
     if (club) {
       const l = m.dar.filter(v => ['aberto', 'ativado'].includes(v.status)), usado = m.dar.find(v => v.status === 'usado');
@@ -88,15 +90,15 @@
   const faltam = (clientes, d) => d.cfg.limite_mes < 1 ? [] : clientes.filter(c => F.club(c) && !c.admin && !c.desativado_em && !recebeu(d, c.id));
   /* o voucher deste cliente que vale hoje, para registrar uma visita fora da fila */
   V.deHoje = (d, c) => d && !F.club(c) && d.lista.find(v => v.cliente_id === c.id && v.status === 'ativado' && V.vale(v, F.dia())) || null;
-  V.botoes = (d, c, acao) => { const v = V.deHoje(d, c); return !v ? '' : ['corte', 'combo'].map(k => `<button class="btn sm" data-a="${acao}" data-t="avulso" data-id="${E.esc(c.id)}" data-s="${F.SERV[k]} com voucher (${F.reais(V.preco(v, k))})">Voucher: ${F.SERV[k]} · ${F.reais(V.preco(v, k))}</button>`).join(''); };
+  V.botoes = (d, c, acao) => { const v = V.deHoje(d, c); return !v ? '' : Object.keys(F.SERV).map(k => `<button class="btn sm" data-a="${acao}" data-t="avulso" data-id="${E.esc(c.id)}" data-s="${F.SERV[k]} com voucher (${F.reais(V.preco(v, k))})">Voucher: ${F.SERV[k]} · ${F.reais(V.preco(v, k))}</button>`).join(''); };
   V.origem = (d, id, clientes) => { const v = d && id && d.lista.find(x => x.id === id), p = v && clientes.find(c => c.id === v.padrinho); return p ? ` · indicado por ${p.nome.split(' ')[0]}` : ''; };
 
   const NOME = { aberto: 'Para dar', ativado: 'Guardado', usado: 'Usado', vencido: 'Vencido', cancelado: 'Cancelado' };
   const conta = v => {                                                 // quanto o cliente paga, na hora em que se escreve
     const max = v.em_reais ? F.VALOR.combo : 100;
     if (!Number.isInteger(v.desconto) || v.desconto < 1 || v.desconto > max) return { ok: false, h: `<span class="mute">Escreva um desconto de 1 a ${max}, sem centavos.</span>` };
-    const c = V.preco(v, 'corte'), b = V.preco(v, 'combo');
-    return { ok: true, h: `<span>O cliente paga <b>${F.reais(c)}</b> no corte e <b>${F.reais(b)}</b> no corte + barba.</span>${c < F.VALOR.corte / 2 ? `<small>Desconto alto: você recebe ${F.reais(c)} de um corte de ${F.PRECO.corte}, e o tempo na cadeira é o mesmo.</small>` : ''}` };
+    const c = V.preco(v, 'corte'), b = V.preco(v, 'combo'), s = V.preco(v, 'barba');
+    return { ok: true, h: `<span>O cliente paga <b>${F.reais(c)}</b> no corte, <b>${F.reais(b)}</b> no corte + barba e <b>${F.reais(s)}</b> só na barba.</span>${c < F.VALOR.corte / 2 ? `<small>Desconto alto: você recebe ${F.reais(c)} de um corte de ${F.PRECO.corte}, e o tempo na cadeira é o mesmo.</small>` : ''}` };
   };
   const campos = v => `<label>Desconto<input name="desconto" type="number" inputmode="numeric" min="1" max="100" step="1" required value="${v.desconto}"></label>
       <label>Em<select name="em"><option value="pct">% por cento</option><option value="reais" ${v.em_reais ? 'selected' : ''}>R$ reais</option></select></label>
@@ -114,7 +116,7 @@
       const dono = v.padrinho ? `Assinante: ${nome(v.padrinho)}` : 'Da barbearia', quem = nome(v.cliente_id), vivo = s === 'aberto' || s === 'ativado';
       let h = `<article class="cli" id="v-${id}"><h3><button class="linha" type="button" data-v="abre" data-id="${id}" aria-expanded="${ab}"><span class="q">${E.esc(v.codigo)}<small>${E.esc(`${dono}${v.para ? ` · ${v.para}` : ''} · ${V.txt(v)}${vivo ? ` · até ${F.dm(v.vence)}` : ''}`)}</small></span><span class="chip ${s === 'usado' ? 'on' : s === 'ativado' ? 'full' : ''}">${NOME[s]}</span><svg class="seta" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></h3>`;
       if (!ab) return h + '</article>';
-      h += `<div class="mais"><div class="ren">Corte por ${F.reais(V.preco(v, 'corte'))}, corte + barba por ${F.reais(V.preco(v, 'combo'))}. ${regra(v)}.${v.so_novo ? '' : ' Qualquer cliente avulso pode usar.'}</div>
+      h += `<div class="mais"><div class="ren">Paga ${V.lista(v)}. ${regra(v)}.${v.so_novo ? '' : ' Qualquer cliente avulso pode usar.'}</div>
         ${quem ? `<div class="ren">${s === 'usado' ? 'Usado por' : 'Guardado por'} <b style="color:var(--ink)">${E.esc(quem)}</b>${tel(v.cliente_id) ? ` · ${E.esc(tel(v.cliente_id))}` : ''}</div>` : ''}`;
       if (modo === 'editar') h += `<form class="ed" data-edita="${id}">${campos(v)}<label>Vale até<input name="vence" type="date" min="${F.dia()}" required value="${v.vence < F.dia() ? '' : v.vence}"></label><label>Anotação sua<input name="para" maxlength="60" autocomplete="off" placeholder="Ex.: para o Marcos" value="${E.esc(v.para || '')}"></label>${s === 'ativado' ? '<span class="mute full">O convidado já guardou este voucher e vai ver o valor novo.</span>' : ''}<div class="acts full"><button class="btn sm" type="submit">Salvar</button>${b('nao', 'Voltar')}</div></form>`;
       else if (modo === 'cancelar') h += `<div class="conf"><span>Cancelar o voucher <b>${E.esc(v.codigo)}</b>? O código para de valer${quem ? `, e ${E.esc(quem.split(' ')[0])} perde o desconto` : ''}.</span><div class="acts">${b('cancelarSim', 'Cancelar o voucher', 'perigo ')}${b('nao', 'Voltar')}</div></div>`;
@@ -128,8 +130,8 @@
       const grupo = s => d.lista.filter(v => s.includes(V.situacao(v))).sort((a, b) => b.id - a.id), vivos = grupo(['aberto', 'ativado']), usados = grupo(['usado']), fim = grupo(['vencido', 'cancelado']);
       const kpi = (n, t) => `<div><b>${n}</b><span>${t}</span></div>`;
       el.innerHTML = `<div class="top"><h1>Vouchers</h1></div>
-        ${fid && !fid.ligado ? '<p class="aviso2" style="margin:0 0 18px">O cartão fidelidade está desligado. Ligue em Fila e clientes para o convidado ganhar o carimbo.</p>' : ''}
-        <div class="noite vmes"><div class="cab"><div><h2>Um para cada assinante</h2><span class="mute">${V.txt(g)} de desconto: corte por ${F.reais(V.preco(g, 'corte'))} e corte + barba por ${F.reais(V.preco(g, 'combo'))}.</span></div>
+        ${fid && !fid.ligado ? '<p class="aviso2" style="margin:0 0 18px">O cartão fidelidade está desligado. Ligue na aba Fila para o convidado ganhar o carimbo.</p>' : ''}
+        <div class="noite vmes"><div class="cab"><div><h2>Um para cada assinante</h2><span class="mute">${V.txt(g)} de desconto: ${V.lista(g)}.</span></div>
           ${novos.length ? `<button class="btn" type="button" data-v="mes">Criar ${novos.length === 1 ? `para ${E.esc(novos[0].nome.split(' ')[0])}` : `os ${novos.length} que faltam`}</button>` : `<span class="chip on">${club.length ? 'Todos já têm o deste mês' : 'Nenhum assinante em dia'}</span>`}</div></div>
         <details class="boxfid" id="vNovo" ${criado ? 'open' : ''}><summary>Criar um voucher com código e desconto seus</summary>
           <form class="ed" id="fNovo"><label class="full">Quem vai dar<select name="padrinho"><option value="">Eu mesmo, pela barbearia</option>${club.map(c => { const n = recebeu(d, c.id) >= g.limite_mes; return `<option value="${E.esc(c.id)}" ${n ? 'disabled' : ''}>${E.esc(c.nome)}${n ? ' (já recebeu neste mês)' : ''}</option>`; }).join('')}</select></label>
@@ -216,7 +218,7 @@
   const serve = (v, id) => v.cliente_id === id && v.status === 'ativado' && v.vence >= F.dia() && !F.club(cli(id)) && !(v.so_novo && cortou(id));
   const meusDemo = id => {
     const v = D.vouchers.find(x => serve(x, id)), p = v && cli(v.padrinho);
-    return { meu: v ? { ...v, de: p ? p.nome.split(' ')[0] : null } : null, dar: D.vouchers.filter(x => x.padrinho === id && x.status !== 'cancelado').map(x => ({ ...x, status: V.situacao(x) })).reverse(), carimbo: D.fidelidade.ligado };
+    return { meu: v ? { ...v, de: p ? p.nome.split(' ')[0] : null } : null, dar: D.vouchers.filter(x => x.padrinho === id && x.status !== 'cancelado').map(x => ({ ...x, status: V.situacao(x) })).reverse(), carimbo: D.fidelidade.ligado, barba_carimba: D.fidelidade.barba_carimba };
   };
   const ativarDemo = (codigo, id) => {
     const v = D.vouchers.find(x => chave(x.codigo) === chave(codigo));

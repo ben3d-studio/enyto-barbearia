@@ -17,6 +17,7 @@
 | `supabase/assinatura.sql` | Vencimento, atraso e aceite do regulamento do Enyto Club (rodar depois do `fidelidade.sql`) |
 | `supabase/datas.sql` | O cliente escolhe a noite, e o barbeiro fecha datas |
 | `supabase/avisos.sql` | Mensagem opcional nas noites fechadas (rodar depois do `datas.sql`) |
+| `supabase/barba.sql` | Serviço só barba, R$ 25 (rodar depois do `ficha.sql` e antes do `vouchers.sql`; repetir se rodar um dos anteriores) |
 | `supabase/preferencia.sql` | Assinante só passa na frente quando o barbeiro confirma, e opção de mostrar a senha (rodar depois do `datas.sql`; repetir se rodar o `fila.sql`) |
 | `supabase/ficha.sql` | Ficha do cliente: valor das visitas, desativar e excluir cadastro |
 | `supabase/vouchers.sql` | Vouchers que o assinante dá a um amigo (rodar depois do `ficha.sql`) |
@@ -35,7 +36,7 @@ Enquanto o `config.js` estiver sem as chaves do Supabase, a área do cliente e o
 ## 1. Banco de dados (Supabase, plano gratuito)
 
 1. Crie uma conta em supabase.com com o e-mail da barbearia e clique em **New project**. Escolha a região **South America (São Paulo)** e guarde a senha do banco.
-2. Abra **SQL Editor**, cole todo o conteúdo de `supabase/banco.sql` e clique em **Run**. Depois faça o mesmo, nesta ordem, com `supabase/fila.sql`, `supabase/clientes.sql`, `supabase/fidelidade.sql`, `supabase/assinatura.sql`, `supabase/datas.sql`, `supabase/avisos.sql`, `supabase/ficha.sql`, `supabase/senha.sql`, `supabase/preferencia.sql`, `supabase/notificacoes.sql`, `supabase/vouchers.sql` e `supabase/gestao.sql`.
+2. Abra **SQL Editor**, cole todo o conteúdo de `supabase/banco.sql` e clique em **Run**. Depois faça o mesmo, nesta ordem, com `supabase/fila.sql`, `supabase/clientes.sql`, `supabase/fidelidade.sql`, `supabase/assinatura.sql`, `supabase/datas.sql`, `supabase/avisos.sql`, `supabase/ficha.sql`, `supabase/senha.sql`, `supabase/barba.sql`, `supabase/preferencia.sql`, `supabase/notificacoes.sql`, `supabase/vouchers.sql` e `supabase/gestao.sql`.
 3. Vá em **Project Settings → API** e copie:
    - **Project URL** → cole em `supabaseUrl` no `js/config.js`
    - **anon public** → cole em `supabaseKey` no `js/config.js`
@@ -101,6 +102,7 @@ O link do painel (`admin.html`) aparece dentro de cada evento.
 - **Senha (001, 002…):** continua sendo gerada, mas nasce escondida. Para mostrar no bilhete e na fila, marque **Mostrar a senha** no painel, abaixo de **Tempo de cada serviço**. Pode ligar e desligar quando quiser.
 - **Preferência:** todos entram no fim da fila, por ordem de chegada. Para adiantar um assinante com o plano em dia, abra a linha dele e toque em **Dar preferência**: ele passa quem está esperando, menos quem você já adiantou. **Subir** e **Descer** continuam valendo para qualquer um.
 - **Cartão fidelidade:** nasce desligado. No painel, abra **Cartão fidelidade**, confira as regras e ligue. Cada avulso que você registra carimba sozinho; **Carimbo extra** serve para visita antiga ou bônus. Com o cartão completo, use o prêmio na ficha do cliente ou ao finalizar na fila. **Desfazer último** tira o carimbo ou devolve os carimbos do prêmio. O cliente vê quantos dias faltam para o carimbo mais antigo ou o prêmio vencer, e a contagem fica amarela nos últimos 15 dias.
+- **Só barba (R$ 25):** é sempre avulsa, mesmo para assinante, e não gasta uso do plano. Não ganha carimbo até você marcar **Só barba também ganha carimbo** no cartão fidelidade. Para cobrar pelo site, crie o link na InfinitePay e cole em `pagamentoAvulsoBarba` no `js/config.js`; vazio, paga na barbearia.
 - **Tempo de cada serviço:** ajuste no painel. A espera que o cliente vê sai daí. A noite vai até as 4h, então a fila não some à meia-noite.
 - **Assinatura:** o cliente paga pela InfinitePay. Depois do pagamento, no painel, toque em **Ativar plano**, escolha o plano e a data de adesão. O ciclo renova no mesmo dia de cada mês. No dia do vencimento, o cliente aparece em **Pagamentos para conferir**: confira na InfinitePay e toque em **Recebi**. **Sem essa marcação, ele vê um aviso e, depois de 5 dias, perde a coroa e o uso do plano até você marcar.** Quem já era assinante só entra nesse controle quando você abre **Plano**, confere o vencimento e salva. Para pausar, desmarque **Assinatura ativa**.
 

@@ -2,9 +2,9 @@
 (function () {
   const E = window.EnytoApp, F = E.fila = {};
   const pad = n => String(n).padStart(2, '0');
-  F.SERV = { corte: 'Corte', combo: 'Corte + barba' };
-  F.PRECO = { corte: 'R$ 40', combo: 'R$ 50' };
-  F.VALOR = { corte: 40, combo: 50 };
+  F.SERV = { corte: 'Corte', combo: 'Corte + barba', barba: 'Barba' };
+  F.PRECO = { corte: 'R$ 40', combo: 'R$ 50', barba: 'R$ 25' };
+  F.VALOR = { corte: 40, combo: 50, barba: 25 };
   F.reais = v => 'R$ ' + Number(v).toLocaleString('pt-BR', { minimumFractionDigits: Number(v) % 1 ? 2 : 0, maximumFractionDigits: 2 });
   /* combinado = preço acertado com um cliente, que pode valer para mais de uma pessoa */
   F.gente = l => l.reduce((s, p) => s + (p.pessoas || 1), 0);
@@ -40,7 +40,7 @@
 
   /* minutos até chegar a vez: resto de quem está na cadeira + quem está na frente */
   F.minutos = (cfg, cadeira, frente) => {
-    const t = p => p.minutos || (p.servico === 'combo' ? cfg.min_combo : cfg.min_corte);
+    const t = p => p.minutos || cfg['min_' + p.servico] || cfg.min_corte;
     const resto = cadeira ? Math.max(3, t(cadeira) - Math.max(0, Math.floor((Date.now() - new Date(cadeira.desde)) / 6e4))) : 0;
     return resto + frente.reduce((s, p) => s + t(p), 0);
   };
@@ -54,7 +54,7 @@
   const D = E.demoDB;
 
   if (E.demo) {
-    D.config = { min_corte: 30, min_combo: 30, fechada_dia: null };
+    D.config = { min_corte: 30, min_combo: 30, min_barba: 30, fechada_dia: null };
     D.combinados = [{ cliente_id: 'd4', descricao: 'Corte dos gêmeos', servico: 'corte', pessoas: 2, valor: 60, minutos: 30 }];
     D.clientes.forEach((c, i) => { c.nascimento = ['1994-03-12', '1990-07-25', '1988-11-03', '1999-01-18'][i]; });
     D.pagamentos = [{ id: 1, cliente_id: 'd4', tipo: 'combo', valor: 50, status: 'aberto', criado_em: new Date(Date.now() - 40 * 6e4).toISOString() }];
@@ -161,6 +161,7 @@
   F.PAGAR = {
     corte: { nome: 'Corte avulso', valor: 40, link: 'pagamentoAvulsoCorte' },
     combo: { nome: 'Corte + barba avulso', valor: 50, link: 'pagamentoAvulsoCombo' },
+    barba: { nome: 'Barba avulsa', valor: 25, link: 'pagamentoAvulsoBarba' },
     plano_corte: { nome: 'Plano Corte', valor: 120, link: 'pagamentoCorte', plano: true },
     plano_combo: { nome: 'Plano Combo', valor: 150, link: 'pagamentoCombo', plano: true }
   };
@@ -208,11 +209,11 @@
     if (falta(r.error)) semAviso = true;
     return r.data || [];
   };
-  /* a senha do dia existe sempre; o barbeiro escolhe no painel se ela aparece. Sem a coluna (preferencia.sql), fica escondida */
-  F.mostraSenha = async () => {
-    if (E.demo) return D.config.mostrar_senha;
-    const r = await E.sb.from('fila_config').select('mostrar_senha').eq('id', 1).maybeSingle();
-    return !!(r.data && r.data.mostrar_senha);
+  /* a senha do dia existe sempre; o barbeiro escolhe no painel se ela aparece. Sem a coluna (preferencia.sql), fica escondida.
+     min_barba vazio = o barba.sql ainda não rodou, e o serviço não aparece */
+  F.extras = async () => {
+    if (E.demo) return { mostrar_senha: D.config.mostrar_senha, min_barba: D.config.min_barba };
+    return (await E.sb.from('fila_config').select('mostrar_senha, min_barba').eq('id', 1).maybeSingle()).data || {};
   };
   const filaAgora = async () => {
     if (!E.demo) {
@@ -239,7 +240,7 @@
     if (!E.demo) return ok(await E.sb.rpc('entrar_na_fila', { p_servico: servico }));
     porDemo({ cliente_id: EU, servico });
   };
-  /* outra noite: 'corte', 'combo' ou 'combinado' */
+  /* outra noite: 'corte', 'combo', 'barba' ou 'combinado' */
   F.reservar = async (dia, servico) => {
     if (!E.demo) return ok(await E.sb.rpc('reservar_noite', { p_dia: dia, p_servico: servico }));
     const l = D.futuras.filter(p => p.dia === dia).sort(ordem);
