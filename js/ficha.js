@@ -68,7 +68,7 @@
       <section class="fbox"><h2>Frequência</h2><ul class="fmes">${r.meses.map(m => `<li class="${m.n ? 'on' : ''}"><b>${m.n}</b><span>${MES[+m.k.slice(5) - 1]}</span></li>`).join('')}</ul><small class="mute">Visitas por mês, nos últimos 6 meses.${r.faltas ? ` Marcou e não apareceu: ${conta(r.faltas, 'vez', 'vezes')}.` : ''}</small></section>
       ${cfg ? `<section class="fbox"><h2>Cartão fidelidade</h2><p class="fcar"><b>${st.total}</b> ${st.total === 1 ? 'carimbo válido' : 'carimbos válidos'}</p><small class="mute">${!cfg.ligado ? 'O cartão está desligado.' : st.pronto ? `<b>Prêmio liberado:</b> ${E.esc(cfg.premio)}, até ${E.fmtData(st.ate)}.` : F.club(c) ? 'Assinante não junta carimbo.' : `Faltam ${cfg.meta - st.n} para ganhar: ${E.esc(cfg.premio)}.`}${r.premios ? ` Já usou ${conta(r.premios, 'prêmio', 'prêmios')}.` : ''}</small></section>` : ''}</div>
       <section class="fbox"><h2>Histórico</h2>${lista.length ? `<ol class="fhis">${lista.map(m => `<li class="${m.pg ? 'pg' : ''}"><time>${E.fmtData(m.dia)}</time><span>${E.esc(m.t)}<small>${m.s}</small></span><b>${m.v}</b></li>`).join('')}</ol>${r.mov.length > lista.length ? `<button class="btn ghost sm" type="button" data-a="fichaTudo">Ver todos os ${r.mov.length}</button>` : ''}` : '<p class="mute">Nenhuma visita ou pagamento ainda.</p>'}</section>
-      <section class="fbox"><h2>Corrigir dados</h2>${v.editor}</section>`;
+      <section class="fbox"><h2>Corrigir dados</h2>${v.editor}</section>${K.boxSenha(v)}`;
     if (!('desativado_em' in c)) return h;                               // o ficha.sql ainda não rodou
     const quem = `<b>${nome}</b>, WhatsApp <b>${tel}</b>`, b = (a, t, cls = 'ghost ') => `<button class="btn ${cls}sm" type="button" data-a="${a}" data-id="${id}">${t}</button>`;
     h += `<section class="fbox"><h2>Cadastro falso ou repetido</h2>`;
@@ -77,6 +77,22 @@
     else if (off) h += `<p class="mute">Desativado em ${E.fmtData(c.desativado_em)}. Não aparece na lista nem entra na fila.</p><div class="acts">${b('reativar', 'Reativar cadastro', '')}${r.temHistorico ? '' : b('excluir', 'Excluir cadastro')}</div>`;
     else h += `<p class="mute">${plano ? 'Este cliente tem assinatura ativa. Para desativar, pause o plano primeiro.' : r.temHistorico ? 'Este cliente já tem visita ou pagamento, então não dá para excluir sem estragar suas contas. Você pode desativar.' : 'Sem visita e sem pagamento: pode excluir.'}</p>${plano ? '' : `<div class="acts">${r.temHistorico ? '' : b('excluir', 'Excluir cadastro')}${b('desativar', 'Desativar')}</div>`}`;
     return h + '</section>';
+  };
+
+  /* o cliente esqueceu a senha: o barbeiro cria uma provisória, que aparece uma vez só */
+  K.boxSenha = v => {
+    const { c } = v, id = E.esc(c.id), b = (a, t, cls = 'ghost ') => `<button class="btn ${cls}sm" type="button" data-a="${a}" data-id="${id}">${t}</button>`;
+    const link = v.email ? b('linkSenha', 'Enviar link por e-mail') : '', prov = 'trocar_senha' in c;
+    if (!prov && !link) return '';
+    const msg = `Oi, ${(c.nome || '').split(' ')[0]}! Sua senha provisória da Enyto Barbearia é: ${v.senha}\n\nEntre em ${new URL('cliente.html', location.href).href} com o e-mail ${v.email || 'do seu cadastro'}. O site vai pedir para você criar a sua senha.`;
+    return `<section class="fbox"><h2>Esqueceu a senha</h2>${v.senha ? `<p>Senha provisória de <b>${E.esc(c.nome)}</b>:</p><p class="fsenha">${E.esc(v.senha)}</p><p class="mute">Ela só aparece agora. Quando ele entrar, o site pede para criar a dele.</p>
+        <div class="acts">${F.telOk(c.telefone) ? `<a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/55${F.telNum(c.telefone)}?text=${encodeURIComponent(msg)}">Enviar no WhatsApp</a>` : ''}${b('copiarSenha', 'Copiar senha')}</div>`
+      : v.confirma === 'senha' ? `<div class="conf"><span>Criar uma senha nova para <b>${E.esc(c.nome)}</b>? A senha atual deixa de funcionar. Confira antes se é ele mesmo pedindo, pelo WhatsApp <b>${E.esc(c.telefone || 'do cadastro')}</b>.</span><div class="acts">${b('senhaSim', 'Criar senha', '')}${b('fichaNao', 'Cancelar')}</div></div>`
+      : `<p class="mute">${prov ? 'Crie uma senha provisória e mande pelo WhatsApp.' : 'O link chega no e-mail do cadastro.'}${c.trocar_senha ? ' <b style="color:#ffd27a">Já tem uma provisória que ele ainda não trocou.</b>' : ''}</p><div class="acts">${prov ? b('senha', 'Criar senha provisória', '') : ''}${link}</div>`}</section>`;
+  };
+  K.senha = async c => {
+    if (!E.demo) return ok(await E.sb.rpc('criar_senha_provisoria', { p_cliente: c.id }));
+    c.trocar_senha = true; return 'k7mw3dxe';
   };
 
   K.desativar = async (c, sim) => {
@@ -93,7 +109,7 @@
   if (E.demo) {
     const ha = n => new Date(Date.now() - n * 864e5).toISOString();
     D.clientes.push({ id: 'd5', nome: 'Asdf Teste', telefone: '(81) 99999-9999', plano: null, inicio: null, ativo: false, email: 'asdf@exemplo.com', nascimento: null, pago_ate: null });
-    D.clientes.forEach((c, i) => { c.desativado_em = null; c.criado_em = ha([80, 100, 3, 110, 1][i]); });
+    D.clientes.forEach((c, i) => { c.desativado_em = null; c.trocar_senha = false; c.criado_em = ha([80, 100, 3, 110, 1][i]); });
     [['d4', 'avulso', 'Corte', 38], ['d4', 'avulso', 'Corte dos gêmeos (R$ 60)', 61], ['d4', 'avulso', 'Corte + barba', 84], ['d4', 'avulso', 'Corte', 107],
       ['d2', 'plano', 'Corte', 27], ['d2', 'plano', 'Corte', 34], ['d2', 'plano', 'Corte', 41], ['d2', 'plano', 'Corte', 48], ['d2', 'avulso', 'Corte', 62], ['d2', 'avulso', 'Corte', 97],
       ['d1', 'avulso', 'Corte + barba', 44], ['d1', 'avulso', 'Corte + barba', 78]].forEach(([cliente_id, tipo, servico, n]) => D.usos.push({ id: 900 + n, cliente_id, tipo, servico, data: ha(n) }));

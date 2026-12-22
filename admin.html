@@ -106,6 +106,7 @@ main{max-width:1240px}
 .fhis li:first-child{border:0}
 .fhis time{min-width:84px;color:var(--mute);font-size:14px;flex:none}.fhis span{flex:1;min-width:0;overflow-wrap:anywhere}.fhis b{white-space:nowrap}
 .fhis small{display:block;color:var(--mute)}.fhis .pg b{color:var(--g)}
+.fsenha{font:800 30px/1.2 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em;color:var(--g);user-select:all}
 .btn.perigo{background:#b3261e;color:#fff}
 .cli h3 button{all:unset;cursor:pointer;text-decoration:underline;text-decoration-color:#2a5a3e;text-underline-offset:4px}
 .cli h3 button:focus-visible{outline:2px solid var(--g);outline-offset:3px}
@@ -425,7 +426,7 @@ main{max-width:1240px}
       <label class="full">WhatsApp<input name="telefone" type="tel" inputmode="tel" maxlength="30" placeholder="(81) 91234-5678" value="${E.esc(c.telefone)}"></label>
       ${'nascimento' in c ? `<label class="full">Data de nascimento<input name="nascimento" type="date" min="1900-01-01" max="${E.hojeISO()}" value="${E.esc(c.nascimento || '')}"></label>` : ''}
       ${email ? `<span class="mute full" style="overflow-wrap:anywhere">Entra com o e-mail <b style="color:var(--ink)">${E.esc(email)}</b></span>` : ''}
-      <div class="acts full"><button class="btn sm" type="submit">Salvar</button>${email ? `<button class="btn ghost sm" type="button" data-a="senha" data-id="${E.esc(c.id)}">Enviar link de nova senha</button>` : ''}</div>
+      <div class="acts full"><button class="btn sm" type="submit">Salvar</button></div>
     </form>`;
   };
   const editorAcordo = c => {
@@ -477,7 +478,7 @@ main{max-width:1240px}
     if (a === 'ficha') { location.hash = 'cliente=' + c.id; return; }
     if (a === 'voltarLista') return fechaFicha();
     if (a === 'fichaTudo') { ficha.tudo = true; return renderFicha(); }
-    if (a === 'excluir' || a === 'desativar' || a === 'fichaNao') { ficha.confirma = a === 'fichaNao' ? null : a; return renderFicha(); }
+    if (a === 'excluir' || a === 'desativar' || a === 'senha' || a === 'fichaNao') { ficha.confirma = a === 'fichaNao' ? null : a; return renderFicha(); }
     if (a === 'desativarSim' || a === 'reativar') { const sim = a !== 'reativar'; return mexer(b, async () => { await K.desativar(c, sim); ficha.confirma = null; }, () => sim ? 'Cadastro desativado' : 'Cadastro reativado'); }
     if (a === 'excluirSim') return mexer(b, async () => { await K.excluir(c); fechaFicha(); }, () => `Cadastro de ${c.nome || 'sem nome'} excluído`);
     const p = b.dataset.p ? lista.find(x => String(x.id) === b.dataset.p) : F.naCadeira(lista);
@@ -487,7 +488,9 @@ main{max-width:1240px}
     if (a === 'vem') return mexer(b, () => F.mudar(p, { aceito: true }), () => `${dono(p).nome.split(' ')[0]} confirmado`);
     if (a === 'fecharFila') { const f = config.fechada_dia === F.dia(), nt = agenda && agenda.noites.some(n => n.dia === F.dia()); return mexer(b, async () => { if (nt) await F.fecharNoite(F.dia(), null); await F.config({ fechada_dia: f || nt ? null : F.dia() }); }, () => f || nt ? 'Fila aberta' : 'Fila fechada para novos. Quem já está continua.'); }
     if (a === 'naFilaAcordo') return mexer(b, () => F.entrarCombinado(c.id), () => `${c.nome.split(' ')[0]} entrou na fila`);
-    if (a === 'senha') return mexer(b, () => F.linkSenha(emails[c.id]), () => `Link enviado para ${emails[c.id]}`);
+    if (a === 'linkSenha') { b.disabled = true; try { await F.linkSenha(emails[c.id]); toast(`Link enviado para ${emails[c.id]}`); } catch (e) { toast('O e-mail não saiu. Use a senha provisória.'); } b.disabled = false; return; }
+    if (a === 'senhaSim') { b.disabled = true; try { ficha.senha = await K.senha(c); ficha.confirma = null; renderFicha(); } catch (e) { b.disabled = false; toast('Erro: ' + e.message); } return; }
+    if (a === 'copiarSenha') return navigator.clipboard.writeText(ficha.senha).then(() => toast('Senha copiada'), () => toast('Não copiou. Anote a senha.'));
     if (a === 'pago' || a === 'naoPago') {
       const g = pagos.find(x => String(x.id) === b.dataset.g), sim = a === 'pago', dia = $('pg-' + g.id).value;
       if (sim && (!dia || dia > E.hojeISO())) return toast('Confira a data do pagamento');
