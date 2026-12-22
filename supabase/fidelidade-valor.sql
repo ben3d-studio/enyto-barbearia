@@ -1,15 +1,16 @@
 -- ===== Cartão fidelidade por valor =====
--- Rode no Supabase > SQL Editor DEPOIS de todos os outros. Se rodar o fidelidade.sql de novo, rode este também, por último.
+-- Rode no Supabase > SQL Editor DEPOIS de todos os outros. Se rodar o fidelidade.sql ou o barba.sql de novo, rode este também, por último.
 -- Não apaga nada e pode rodar mais de uma vez. O cartão continua ligado ou desligado, como estava.
 -- Cada serviço avulso pago soma o valor dele. O cliente troca por barba ou por corte, e o que sobrar continua no cartão.
 
 do $$ begin
   if to_regclass('public.carimbos') is null or to_regprocedure('public.valor_do_uso(text, text)') is null then
-    raise exception 'Rode primeiro o fidelidade.sql e o ficha.sql, e depois este arquivo.';
+    raise exception 'Rode primeiro o fidelidade.sql, o ficha.sql e o barba.sql, e depois este arquivo.';
   end if;
+  if public.valor_do_uso('avulso', 'Barba') is null then raise exception 'Rode primeiro o barba.sql, e depois este arquivo.'; end if;
 end $$;
 
--- quanto o cliente precisa juntar para cada prêmio (muda no painel). As colunas meta e premio não são mais usadas.
+-- quanto o cliente precisa juntar para cada prêmio (muda no painel). As colunas meta, premio e barba_carimba não são mais usadas.
 alter table public.fidelidade_config
   add column if not exists premio_barba int not null default 140 check (premio_barba between 25 and 2000),
   add column if not exists premio_corte int not null default 200 check (premio_corte between 40 and 2000);

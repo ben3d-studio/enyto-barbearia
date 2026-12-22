@@ -4,15 +4,16 @@
 -- O barbeiro cria o código no painel. O convidado digita o código na área dele e o desconto entra sozinho na fila.
 
 do $$ begin
-  if to_regprocedure('public.valor_do_uso(text, text)') is null or to_regclass('public.carimbos') is null or to_regclass('public.noites') is null then
-    raise exception 'Rode primeiro o fidelidade.sql, o datas.sql e o ficha.sql, e depois este arquivo.';
+  if to_regprocedure('public.valor_do_uso(text, text)') is null or to_regclass('public.carimbos') is null or to_regclass('public.noites') is null
+     or not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'fidelidade_config' and column_name = 'barba_carimba') then
+    raise exception 'Rode primeiro o fidelidade.sql, o datas.sql, o ficha.sql e o barba.sql, e depois este arquivo.';
   end if;
 end $$;
 
 -- regras dos próximos vouchers (uma linha só, mudadas no painel). Os já criados não mudam
 create table if not exists public.voucher_config (
   id int primary key default 1 check (id = 1),
-  desconto int not null default 50 check (desconto between 1 and 100),               -- no corte e no combo
+  desconto int not null default 50 check (desconto between 1 and 100),               -- em qualquer serviço
   em_reais boolean not null default false,                                           -- false = em %, true = em R$
   limite_mes int not null default 1 check (limite_mes between 0 and 20),             -- por assinante
   validade_dias int not null default 15 check (validade_dias between 1 and 90),
@@ -102,7 +103,7 @@ alter table public.presencas add column if not exists voucher_id bigint referenc
 
 create or replace function public.voucher_na_fila() returns trigger
 language plpgsql security definer set search_path = public as $$
-declare v vouchers; serv text := case new.servico when 'combo' then 'Corte + barba' else 'Corte' end;
+declare v vouchers; serv text := case new.servico when 'combo' then 'Corte + barba' when 'barba' then 'Barba' else 'Corte' end;
 begin
   if new.cliente_id is null or new.status <> 'confirmado' then return new; end if;
   if new.valor is not null then
@@ -292,7 +293,8 @@ language sql security definer set search_path = public stable as $$
     'dar', coalesce((select json_agg(json_build_object('codigo', v.codigo, 'desconto', v.desconto, 'em_reais', v.em_reais, 'dias', v.dias, 'vence', v.vence,
               'status', case when v.status in ('aberto','ativado') and v.vence < dia_da_fila() then 'vencido' else v.status end) order by v.id desc)
             from vouchers v where v.padrinho = auth.uid() and v.status <> 'cancelado' and v.mes >= date_trunc('month', dia_da_fila())::date - interval '1 month'), '[]'::json),
-    'carimbo', coalesce((select ligado from fidelidade_config where id = 1), false))
+    'carimbo', coalesce((select ligado from fidelidade_config where id = 1), false),
+    'barba_carimba', coalesce((select barba_carimba from fidelidade_config where id = 1), false))
 $$;
 
 revoke execute on function public.voucher_chave(text), public.voucher_preco(text, int, boolean), public.ja_cortou(uuid, bigint), public.voucher_para(uuid, date, bigint), public.voucher_na_fila(),

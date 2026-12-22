@@ -22,7 +22,7 @@
     if (u.tipo !== 'avulso') return 0;
     if (u.valor != null) return Number(u.valor);
     const m = /\(R\$ ([\d.]+(?:,\d{1,2})?)\)$/.exec(u.servico);
-    return m ? Number(m[1].replace(/\./g, '').replace(',', '.')) : u.servico === 'Corte + barba' ? 50 : u.servico === 'Corte' ? 40 : 0;
+    return m ? Number(m[1].replace(/\./g, '').replace(',', '.')) : F.VALOR[Object.keys(F.SERV).find(k => F.SERV[k] === u.servico)] || 0;
   };
 
   /* cada dinheiro conta uma vez: a visita avulsa vale o preço dela, e o pagamento avulso feito pelo site é o dessa visita.

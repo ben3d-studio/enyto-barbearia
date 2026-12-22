@@ -47,7 +47,7 @@ function sincronizar() {
     const plano = c.ativo && c.plano ? (c.plano === 'combo' ? 'Plano Combo' : 'Plano Corte') : 'Avulso';
     const sit = p.status === 'atendido' ? 'atendido' : p.aceito ? 'confirmado' : 'CONFIRMAR';
     const titulo = `${posicao[p.id] || ''}º ${c.nome || p.nome || 'Cliente'} · ${plano}` + (sit === 'CONFIRMAR' ? ' · confirmar' : '');
-    const servico = { corte: 'Corte', combo: 'Corte + barba' }[p.servico];
+    const servico = { corte: 'Corte', combo: 'Corte + barba', barba: 'Barba' }[p.servico];
     const desc = [`Situação: ${sit}`, servico ? `Serviço: ${servico}` : '', `WhatsApp: ${c.telefone || '-'}`, LINK_PAINEL ? `Painel: ${LINK_PAINEL}` : ''].filter(Boolean).join('\n');
     const cor = sit === 'atendido' ? CalendarApp.EventColor.GRAY : sit === 'confirmado' ? CalendarApp.EventColor.GREEN : CalendarApp.EventColor.YELLOW;
 
