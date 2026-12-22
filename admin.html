@@ -137,7 +137,6 @@ main{max-width:1240px}
 .fhis small{display:block;color:var(--mute)}.fhis .pg b{color:var(--g)}
 .fsenha{font:800 30px/1.2 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em;color:var(--g);user-select:all}
 .btn.perigo{background:#b3261e;color:#fff}
-.abas{max-width:440px;margin-bottom:22px}
 #abaVou .boxfid,#abaVou .vmes{margin-bottom:14px}
 #abaVou .ed{align-items:end}
 #abaVou .boxfid .ed{border:0;padding-top:0}
@@ -167,16 +166,12 @@ main{max-width:1240px}
   </section>
 
   <section class="hide" id="vPainel">
-    <div class="tabs" id="abasPainel" role="navigation" aria-label="Partes do painel"><a href="#fila">Clientes</a><a href="#estoque">Estoque</a><a href="#financas">Finanças</a></div>
+    <div class="tabs" id="abasPainel" role="navigation" aria-label="Partes do painel"><a href="#fila">Fila</a><a href="#vouchers" class="hide" id="linkVou">Vouchers</a><a href="#estoque">Estoque</a><a href="#financas">Finanças</a></div>
     <div id="gestao" class="hide"></div>
     <div id="ficha" class="hide"></div>
     <div id="geral">
-    <div class="tabs abas hide" role="tablist" id="abas">
-      <button type="button" role="tab" data-aba="fila" aria-selected="true" aria-controls="abaFila">Fila e clientes</button>
-      <button type="button" role="tab" data-aba="vouchers" aria-selected="false" aria-controls="abaVou">Vouchers</button>
-    </div>
-    <div id="abaVou" class="hide" role="tabpanel"></div>
-    <div id="abaFila" role="tabpanel">
+    <div id="abaVou" class="hide"></div>
+    <div id="abaFila">
     <div class="top anim"><h1>Enyto Club</h1><span class="mute" id="hoje"></span></div>
     <div class="inst" data-instalar hidden><span><b>Deixe o painel junto dos seus apps</b> e abra a fila com um toque.</span><button class="btn sm" type="button" data-instalar-ja>Instalar no celular</button><button class="btn ghost sm" type="button" data-instalar-nao>Agora não</button></div>
     <div class="noite anim">
@@ -306,14 +301,13 @@ main{max-width:1240px}
     try { vou = await V.carregar(); } catch (e) { return; }                 // sem internet: fica com os que já tinha
     const t = poeVou(vou);
     if (tudo || (!t.ocupado && !t.igual)) t.render();
-    $('abas').classList.toggle('hide', !vou); trocaAba();
+    $('linkVou').classList.toggle('hide', !vou);   // só aparece depois do vouchers.sql
+    trocaAba();
   }
   function trocaAba() {
     const v = !!vou && location.hash === '#vouchers';
     $('abaVou').classList.toggle('hide', !v); $('abaFila').classList.toggle('hide', v);
-    document.querySelectorAll('#abas button').forEach(b => b.setAttribute('aria-selected', (b.dataset.aba === 'vouchers') === v));
   }
-  $('abas').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { history.replaceState(null, '', b.dataset.aba === 'vouchers' ? '#vouchers' : location.pathname + location.search); trocaAba(); } });
 
   /* ---------- ficha do cliente: #cliente=id, para o botão voltar do celular funcionar ---------- */
   let ficha = null;

@@ -251,7 +251,7 @@
   G.mostrar = () => {
     const h = location.hash.slice(1), nova = h === 'estoque' || h === 'financas' ? h : '';
     $('vPainel').classList.toggle('na-gestao', !!nova); el().classList.toggle('hide', !nova);
-    document.querySelectorAll('#abasPainel a').forEach(a => a.getAttribute('href') === '#' + (nova || 'fila') ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+    document.querySelectorAll('#abasPainel a').forEach(a => a.getAttribute('href') === '#' + (nova || (h === 'vouchers' ? h : 'fila')) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
     if (nova === aba) return; aba = nova; form = null; aberto = null; certeza = '';
     if (nova) { el().innerHTML = '<p class="vazio" role="status">Abrindo…</p>'; scrollTo(0, 0); atualizar(); } else el().innerHTML = '';
   };

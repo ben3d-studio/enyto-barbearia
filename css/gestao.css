@@ -2,7 +2,7 @@
 :root{--ent:#1fa552;--sai:#5b8def}
 :root[data-tema=claro]{--ent:#0a7a3e;--sai:#3b6fd6}
 #abasPainel{margin-bottom:22px}
-#abasPainel a{flex:1;min-height:44px;display:grid;place-items:center;border-radius:999px;color:var(--mute);font:700 15px Montserrat,sans-serif;text-decoration:none}
+#abasPainel a{flex:1 1 auto;padding:0 6px;min-height:44px;display:grid;place-items:center;border-radius:999px;color:var(--mute);font:700 15px Montserrat,sans-serif;text-decoration:none}
 #abasPainel a[aria-current]{background:var(--g);color:var(--on)}
 .na-gestao>:not(#abasPainel):not(#gestao){display:none!important}
 #gestao{display:grid;gap:16px}
