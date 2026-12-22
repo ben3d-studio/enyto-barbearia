@@ -11,6 +11,8 @@
 | `supabase/banco.sql` | Cria o banco de dados (rodar uma vez) |
 | `supabase/fila.sql` | Acrescenta a fila online ao banco (rodar depois do `banco.sql`) |
 | `supabase/clientes.sql` | Preço combinado, data de nascimento e pagamentos (rodar depois do `fila.sql`) |
+| `supabase/gestao.sql` | Estoque, procedimentos químicos, finanças e fotos dos produtos, só para o barbeiro (rodar depois do `ficha.sql`) |
+| `js/gestao.js` e `css/gestao.css` | As abas **Estoque** e **Finanças** do painel |
 | `supabase/fidelidade.sql` | Acrescenta o cartão fidelidade ao banco (rodar por último, depois do `clientes.sql`) |
 | `supabase/assinatura.sql` | Vencimento, atraso e aceite do regulamento do Enyto Club (rodar depois do `fidelidade.sql`) |
 | `supabase/datas.sql` | O cliente escolhe a noite, e o barbeiro fecha datas |

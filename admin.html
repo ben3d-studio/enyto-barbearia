@@ -20,6 +20,7 @@
 <script src="js/tema.js"></script>
 <link rel="stylesheet" href="css/tema.css">
 <link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/gestao.css">
 <style>
 main{max-width:1240px}
 .auth{max-width:420px;margin:0 auto;display:grid;gap:16px}
@@ -166,6 +167,8 @@ main{max-width:1240px}
   </section>
 
   <section class="hide" id="vPainel">
+    <div class="tabs" id="abasPainel" role="navigation" aria-label="Partes do painel"><a href="#fila">Clientes</a><a href="#estoque">Estoque</a><a href="#financas">Finanças</a></div>
+    <div id="gestao" class="hide"></div>
     <div id="ficha" class="hide"></div>
     <div id="geral">
     <div class="tabs abas hide" role="tablist" id="abas">
@@ -239,6 +242,7 @@ main{max-width:1240px}
 <script src="js/avisos.js"></script>
 <script src="js/fila.js"></script>
 <script src="js/fidelidade.js"></script>
+<script src="js/gestao.js"></script>
 <script src="js/assinatura.js"></script>
 <script src="js/ficha.js"></script>
 <script src="js/voucher.js"></script>
@@ -748,7 +752,7 @@ main{max-width:1240px}
       const { data } = await E.sb.from('clientes').select('admin').eq('id', user.id).single();
       if (!data || !data.admin) { show('vAuth'); return aviso('Esta conta não tem acesso ao painel.', true); }
     }
-    show('vPainel'); $('sair').classList.remove('hide'); await carregar(); if (naFicha()) abrirFicha();
+    show('vPainel'); E.gestao.mostrar(); $('sair').classList.remove('hide'); await carregar(); if (naFicha()) abrirFicha();
     if (!parar) parar = F.aoVivo(() => carregarFila());
   }
   $('fAuth').addEventListener('submit', async e => {
@@ -760,7 +764,7 @@ main{max-width:1240px}
     if (error) return aviso(/Invalid login/i.test(error.message) ? 'E-mail ou senha incorretos.' : error.message, true);
     aviso(''); entrarPainel();
   });
-  $('sair').onclick = async () => { if (parar) { parar(); parar = null; } if (!E.demo) await E.sair(); $('sair').classList.add('hide'); show('vAuth'); };
+  $('sair').onclick = async () => { if (parar) { parar(); parar = null; } if (!E.demo) await E.sair(); E.gestao.fechar(); $('sair').classList.add('hide'); show('vAuth'); };
 
   if (E.demo) entrarPainel();
   else E.sessao().then(s => { if (s === 'dentro') entrarPainel(); else if (s === 'rede') aviso('Sem internet agora. Abra de novo quando voltar: seu login continua guardado.', true); });
