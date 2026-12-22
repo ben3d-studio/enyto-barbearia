@@ -8,6 +8,15 @@ window.ENYTO = {
   pagamentoCombo: 'https://invoice.infinitepay.io/plans/enyto/M43GJfuHUN',  // link de pagamento da InfinitePay do Plano Combo (R$ 150)
   pagamentoAvulsoCorte: 'https://link.infinitepay.io/enyto/VC1DLTAtUg-5zdqsEDiqr-40,00',  // link de pagamento da InfinitePay do corte avulso (R$ 40)
   pagamentoAvulsoCombo: 'https://link.infinitepay.io/enyto/VC1DLTAtUg-BcVtqsGKBG-50,00',  // link de pagamento da InfinitePay do combo avulso (R$ 50)
+
+  // Caixinha de Natal: opcional, aparece no agradecimento, depois que você marca o atendimento como feito no painel. Sem Pix e sem link, ela não aparece.
+  caixinha: {
+    ate: '2026-12-31',   // último dia em que aparece
+    pix: '',             // chave Pix que pode ficar visível no site. Celular: '+5581912345678'. CPF ou CNPJ: só números. E-mail e chave aleatória: igual ao banco
+    nome: 'Enyto Barbearia',   // nome que vai no código Pix (o banco mostra o nome do dono da chave)
+    links: { 5: '', 10: '', 20: '', outro: '' }   // se preferir InfinitePay: um link para cada valor, com o pix vazio
+  },
+
   supabaseUrl: 'https://cqsedetlogykuofwbsgp.supabase.co',     // Supabase > Project Settings > API > Project URL
   supabaseKey: 'sb_publishable_O-FaUbCIQVfYSOKshKb4Bw_39mKEVvU',     // Supabase > Project Settings > API > anon public key
 

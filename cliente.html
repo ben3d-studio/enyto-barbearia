@@ -186,6 +186,7 @@
 <script src="js/fila.js"></script>
 <script src="js/fidelidade.js"></script>
 <script src="js/assinatura.js"></script>
+<script src="js/caixinha.js"></script>
 <script>
 {
   const E = window.EnytoApp, F = E.fila, A = E.assinatura, $ = id => document.getElementById(id);
@@ -249,7 +250,7 @@
       return;
     }
     const antes = statusEu; statusEu = st.eu ? st.eu.status : '';
-    if (antes === 'confirmado' && statusEu === 'atendido') return carregar();   // carimbo ou uso do plano novo
+    if (antes === 'confirmado' && statusEu === 'atendido') return carregar().then(() => scrollTo({ top: 0, behavior: 'smooth' }));   // agradecimento, carimbo ou uso do plano novo
     const eu = st.eu, vez = !!eu && eu.status === 'confirmado' && eu.chamado;
     if (vez && eraVez === false && navigator.vibrate) navigator.vibrate([300, 150, 300, 150, 600]);
     document.title = vez ? 'É a sua vez!' : titulo;
@@ -410,6 +411,7 @@
       $('boxFid').classList.toggle('hide', !tem);
       $('boxFid').innerHTML = tem ? L.cartao(fid.cfg, st) : '';
     }
+    if (E.caixinha.visitou(usos)) E.caixinha.mostrar($('boxLista'));
     $('boxFaq').innerHTML = A.faq();
     renderPag(!!P);
     const falta = 'nascimento' in cli && (!cli.nascimento || !F.telSalvo(cli.telefone));
