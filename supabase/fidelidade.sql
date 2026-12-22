@@ -1,5 +1,5 @@
 -- ===== Cartão fidelidade dos avulsos =====
--- Rode no Supabase > SQL Editor DEPOIS do fila.sql e ANTES de publicar o site novo.
+-- Rode no Supabase > SQL Editor DEPOIS do fila.sql e do clientes.sql, e ANTES de publicar o site novo.
 -- Só acrescenta: não apaga nada e pode rodar mais de uma vez. O cartão nasce DESLIGADO: ligue no painel.
 
 -- regras do cartão (uma linha só, mudadas no painel)

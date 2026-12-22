@@ -54,6 +54,7 @@
 .serv input{width:20px;height:20px;min-height:0;padding:0;flex:none;accent-color:var(--g)}
 .serv span{flex:1}
 .serv small{display:block;font-weight:400;color:var(--mute);font-size:14px}
+.serv s{font-weight:500;font-size:14px;color:var(--mute);margin-right:4px}
 .serv b{font:800 17px Montserrat,sans-serif;color:var(--g);text-align:right}
 .bilhete{--x:42%;flex:1 1 100%;display:grid;grid-template-columns:var(--x) minmax(0,1fr);background:var(--g);color:#04140a;border-radius:20px;
   -webkit-mask:radial-gradient(circle 12px at var(--x) 0,#0000 96%,#000) top/100% 51% no-repeat,radial-gradient(circle 12px at var(--x) 100%,#0000 96%,#000) bottom/100% 51% no-repeat;
@@ -85,6 +86,11 @@
 .hoje.vez .bilhete>div+div{border-color:#2ed16a88}
 .hoje.vez .bilhete .num{color:var(--g)}
 .hoje.vez p{color:#04140a;font-size:19px;font-weight:600}
+#boxPag h3{font-size:20px;margin-bottom:6px}
+#boxPag p{margin:0 0 14px}
+.pags{display:grid;gap:10px}
+.pags .btn{justify-content:space-between;width:100%}
+.pags .btn span+span{white-space:nowrap}
 .semplano h2{font-size:22px;margin-bottom:8px}
 .semplano p{margin:0 0 16px}
 </style>
@@ -102,7 +108,7 @@
   <!-- entrar / cadastrar -->
   <section class="auth anim" id="vAuth">
     <h1>Área do cliente</h1>
-    <p class="mute" style="margin:0">Entre na fila da noite, acompanhe a sua vez ao vivo, veja quantos atendimentos do plano já usou no mês e veja seu histórico.</p>
+    <p class="mute" style="margin:0">Primeiro faça seu cadastro, só na primeira vez. Depois é só entrar, escolher o serviço e pegar seu lugar na fila.</p>
     <div class="tabs" role="tablist">
       <button type="button" role="tab" id="tEntrar" aria-selected="true">Entrar</button>
       <button type="button" role="tab" id="tCad" aria-selected="false">Criar cadastro</button>
@@ -110,8 +116,10 @@
     <form id="fAuth" class="card" novalidate>
       <label class="cad hide">Nome completo<input id="nome" autocomplete="name"></label>
       <label class="cad hide">WhatsApp<input id="tel" type="tel" autocomplete="tel" inputmode="tel" placeholder="(11) 91234-5678"></label>
+      <label class="cad hide">Data de nascimento<input id="nasc" type="date" autocomplete="bday" min="1900-01-01"></label>
       <label>E-mail<input id="email" type="email" autocomplete="email" inputmode="email"></label>
       <label id="lSenha">Senha<input id="senha" type="password" autocomplete="current-password" minlength="6"></label>
+      <p class="cad hide mute" style="margin:0;font-size:14px">A data de nascimento é para a barbearia lembrar do seu aniversário. A gente pode te chamar pelo WhatsApp que você informar.</p>
       <div class="msg" id="mAuth" aria-live="polite"></div>
       <button class="btn" id="bAuth" type="submit">Entrar</button>
       <button class="btn ghost sm" id="bEsqueci" type="button">Esqueci minha senha</button>
@@ -132,8 +140,10 @@
   <section class="painel hide" id="vPainel">
     <div class="oi anim"><h1 id="ola">Olá</h1><span class="mute" id="desde"></span></div>
     <div id="boxLista" class="anim lista"></div>
+    <div id="boxFalta" class="lista hide"></div>
     <div id="boxPlano" class="anim"></div>
     <div id="boxFid" class="anim hide"></div>
+    <div class="card anim" id="boxPag"></div>
     <div class="card anim" style="animation-delay:.12s">
       <h3 style="font-size:20px;margin-bottom:6px">Histórico de visitas</h3>
       <ul class="hist" id="hist"></ul>
@@ -148,7 +158,7 @@
 <script src="js/fidelidade.js"></script>
 <script>
 {
-  const E = window.EnytoApp, $ = id => document.getElementById(id);
+  const E = window.EnytoApp, F = E.fila, $ = id => document.getElementById(id);
   let modo = 'entrar';
   const show = v => ['vAuth','vNova','vPainel'].forEach(x => $(x).classList.toggle('hide', x !== v));
   const aviso = (el, t, err) => { $(el).textContent = t; $(el).classList.toggle('err', !!err); };
@@ -183,11 +193,12 @@
     }
     usos.sort((a, b) => new Date(b.data) - new Date(a.data));
     render(cli, usos, await E.fidelidade.carregar(cli.id));
+    if (irPagar) { irPagar = false; setTimeout(() => $('boxPag').scrollIntoView({ block: 'center' }), 600); }
   }
 
   /* ---------- fila da noite, ao vivo ---------- */
-  const F = E.fila, titulo = document.title;
-  let cliAtual = null, coberto = [], escolha = 'corte', erroFila = '', eraVez = null, parar = null, statusEu;
+  const titulo = document.title;
+  let cliAtual = null, coberto = [], escolha = 'corte', mexeu = false, erroFila = '', eraVez = null, parar = null, statusEu;
   async function renderLista() {
     let st;
     try { st = await F.estado(); } catch (e) {
@@ -209,10 +220,18 @@
   let novoAte = 0;
   const barras = n => { let h = '', x = 0, r = n * 7919 + 13; while (x < 96) { r = (r * 1103515245 + 12345) % 2147483648; const w = 1 + (r >> 8) % 3; h += `M${x} 0h${w}v10h-${w}z`; x += w + 1 + (r >> 12) % 2; } return `<svg class="barras" viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true"><path fill="currentColor" d="${h}"/></svg>`; };
   const bilhete = (eu, lugar) => `<div class="bilhete ${Date.now() < novoAte ? 'sai' : ''}"><div><span>Sua senha</span><b class="num">${F.senha(eu.senha) || '•'}</b>${lugar ? `<span><strong>${lugar}º da fila</strong></span>` : ''}</div>
-    <div><b class="quem">${E.esc(cliAtual.nome || 'Cliente')}${F.club(cliAtual) ? F.COROA : ''}</b><span>${E.esc(F.SERV[eu.servico] || 'Atendimento')}</span>${barras(eu.senha || 0)}</div></div>`;
+    <div><b class="quem">${E.esc(cliAtual.nome || 'Cliente')}${F.club(cliAtual) ? F.COROA : ''}</b><span>${E.esc(F.oQue(eu))}${eu.pessoas > 1 ? ` · ${F.pessoas(eu.pessoas)}` : ''}</span>${eu.valor != null ? `<span><strong>${F.reais(eu.valor)}</strong></span>` : ''}${barras(eu.senha || 0)}</div></div>`;
+  /* preço acertado com este cliente: já vem marcado */
+  let temCombinado = false;
+  const marcado = () => temCombinado && !mexeu ? 'combinado' : escolha === 'combinado' && !temCombinado ? 'corte' : escolha;
+  const combinado = k => {
+    if (!k) return '';
+    const cheio = F.VALOR[k.servico] * k.pessoas;
+    return `<label><input type="radio" name="servico" id="sv-combinado" value="combinado" ${marcado() === 'combinado' ? 'checked' : ''}><span>${E.esc(k.descricao)}<small>${k.pessoas > 1 ? `${F.pessoas(k.pessoas)}, ` : ''}cerca de ${F.dur(k.minutos)}</small></span><b>${cheio > k.valor ? `<s>${F.reais(cheio)}</s> ` : ''}${F.reais(k.valor)}</b></label>`;
+  };
   /* da cadeira até você; com muita gente, resume o meio */
   function trilha(st, i) {
-    const ponto = p => `<li><i>${F.senha(p.senha) || '•'}</i>${p.club ? `<span>${F.COROA}</span>` : ''}</li>`;
+    const ponto = p => `<li><i>${F.senha(p.senha) || '•'}</i>${p.club || p.pessoas > 1 ? `<span>${p.pessoas > 1 ? F.pessoas(p.pessoas) : ''}${p.club ? F.COROA : ''}</span>` : ''}</li>`;
     const meio = st.fila.slice(0, i), corta = meio.length > 3;
     return `<ol class="trilha" aria-label="Fila até você"><li class="${st.cadeira ? 'on' : ''}"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3v9h10M7 12l-1 4h12v-6M12 16v5M8 21h8"/></svg></i>${st.cadeira ? F.senha(st.cadeira.senha) || 'Cadeira' : 'Livre'}</li>${(corta ? meio.slice(0, 1) : meio).map(ponto).join('')}${corta ? `<li><i>+${meio.length - 2}</i></li>${ponto(meio[meio.length - 1])}` : ''}<li class="eu"><i>${F.senha(st.fila[i].senha) || '•'}</i>Você</li></ol>`;
   }
@@ -223,9 +242,9 @@
     if (eu && eu.status === 'recusado') return `<div class="hoje"><div><h2>Hoje não vai dar</h2><p>O barbeiro não vai conseguir te atender hoje. Fale com a gente no WhatsApp para combinar outro dia.</p></div><a class="btn" target="_blank" rel="noopener" href="${E.wa(`Olá! Sou ${cliAtual.nome}. Vi que hoje não vai dar, qual outro dia fica bom?`)}">Falar no WhatsApp</a></div>`;
     const i = st.fila.findIndex(p => p.eu);
     if (i >= 0) {
-      const frente = i + (st.cadeira ? 1 : 0), prev = F.previsao(F.minutos(st, st.cadeira, st.fila.slice(0, i)), !!st.cadeira);
+      const naFrente = F.gente(st.fila.slice(0, i)), frente = naFrente + (st.cadeira ? st.cadeira.pessoas || 1 : 0), prev = F.previsao(F.minutos(st, st.cadeira, st.fila.slice(0, i)), !!st.cadeira);
       const nota = i ? 'Pode esperar onde quiser. Esta tela atualiza sozinha.' : F.antesDeAbrir() && !st.cadeira ? `Você é o próximo. O atendimento começa às ${E.HORA}.` : 'Você é o próximo. Pode vir chegando e deixe esta tela aberta para ver a chamada.';
-      return `<div class="hoje ok">${bilhete(eu, i + 1)}
+      return `<div class="hoje ok">${bilhete(eu, naFrente + 1)}
         <div class="frente"><span>Na sua frente</span><b>${F.pessoas(frente)}</b></div>
         <div class="frente q"><span>${prev.t[0].toUpperCase() + prev.t.slice(1)}</span><b>${prev.v}</b></div>
         ${trilha(st, i)}
@@ -234,10 +253,12 @@
     }
     if (!st.dia_util) return `<div class="hoje"><div><h2>Fila da noite</h2><p>A fila abre de segunda a sexta. O atendimento é a partir das ${E.HORA}, por ordem de chegada na fila.</p></div></div>`;
     if (!st.aberta) return `<div class="hoje"><div><h2>A fila de hoje está fechada</h2><p>Não estamos recebendo mais ninguém hoje. Amanhã ela abre de novo, se for dia de semana.</p></div></div>`;
-    const frente = st.fila.slice(0, st.entrada ?? st.fila.length), n = frente.length + (st.cadeira ? 1 : 0), prev = F.previsao(F.minutos(st, st.cadeira, frente), !!st.cadeira);
+    const frente = st.fila.slice(0, st.entrada ?? st.fila.length), n = F.gente(frente) + (st.cadeira ? st.cadeira.pessoas || 1 : 0), prev = F.previsao(F.minutos(st, st.cadeira, frente), !!st.cadeira);
     const pref = F.club(cliAtual) && st.fila.length > frente.length ? ' Assinante entra na frente dos avulsos.' : '';
+    temCombinado = !!st.combinado;
+    const sel = marcado();
     return `<div class="hoje"><div><h2>O que vai fazer hoje?</h2><p>${eu && eu.status === 'faltou' ? 'Chamamos e você não estava. Se já chegou, entre de novo. ' : ''}${n ? `<strong>${F.pessoas(n)}</strong> na sua frente, ${prev.t} <strong>${prev.v}</strong>.` : `Ninguém na sua frente. Atendimento a partir das ${E.HORA}.`}${pref}</p></div>
-      <form id="fFila"><fieldset class="serv" aria-label="Serviço">${Object.keys(F.SERV).map(k => `<label><input type="radio" name="servico" id="sv-${k}" value="${k}" ${escolha === k ? 'checked' : ''}><span>${F.SERV[k]}<small>cerca de ${F.dur(st['min_' + k])}</small></span><b>${coberto.includes(k) ? 'No seu plano' : F.PRECO[k]}</b></label>`).join('')}</fieldset>
+      <form id="fFila"><fieldset class="serv" aria-label="Serviço">${combinado(st.combinado)}${Object.keys(F.SERV).map(k => `<label><input type="radio" name="servico" id="sv-${k}" value="${k}" ${sel === k ? 'checked' : ''}><span>${F.SERV[k]}<small>cerca de ${F.dur(st['min_' + k])}</small></span><b>${coberto.includes(k) ? 'No seu plano' : F.PRECO[k]}</b></label>`).join('')}</fieldset>
       <button class="btn vou" id="bVou" type="submit">Entrar na fila</button></form>${erro()}</div>`;
   }
   const erro = () => erroFila ? `<p class="msg err" style="flex:1 1 100%">${E.esc(erroFila)}</p>` : '';
@@ -248,10 +269,10 @@
   }
   $('boxLista').addEventListener('change', e => {
     if (e.target.name !== 'servico') return;
-    escolha = e.target.value;
+    escolha = e.target.value; mexeu = true;
     $('boxLista').dataset.h = '';
   });
-  $('boxLista').addEventListener('submit', e => { e.preventDefault(); agir($('bVou'), async () => { await F.entrar(escolha); novoAte = Date.now() + 1500; }); });
+  $('boxLista').addEventListener('submit', e => { e.preventDefault(); agir($('bVou'), async () => { const s = marcado(); await (s === 'combinado' ? F.entrarCombinado() : F.entrar(s)); novoAte = Date.now() + 1500; }); });
   $('boxLista').addEventListener('click', e => { if (e.target.id === 'bSair') agir(e.target, F.sair); });
 
   function render(cli, usos, fid) {
@@ -263,7 +284,7 @@
       if (p && !parar) escolha = p;
     }
     renderLista();
-    if (!parar) parar = F.aoVivo(renderLista);
+    if (!parar) parar = F.aoVivo(() => { renderPag(assinante); return renderLista(); });
     show('vPainel'); $('sair').classList.remove('hide');
     const primeiro = (cli.nome || '').split(' ')[0];
     $('ola').innerHTML = (primeiro ? `Olá, ${E.esc(primeiro)}` : 'Olá') + (F.club(cli) ? F.COROA : '');
@@ -293,12 +314,7 @@
         <div class="card semplano">
           <h2>Você ainda não é assinante</h2>
           <p class="mute">Seu cadastro está feito e suas visitas aparecem no histórico. No Enyto Club você paga um valor fixo e tem 4 atendimentos por mês: corte por R$ 120 ou corte + barba por R$ 150.</p>
-          <div class="acoes">
-            <a class="btn" target="_blank" rel="noopener" href="${E.wa(`Olá! Sou ${cli.nome} e quero assinar o Enyto Club.`)}"><svg><use href="#wa"/></svg>Quero assinar</a>
-            <a class="btn ghost" target="_blank" rel="noopener" href="${E.wa(`Olá! Sou ${cli.nome} e quero agendar um horário avulso.`)}">Avisar pelo WhatsApp</a>
-            ${E.cfg.pagamentoAvulsoCorte ? `<a class="btn ghost" target="_blank" rel="noopener" href="${E.esc(E.cfg.pagamentoAvulsoCorte)}">Pagar corte · R$ 40</a>` : ''}
-            ${E.cfg.pagamentoAvulsoCombo ? `<a class="btn ghost" target="_blank" rel="noopener" href="${E.esc(E.cfg.pagamentoAvulsoCombo)}">Pagar combo · R$ 50</a>` : ''}
-          </div>
+          <div class="acoes"><a class="btn ghost" target="_blank" rel="noopener" href="${E.wa(`Olá! Sou ${cli.nome} e tenho uma dúvida.`)}"><svg><use href="#wa"/></svg>Tirar dúvida no WhatsApp</a></div>
         </div>`;
     }
     {
@@ -306,10 +322,46 @@
       $('boxFid').classList.toggle('hide', !tem);
       $('boxFid').innerHTML = tem ? L.cartao(fid.cfg, st) : '';
     }
+    renderPag(!!P);
+    const falta = 'nascimento' in cli && (!cli.nascimento || !F.telOk(cli.telefone || ''));
+    $('boxFalta').classList.toggle('hide', !falta);
+    $('boxFalta').innerHTML = falta ? `<form class="card" id="fFalta" novalidate><h3 style="font-size:20px">Complete seu cadastro</h3>
+      <label>WhatsApp<input id="fTel" type="tel" inputmode="tel" autocomplete="tel" value="${E.esc(cli.telefone || '')}"></label>
+      ${cli.nascimento ? '' : '<label>Data de nascimento<input id="fNasc" type="date" autocomplete="bday" min="1900-01-01"></label>'}
+      <p class="mute" style="margin:0;font-size:14px">A data de nascimento é para a barbearia lembrar do seu aniversário. A gente pode te chamar pelo WhatsApp que você informar.</p>
+      <div class="msg" id="mFalta" aria-live="polite"></div><button class="btn" type="submit">Salvar</button></form>` : '';
     $('hist').innerHTML = usos.length
       ? usos.map(u => `<li><span>${E.esc(u.servico)} <span class="mute">· ${{ avulso: 'avulso', premio: 'prêmio' }[u.tipo] || 'plano'}</span></span><span class="mute">${E.fmtData(u.data)}</span></li>`).join('')
       : '<li class="mute">Nenhuma visita registrada ainda.</li>';
   }
+
+  /* ---------- pagamento: fica registrado quem tocou em pagar ---------- */
+  let assinante = false;
+  async function renderPag(sim) {
+    assinante = sim;
+    let meus = [];
+    try { meus = await F.pagamentos(cliAtual.id) || []; } catch (e) { /* os botões continuam valendo */ }
+    const abertos = meus.filter(g => g.status === 'aberto');
+    const botoes = Object.entries(F.PAGAR).filter(([, p]) => E.cfg[p.link] && !(assinante && p.plano))
+      .sort(([, a], [, b]) => !!b.plano - !!a.plano)
+      .map(([k, p]) => `<a class="btn ${p.plano ? '' : 'ghost'}" data-pagar="${k}" target="_blank" rel="noopener" href="${E.esc(E.cfg[p.link])}"><span>${p.plano ? `Assinar ${p.nome}` : `Pagar ${p.nome.replace(' avulso', '').toLowerCase()}`}</span><span>${F.reais(p.valor)}${p.plano ? '/mês' : ''}</span></a>`).join('');
+    $('boxPag').classList.toggle('hide', !botoes);
+    $('boxPag').innerHTML = `<h3>Pagamento</h3>${abertos.map(g => `<p class="msg">${F.PAGAR[g.tipo].nome}, ${F.reais(g.valor)}: aguardando o barbeiro conferir o pagamento.</p>`).join('')}
+      <p class="mute">O pagamento abre na InfinitePay. Depois, o barbeiro confere e confirma aqui. Se preferir, pague na barbearia.</p><div class="pags">${botoes}</div><p class="msg err" id="mPag"></p>`;
+  }
+  /* o link abre normalmente; aqui só anota quem está pagando */
+  $('boxPag').addEventListener('click', async e => {
+    const a = e.target.closest('[data-pagar]'); if (!a) return;
+    try { await F.pagar(a.dataset.pagar); await renderPag(assinante); }
+    catch (err) { $('mPag').textContent = 'Não conseguimos anotar seu pagamento. Depois de pagar, avise o barbeiro pelo WhatsApp.'; }
+  });
+  $('boxFalta').addEventListener('submit', async e => {
+    e.preventDefault();
+    const tel = $('fTel').value.trim(), nasc = $('fNasc') ? $('fNasc').value : cliAtual.nascimento;
+    if (!F.telOk(tel)) return aviso('mFalta', 'Confira o WhatsApp com DDD.', true);
+    if (!F.nascOk(nasc)) return aviso('mFalta', 'Confira a data de nascimento.', true);
+    try { await F.completar(tel, nasc); await carregar(); } catch (err) { aviso('mFalta', err.message, true); }
+  });
 
   /* ---------- entrar / cadastrar ---------- */
   $('fAuth').addEventListener('submit', async e => {
@@ -318,11 +370,13 @@
     if (!/^\S+@\S+\.\S+$/.test(email)) return aviso('mAuth', 'Confira o e-mail.', true);
     if (senha.length < 6) return aviso('mAuth', 'A senha precisa ter pelo menos 6 caracteres.', true);
     if (modo === 'cad' && $('nome').value.trim().length < 3) return aviso('mAuth', 'Digite seu nome completo.', true);
+    if (modo === 'cad' && !F.telOk($('tel').value)) return aviso('mAuth', 'Confira o WhatsApp com DDD.', true);
+    if (modo === 'cad' && !F.nascOk($('nasc').value)) return aviso('mAuth', 'Confira a data de nascimento.', true);
     if (E.demo) return carregar();
     $('bAuth').disabled = true; aviso('mAuth', 'Aguarde…');
     try {
       if (modo === 'cad') {
-        const { data, error } = await E.sb.auth.signUp({ email, password: senha, options: { data: { nome: $('nome').value.trim(), telefone: $('tel').value.trim() }, emailRedirectTo: location.href.split('#')[0] } });
+        const { data, error } = await E.sb.auth.signUp({ email, password: senha, options: { data: { nome: $('nome').value.trim(), telefone: $('tel').value.trim(), nascimento: $('nasc').value }, emailRedirectTo: location.href.split('#')[0] } });
         if (error) throw error;
         if (!data.session) { aviso('mAuth', 'Cadastro criado! Enviamos um link para o seu e-mail. Clique nele para confirmar e depois entre aqui.'); setModo('entrar'); $('mAuth').textContent = 'Cadastro criado! Confirme pelo link que enviamos ao seu e-mail e depois entre aqui.'; return; }
       } else {
@@ -355,6 +409,9 @@
 
   $('sair').onclick = async () => { if (parar) { parar(); parar = null; } eraVez = null; statusEu = undefined; document.title = titulo; $('boxLista').innerHTML = ''; $('boxLista').dataset.h = ''; if (!E.demo) await E.sb.auth.signOut(); $('sair').classList.add('hide'); show('vAuth'); };
 
+  /* links do site: #cadastro para quem é novo, #pagar para ir ao pagamento depois de entrar */
+  if (['#cadastro', '#pagar'].includes(location.hash)) setModo('cad');
+  let irPagar = location.hash === '#pagar';
   if (E.demo) show('vAuth');
   else {
     E.sb.auth.onAuthStateChange(ev => { if (ev === 'PASSWORD_RECOVERY') show('vNova'); });

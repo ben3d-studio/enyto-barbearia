@@ -3,6 +3,11 @@
   const E = window.EnytoApp, F = E.fila = {};
   F.SERV = { corte: 'Corte', combo: 'Corte + barba' };
   F.PRECO = { corte: 'R$ 40', combo: 'R$ 50' };
+  F.VALOR = { corte: 40, combo: 50 };
+  F.reais = v => 'R$ ' + Number(v).toLocaleString('pt-BR', { minimumFractionDigits: Number(v) % 1 ? 2 : 0, maximumFractionDigits: 2 });
+  /* combinado = preço acertado com um cliente, que pode valer para mais de uma pessoa */
+  F.gente = l => l.reduce((s, p) => s + (p.pessoas || 1), 0);
+  F.oQue = p => p.descricao || F.SERV[p.servico] || 'Atendimento';
   F.COROA = '\u00a0<span class="coroa" role="img" aria-label="Assinante Enyto Club" title="Assinante Enyto Club">👑</span>';
   F.club = c => !!(c && c.ativo && c.plano && c.inicio);
   F.senha = n => n ? String(n).padStart(3, '0') : '';
@@ -17,9 +22,9 @@
 
   /* minutos até chegar a vez: resto de quem está na cadeira + quem está na frente */
   F.minutos = (cfg, cadeira, frente) => {
-    const t = s => s === 'combo' ? cfg.min_combo : cfg.min_corte;
-    const resto = cadeira ? Math.max(3, t(cadeira.servico) - Math.max(0, Math.floor((Date.now() - new Date(cadeira.desde)) / 6e4))) : 0;
-    return resto + frente.reduce((s, p) => s + t(p.servico), 0);
+    const t = p => p.minutos || (p.servico === 'combo' ? cfg.min_combo : cfg.min_corte);
+    const resto = cadeira ? Math.max(3, t(cadeira) - Math.max(0, Math.floor((Date.now() - new Date(cadeira.desde)) / 6e4))) : 0;
+    return resto + frente.reduce((s, p) => s + t(p), 0);
   };
   /* antes das 20h mostra o horário previsto; depois, quanto falta */
   F.previsao = (min, temCadeira) => {
@@ -32,6 +37,9 @@
 
   if (E.demo) {
     D.config = { min_corte: 30, min_combo: 30, fechada_dia: null };
+    D.combinados = [{ cliente_id: 'd4', descricao: 'Corte dos gêmeos', servico: 'corte', pessoas: 2, valor: 60, minutos: 30 }];
+    D.clientes.forEach((c, i) => { c.nascimento = ['1994-03-12', '1990-07-25', '1988-11-03', '1999-01-18'][i]; });
+    D.pagamentos = [{ id: 1, cliente_id: 'd4', tipo: 'combo', valor: 50, status: 'aberto', criado_em: new Date(Date.now() - 40 * 6e4).toISOString() }];
     D.senha = 3;
     D.presencas = [
       { id: 101, senha: 1, ordem: 101, cliente_id: 'd4', servico: 'combo', status: 'confirmado', aceito: true, chamado_em: new Date(Date.now() - 22 * 6e4).toISOString(), criado_em: new Date(Date.now() - 3 * 36e5).toISOString() },
@@ -53,15 +61,97 @@
   F.esperando = l => l.filter(p => p.status === 'confirmado' && !p.chamado_em).sort(ordem);
   F.naCadeira = l => l.find(p => p.status === 'confirmado' && p.chamado_em) || null;
 
+  let semCombinado = false;
+  const falta = e => !!e && ['PGRST202', 'PGRST205', '42P01', '42883'].includes(e.code);
+
+  /* ---------- combinados ---------- */
+  /* null = o banco ainda não tem combinados */
+  F.combinados = async () => {
+    if (E.demo) return D.combinados;
+    const r = await E.sb.from('combinados').select('*');
+    return falta(r.error) ? null : ok(r);
+  };
+  F.salvarCombinado = async c => {
+    if (!E.demo) return ok(await E.sb.from('combinados').upsert(c));
+    D.combinados = [...D.combinados.filter(x => x.cliente_id !== c.cliente_id), c];
+    D.presencas.filter(p => p.cliente_id === c.cliente_id && p.status === 'confirmado' && p.valor != null).forEach(p => Object.assign(p, c));
+  };
+  F.tirarCombinado = async id => {
+    if (!E.demo) return ok(await E.sb.from('combinados').delete().eq('cliente_id', id));
+    D.combinados = D.combinados.filter(x => x.cliente_id !== id);
+  };
+  /* sem id: o próprio cliente; com id: o barbeiro pondo o cliente na fila */
+  F.entrarCombinado = async id => {
+    if (!E.demo) return ok(await E.sb.rpc('entrar_combinado', id ? { p_cliente: id } : {}));
+    porDemo({ ...D.combinados.find(x => x.cliente_id === (id || EU)) });
+  };
+
+  /* e-mail de cada cliente { id: email }; null = o banco ainda não tem a função */
+  F.emails = async () => {
+    if (E.demo) return Object.fromEntries(D.clientes.map(c => [c.id, c.email]));
+    const r = await E.sb.rpc('emails_dos_clientes');
+    return falta(r.error) ? null : Object.fromEntries(ok(r).map(x => [x.id, x.email]));
+  };
+  F.salvarDados = async (id, dados) => {
+    if (E.demo) Object.assign(D.clientes.find(c => c.id === id), dados);
+    else ok(await E.sb.from('clientes').update(dados).eq('id', id));
+  };
+  F.linkSenha = async email => {
+    if (E.demo) return;
+    ok(await E.sb.auth.resetPasswordForEmail(email, { redirectTo: new URL('cliente.html', location.href).href }));
+  };
+
+  /* ---------- cadastro e pagamentos ---------- */
+  F.telOk = t => { const n = t.replace(/\D/g, '').length; return n >= 10 && n <= 13; };
+  F.nascOk = d => /^\d{4}-\d{2}-\d{2}$/.test(d) && d >= '1900-01-01' && d <= E.hojeISO();
+  F.completar = async (telefone, nascimento) => {
+    if (E.demo) return void Object.assign(D.clientes[0], { telefone, nascimento });
+    ok(await E.sb.rpc('completar_cadastro', { p_telefone: telefone, p_nascimento: nascimento }));
+  };
+  F.PAGAR = {
+    corte: { nome: 'Corte avulso', valor: 40, link: 'pagamentoAvulsoCorte' },
+    combo: { nome: 'Corte + barba avulso', valor: 50, link: 'pagamentoAvulsoCombo' },
+    plano_corte: { nome: 'Plano Corte', valor: 120, link: 'pagamentoCorte', plano: true },
+    plano_combo: { nome: 'Plano Combo', valor: 150, link: 'pagamentoCombo', plano: true }
+  };
+  /* null = o banco ainda não tem pagamentos. Sem id: os de todos (painel) */
+  F.pagamentos = async id => {
+    if (E.demo) return D.pagamentos.filter(g => !id || g.cliente_id === id);
+    const desde = new Date(Date.now() - 60 * 864e5).toISOString();
+    let q = E.sb.from('pagamentos').select('*').gte('criado_em', desde).order('criado_em');
+    if (id) q = q.eq('cliente_id', id);
+    const r = await q;
+    return falta(r.error) ? null : ok(r);
+  };
+  F.pagar = async tipo => {
+    if (E.demo) { D.pagamentos = D.pagamentos.filter(g => !(g.cliente_id === EU && g.tipo === tipo && g.status === 'aberto')); D.pagamentos.push({ id: Date.now(), cliente_id: EU, tipo, valor: F.PAGAR[tipo].valor, status: 'aberto', criado_em: new Date().toISOString() }); return; }
+    const r = await E.sb.rpc('iniciar_pagamento', { p_tipo: tipo });
+    if (!falta(r.error)) ok(r);
+  };
+  F.conferir = async (g, pago, data) => {
+    if (!E.demo) return ok(await E.sb.rpc('conferir_pagamento', { p_id: g.id, p_pago: pago, p_data: data || null }));
+    Object.assign(g, { status: pago ? 'pago' : 'cancelado', pago_em: pago ? data : null });
+    const c = D.clientes.find(x => x.id === g.cliente_id), pl = g.tipo.slice(6);
+    if (pago && F.PAGAR[g.tipo].plano) Object.assign(c, { inicio: c.ativo && c.plano === pl && c.inicio ? c.inicio : data, plano: pl, ativo: true });
+  };
+
   /* ---------- cliente ---------- */
   F.estado = async () => {
-    if (!E.demo) return ok(await E.sb.rpc('fila_hoje'));
+    if (!E.demo) {
+      if (!semCombinado) {
+        const r = await E.sb.rpc('fila_agora');
+        if (!falta(r.error)) return ok(r);
+        semCombinado = true;              // clientes.sql ainda não rodou: a fila funciona sem ele
+      }
+      return ok(await E.sb.rpc('fila_hoje'));
+    }
     const c = F.naCadeira(D.presencas), eu = D.presencas.find(p => p.cliente_id === EU);
     return { dia_util: true, aberta: D.config.fechada_dia !== F.dia(), ...D.config,
-      cadeira: c && { servico: c.servico, senha: c.senha, desde: c.chamado_em, club: clubDemo(c) },
-      fila: F.esperando(D.presencas).map(p => ({ servico: p.servico, senha: p.senha, eu: p.cliente_id === EU, club: clubDemo(p) })),
+      cadeira: c && { servico: c.servico, senha: c.senha, pessoas: c.pessoas, minutos: c.minutos, desde: c.chamado_em, club: clubDemo(c) },
+      fila: F.esperando(D.presencas).map(p => ({ servico: p.servico, senha: p.senha, pessoas: p.pessoas, minutos: p.minutos, eu: p.cliente_id === EU, club: clubDemo(p) })),
       entrada: entradaDemo(F.esperando(D.presencas), clubDemo({ cliente_id: EU })),
-      eu: eu ? { status: eu.status, servico: eu.servico, senha: eu.senha, chamado: !!eu.chamado_em } : null };
+      combinado: D.combinados.find(x => x.cliente_id === EU) || null,
+      eu: eu ? { status: eu.status, servico: eu.servico, senha: eu.senha, descricao: eu.descricao, pessoas: eu.pessoas, valor: eu.valor, chamado: !!eu.chamado_em } : null };
   };
   F.entrar = async servico => {
     if (!E.demo) return ok(await E.sb.rpc('entrar_na_fila', { p_servico: servico }));

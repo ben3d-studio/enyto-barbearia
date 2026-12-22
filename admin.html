@@ -109,6 +109,7 @@ main{max-width:1240px}
         <label>Corte + barba (minutos)<input id="tCombo" type="number" inputmode="numeric" min="5" max="180" required></label>
         <button class="btn sm" type="submit">Salvar tempos</button></form></details>
     </div>
+    <div class="noite anim hide" id="boxPag"></div>
     <div class="kpis anim" id="kpis"></div>
     <details class="boxfid anim hide" id="boxFid"><summary>Cartão fidelidade: <span id="fidResumo"></span></summary>
       <form class="ed" id="fFid">
@@ -141,7 +142,7 @@ main{max-width:1240px}
 <script>
 {
   const E = window.EnytoApp, F = E.fila, L = E.fidelidade, $ = id => document.getElementById(id);
-  let clientes = [], usos = [], lista = [], config = null, filtro = 'todos', aberto = null, meuId = null, fid = { cfg: null, carimbos: [] };
+  let clientes = [], usos = [], lista = [], config = null, combinados = null, emails = null, pagos = null, filtro = 'todos', aberto = null, meuId = null, fid = { cfg: null, carimbos: [] };
   const show = v => ['vAuth','vPainel'].forEach(x => $(x).classList.toggle('hide', x !== v));
   const aviso = (t, err) => { $('mAuth').textContent = t; $('mAuth').classList.toggle('err', !!err); };
   let tt; const toast = t => { $('toast').textContent = t; $('toast').classList.add('on'); clearTimeout(tt); tt = setTimeout(() => $('toast').classList.remove('on'), 2600); };
@@ -150,7 +151,7 @@ main{max-width:1240px}
 
   /* ---------- dados ---------- */
   async function carregar() {
-    if (E.demo) { clientes = E.demoDB.clientes; usos = E.demoDB.usos; fid = await L.carregar(); return carregarFila(true); }
+    if (E.demo) { clientes = E.demoDB.clientes; usos = E.demoDB.usos; combinados = await F.combinados(); emails = await F.emails(); pagos = await F.pagamentos(); fid = await L.carregar(); return carregarFila(true); }
     const desde = new Date(); desde.setDate(desde.getDate() - 70);
     const [r1, r2, r3] = await Promise.all([
       E.sb.from('clientes').select('*').order('nome'),
@@ -158,7 +159,9 @@ main{max-width:1240px}
       L.carregar()
     ]);
     if (r1.error || r2.error) return toast('Erro ao carregar: ' + (r1.error || r2.error).message);
-    clientes = r1.data; usos = r2.data; fid = r3; await carregarFila(true);
+    clientes = r1.data; usos = r2.data; fid = r3;
+    [combinados, emails, pagos] = await Promise.all([F.combinados(), F.emails(), F.pagamentos()].map(p => p.catch(() => null)));
+    await carregarFila(true);
   }
   /* só a fila: é o que roda ao vivo, sem mexer no que está aberto nos cartões */
   async function carregarFila(tudo) {
@@ -166,7 +169,8 @@ main{max-width:1240px}
     catch (e) { toast('Erro ao carregar a fila: ' + e.message); if (tudo) render(); return; }
     if (!tudo && !E.demo && lista.some(p => p.cliente_id && !clientes.some(c => c.id === p.cliente_id))) return carregar();
     if (!$('fTempo').contains(document.activeElement)) { $('tCorte').value = config.min_corte; $('tCombo').value = config.min_combo; }
-    tudo ? render() : renderNoite();
+    if (!tudo) { try { pagos = await F.pagamentos(); } catch (e) { /* fica com os que já tinha */ } }
+    tudo ? render() : (renderNoite(), renderPag());
   }
 
   const info = c => {
@@ -181,13 +185,14 @@ main{max-width:1240px}
   const premioHoje = c => { const st = cartao(c); return !!st && st.pronto && st.hojeVale; };
 
   const dono = p => clientes.find(c => c.id === p.cliente_id) || { id: p.cliente_id, nome: p.nome || 'Cliente', telefone: '', semCadastro: !p.cliente_id };
-  const detalhe = (c, p) => { const { P, usados } = info(c); return `${p.senha ? `Senha ${F.senha(p.senha)} · ` : ''}${F.SERV[p.servico] || 'Serviço a combinar'} · ${P ? `Enyto Club ${usados}/${P.limite}` : c.semCadastro ? 'sem cadastro' : 'avulso'}`; };
+  const acordo = c => (combinados || []).find(x => x.cliente_id === c.id);
+  const detalhe = (c, p) => { const { P, usados } = info(c); return `${p.senha ? `Senha ${F.senha(p.senha)} · ` : ''}${p.descricao || F.SERV[p.servico] || 'Serviço a combinar'}${p.pessoas > 1 ? ` · ${F.pessoas(p.pessoas)}` : ''}${p.valor != null ? ` · ${F.reais(p.valor)}` : ''} · ${P ? `Enyto Club ${usados}/${P.limite}` : c.semCadastro ? 'sem cadastro' : 'avulso'}${p.cliente_id ? pagoHoje(p) : ''}`; };
   function renderNoite() {
     if (!config) { $('noite').innerHTML = '<h2>Fila de hoje</h2><span class="mute">Não foi possível carregar a fila.</span>'; return; }
     const l = F.esperando(lista), cad = F.naCadeira(lista), feitos = lista.filter(p => p.status === 'atendido').length;
     const fora = lista.filter(p => p.status === 'faltou' || p.status === 'recusado');
     const fechada = config.fechada_dia === F.dia();
-    let h = `<div class="cab"><div><h2>Fila de hoje</h2><span class="mute">${l.length} esperando · ${feitos} ${feitos === 1 ? 'atendido' : 'atendidos'}${fechada ? ' · <b style="color:#ffd27a">fechada para novos</b>' : ''}</span></div><button class="btn ghost sm" data-a="fecharFila">${fechada ? 'Abrir a fila' : 'Fechar a fila'}</button></div>`;
+    let h = `<div class="cab"><div><h2>Fila de hoje</h2><span class="mute">${F.gente(l)} esperando · ${feitos} ${feitos === 1 ? 'atendido' : 'atendidos'}${fechada ? ' · <b style="color:#ffd27a">fechada para novos</b>' : ''}</span></div><button class="btn ghost sm" data-a="fecharFila">${fechada ? 'Abrir a fila' : 'Fechar a fila'}</button></div>`;
     if (cad) {
       const c = dono(cad), min = Math.max(0, Math.floor((Date.now() - new Date(cad.chamado_em)) / 6e4));
       h += `<div class="agora"><div><span class="mute">Na cadeira há ${min} min</span><h3>${E.esc(c.nome)}${F.club(c) ? F.COROA : ''}</h3><span>${E.esc(detalhe(c, cad))}</span></div>`;
@@ -197,7 +202,7 @@ main{max-width:1240px}
     } else if (l.length) h += `<div class="agora"><div><span class="mute">Cadeira livre. O próximo é</span><h3>${E.esc(dono(l[0]).nome)}${F.club(dono(l[0])) ? F.COROA : ''}</h3><span>${E.esc(detalhe(dono(l[0]), l[0]))}</span></div><button class="btn" data-a="chamar">Chamar agora</button></div>`;
     else h += '<p class="mute" style="margin:14px 0 0">Ninguém na fila. Quem entrar pelo celular aparece aqui na hora.</p>';
     if (l.length) h += `<ol>${l.map((p, i) => {
-      const c = dono(p), prev = F.previsao(F.minutos(config, cad && { servico: cad.servico, desde: cad.chamado_em }, l.slice(0, i)), !!cad);
+      const c = dono(p), prev = F.previsao(F.minutos(config, cad && { servico: cad.servico, minutos: cad.minutos, desde: cad.chamado_em }, l.slice(0, i)), !!cad);
       return `<li><span class="n">${i + 1}º</span><span class="nm">${E.esc(c.nome)}${F.club(c) ? F.COROA : ''}<small>${E.esc(detalhe(c, p))} · ${prev.t} ${prev.v}${c.telefone ? ' · ' + E.esc(c.telefone) : ''}</small></span>${i ? `<button class="btn ghost sm" data-a="subir" data-p="${E.esc(p.id)}" aria-label="Subir ${E.esc(c.nome)}">Subir</button>` : ''}${i < l.length - 1 ? `<button class="btn ghost sm" data-a="descer" data-p="${E.esc(p.id)}" aria-label="Descer ${E.esc(c.nome)}">Descer</button>` : ''}<button class="btn ghost sm" data-a="tirar" data-p="${E.esc(p.id)}" aria-label="Tirar ${E.esc(c.nome)}">Tirar</button></li>`;
     }).join('')}</ol>`;
     if (fora.length) h += `<div class="fora"><span class="mute">Saíram da fila:</span>${fora.map(p => `<button class="btn ghost sm" data-a="voltar" data-p="${E.esc(p.id)}">Pôr ${E.esc(dono(p).nome.split(' ')[0])} de volta</button>`).join('')}</div>`;
@@ -224,8 +229,22 @@ main{max-width:1240px}
     f.querySelectorAll('[name=dia]').forEach(x => { x.checked = g.dias.includes(+x.value); });
   }
 
+  /* quem tocou em pagar no site: conferir no aplicativo da InfinitePay e marcar */
+  function renderPag() {
+    const l = (pagos || []).filter(g => g.status === 'aberto');
+    $('boxPag').classList.toggle('hide', !l.length);
+    const h = `<h2>Pagamentos para conferir</h2><span class="mute">Estes clientes tocaram em pagar no site. Confira na InfinitePay antes de marcar.</span>
+      <ol>${l.map(g => { const c = clientes.find(x => x.id === g.cliente_id) || { nome: 'Cliente', telefone: '' };
+        return `<li><span class="nm">${E.esc(c.nome)}<small>${F.PAGAR[g.tipo].nome} · ${F.reais(g.valor)} · ${E.fmtHora(g.criado_em)}${c.telefone ? ' · ' + E.esc(c.telefone) : ''}</small></span>
+        <label style="font-size:14px;font-weight:500">Pago em<input type="date" id="pg-${E.esc(g.id)}" value="${E.hojeISO()}" max="${E.hojeISO()}"></label>
+        <button class="btn sm" data-a="pago" data-g="${E.esc(g.id)}">${F.PAGAR[g.tipo].plano ? 'Recebi, ativar plano' : 'Recebi'}</button><button class="btn ghost sm" data-a="naoPago" data-g="${E.esc(g.id)}">Não pagou</button></li>`; }).join('')}</ol>`;
+    if ($('boxPag').dataset.h !== h) { $('boxPag').innerHTML = h; $('boxPag').dataset.h = h; }
+  }
+  /* pagamento do dia, para mostrar ao lado do nome na fila */
+  const pagoHoje = p => { const g = (pagos || []).filter(x => x.cliente_id === p.cliente_id && !F.PAGAR[x.tipo].plano && x.status !== 'cancelado' && (x.pago_em || E.fmtData(x.criado_em).split('/').reverse().join('-')) === E.hojeISO()).pop(); return !g ? '' : g.status === 'pago' ? ' · pagou pelo site' : ' · pagamento a conferir'; };
+
   function render() {
-    renderNoite(); renderFid();
+    renderNoite(); renderPag(); renderFid();
     const ativos = clientes.filter(c => c.ativo && c.plano);
     const receita = ativos.reduce((s, c) => s + (c.plano === 'combo' ? 150 : 120), 0);
     const hojeISO = E.hojeISO();
@@ -250,21 +269,25 @@ main{max-width:1240px}
     const { P, meus, ci, usados } = info(c);
     const lim = P ? P.limite : 0, cheio = P && usados >= lim;
     const ult = meus[0];
-    let h = `<article class="cli" id="c-${E.esc(c.id)}"><header><div><h3>${E.esc(c.nome || 'Sem nome')}${F.club(c) ? F.COROA : ''}</h3><div class="tel">${E.esc(c.telefone || 'sem telefone')}</div></div>
+    let h = `<article class="cli" id="c-${E.esc(c.id)}"><header><div><h3>${E.esc(c.nome || 'Sem nome')}${F.club(c) ? F.COROA : ''}</h3><div class="tel">${E.esc(c.telefone || 'sem telefone')}${c.nascimento ? ` · faz aniversário em ${c.nascimento.slice(8, 10)}/${c.nascimento.slice(5, 7)}` : ''}</div></div>
       <span class="chip ${P ? (cheio ? 'full' : 'on') : ''}">${P ? (cheio ? 'Plano completo' : P.nome.replace('Plano ', '')) : 'Avulso'}</span></header>`;
     if (P) h += `<div class="uso"><b>${usados}<small>/${lim}</small></b><div class="dots">${Array.from({ length: lim }, (_, i) => `<i class="${i < usados ? 'u' : ''}"></i>`).join('')}</div></div>
       <div class="ren">Ciclo de ${E.fmtData(ci.de)} · renova em ${E.fmtData(ci.ate)}</div>`;
     else h += `<div class="ren">${meus.length ? `Última visita em ${E.fmtData(meus[0].data)}` : 'Nenhuma visita nos últimos 70 dias'}</div>`;
     const st = cartao(c);
     if (st) h += L.linha(fid.cfg, st, c.id);
+    const k = acordo(c);
+    if (k) h += `<div class="ren">Combinado: <b style="color:var(--ink)">${E.esc(k.descricao)} · ${k.pessoas > 1 ? F.pessoas(k.pessoas) + ' · ' : ''}${F.reais(k.valor)}</b></div>`;
     h += `<div class="acts">`;
     if (P) h += `<button class="btn sm" data-a="plano" data-id="${E.esc(c.id)}" ${cheio ? 'disabled' : ''}>Dar baixa: ${E.esc(P.servico)}</button>`;
     h += `<button class="btn ${P ? 'ghost ' : ''}sm" data-a="avulso" data-id="${E.esc(c.id)}">Avulso</button>`;
     h += `<button class="btn ghost sm" data-a="editar" data-id="${E.esc(c.id)}">${P ? 'Plano' : 'Ativar plano'}</button>`;
     if (!lista.some(p => p.cliente_id === c.id && (p.status === 'confirmado' || p.status === 'atendido'))) h += `<button class="btn ghost sm" data-a="porLista" data-id="${E.esc(c.id)}">Pôr na fila de hoje</button>`;
+    h += `<button class="btn ghost sm" data-a="dados" data-id="${E.esc(c.id)}">Editar dados</button>`;
+    if (combinados) h += `<button class="btn ghost sm" data-a="acordo" data-id="${E.esc(c.id)}">${k ? 'Editar combinado' : 'Preço combinado'}</button>`;
     if (ult) h += `<button class="btn ghost sm" data-a="desfazer" data-id="${E.esc(c.id)}" title="Apaga o último registro">Desfazer último</button>`;
     h += `</div>`;
-    if (aberto && aberto.id === c.id && aberto.tipo !== 'fim') h += aberto.tipo === 'editar' ? editor(c) : aberto.tipo === 'porLista' ? escolhaFila(c) : escolhaAvulso(c);
+    if (aberto && aberto.id === c.id && aberto.tipo !== 'fim') h += aberto.tipo === 'editar' ? editor(c) : aberto.tipo === 'acordo' ? editorAcordo(c) : aberto.tipo === 'dados' ? editorDados(c) : aberto.tipo === 'porLista' ? escolhaFila(c) : escolhaAvulso(c);
     return h + `</article>`;
   }
 
@@ -279,7 +302,30 @@ main{max-width:1240px}
       <button class="btn sm" data-a="regAvulso" data-s="Corte + barba" data-id="${E.esc(c.id)}">Corte + barba · R$ 50</button>
       <button class="btn ghost sm" data-a="fechar">Cancelar</button></div></div>`;
 
+  const editorDados = c => {
+    const email = emails && emails[c.id];
+    return `<form class="ed" data-dados="${E.esc(c.id)}">
+      <label class="full">Nome<input name="nome" maxlength="80" required value="${E.esc(c.nome)}"></label>
+      <label class="full">WhatsApp<input name="telefone" type="tel" inputmode="tel" maxlength="30" value="${E.esc(c.telefone)}"></label>
+      ${'nascimento' in c ? `<label class="full">Data de nascimento<input name="nascimento" type="date" min="1900-01-01" max="${E.hojeISO()}" value="${E.esc(c.nascimento || '')}"></label>` : ''}
+      ${email ? `<span class="mute full" style="overflow-wrap:anywhere">Entra com o e-mail <b style="color:var(--ink)">${E.esc(email)}</b></span>` : ''}
+      <div class="acts full"><button class="btn sm" type="submit">Salvar</button>${email ? `<button class="btn ghost sm" type="button" data-a="senha" data-id="${E.esc(c.id)}">Enviar link de nova senha</button>` : ''}<button class="btn ghost sm" type="button" data-a="fechar">Cancelar</button></div>
+    </form>`;
+  };
+  const editorAcordo = c => {
+    const k = acordo(c) || { descricao: '', servico: 'corte', pessoas: 2, valor: '', minutos: 30 };
+    return `<form class="ed" data-acordo="${E.esc(c.id)}">
+      <label class="full">O que é<input name="descricao" maxlength="60" required placeholder="Ex.: Corte dos gêmeos" value="${E.esc(k.descricao)}"></label>
+      <label>Serviço<select name="servico">${Object.keys(F.SERV).map(s => `<option value="${s}" ${k.servico === s ? 'selected' : ''}>${F.SERV[s]}</option>`).join('')}</select></label>
+      <label>Quantas pessoas<input name="pessoas" type="number" inputmode="numeric" min="1" max="8" required value="${E.esc(k.pessoas)}"></label>
+      <label>Valor total (R$)<input name="valor" type="number" inputmode="decimal" min="0" max="9999" step="0.01" required value="${E.esc(k.valor)}"></label>
+      <label>Tempo total (min)<input name="minutos" type="number" inputmode="numeric" min="5" max="480" required value="${E.esc(k.minutos)}"></label>
+      <span class="mute full">O cliente vê este valor ao entrar na fila.</span>
+      <div class="acts full"><button class="btn sm" type="submit">Salvar</button>${acordo(c) ? `<button class="btn ghost sm" type="button" data-a="tirarAcordo" data-id="${E.esc(c.id)}">Remover</button>` : ''}<button class="btn ghost sm" type="button" data-a="fechar">Cancelar</button></div>
+    </form>`;
+  };
   const escolhaFila = c => `<div class="conf"><span class="mute">Qual serviço hoje?</span><div class="acts">
+      ${acordo(c) ? `<button class="btn sm" data-a="naFilaAcordo" data-id="${E.esc(c.id)}">${E.esc(acordo(c).descricao)} · ${F.reais(acordo(c).valor)}</button>` : ''}
       ${Object.keys(F.SERV).map(k => `<button class="btn sm" data-a="naFila" data-s="${k}" data-id="${E.esc(c.id)}">${F.SERV[k]}</button>`).join('')}
       <button class="btn ghost sm" data-a="fechar">Cancelar</button></div></div>`;
 
@@ -315,6 +361,14 @@ main{max-width:1240px}
     const p = b.dataset.p ? lista.find(x => String(x.id) === b.dataset.p) : F.naCadeira(lista);
     if (a === 'chamar') return mexer(b, F.chamar, chamado);
     if (a === 'fecharFila') { const f = config.fechada_dia === F.dia(); return mexer(b, () => F.config({ fechada_dia: f ? null : F.dia() }), () => f ? 'Fila aberta' : 'Fila fechada para novos. Quem já está continua.'); }
+    if (a === 'naFilaAcordo') return mexer(b, () => F.entrarCombinado(c.id), () => `${c.nome.split(' ')[0]} entrou na fila`);
+    if (a === 'senha') return mexer(b, () => F.linkSenha(emails[c.id]), () => `Link enviado para ${emails[c.id]}`);
+    if (a === 'pago' || a === 'naoPago') {
+      const g = pagos.find(x => String(x.id) === b.dataset.g), sim = a === 'pago', dia = $('pg-' + g.id).value;
+      if (sim && (!dia || dia > E.hojeISO())) return toast('Confira a data do pagamento');
+      return mexer(b, () => F.conferir(g, sim, sim ? dia : null), () => sim ? 'Pagamento marcado' : 'Tirado da lista');
+    }
+    if (a === 'tirarAcordo') return mexer(b, () => F.tirarCombinado(c.id), () => 'Combinado removido');
     if (a === 'naFila') return mexer(b, () => F.colocar({ cliente_id: c.id }, b.dataset.s), () => `${c.nome.split(' ')[0]} entrou na fila`);
     if (['finalizar', 'fim', 'faltou', 'subir', 'descer', 'tirar', 'voltar'].includes(a)) {
       if (!p) return;
@@ -325,11 +379,12 @@ main{max-width:1240px}
       if (a === 'voltar') return mexer(b, () => F.mudar(p, { status: 'confirmado', chamado_em: null, aceito: true }), () => `${nome} voltou para a fila`);
       if (a === 'faltou') return mexer(b, () => F.concluir(p, 'faltou'), chamado);
       if (a === 'fim') return mexer(b, () => F.concluir(p, 'atendido', b.dataset.t, b.dataset.s), chamado);
+      if (p.valor != null) return mexer(b, () => F.concluir(p, 'atendido', 'avulso', `${p.descricao} (${F.reais(p.valor)})`), chamado);
       const { P, usados } = info(quem), cobre = P && usados < P.limite && p.servico && (quem.plano === 'combo' || p.servico === 'corte');
       if (!quem.semCadastro && !cobre && (P || !p.servico || premioHoje(quem))) { aberto = { id: p.id, tipo: 'fim' }; return renderNoite(); }
       return mexer(b, () => F.concluir(p, 'atendido', cobre ? 'plano' : 'avulso', cobre ? P.servico : F.SERV[p.servico]), chamado);
     }
-    if (a === 'editar' || a === 'avulso' || a === 'porLista') { aberto = aberto && aberto.id === c.id && aberto.tipo === a ? null : { id: c.id, tipo: a }; return render(); }
+    if (a === 'editar' || a === 'avulso' || a === 'porLista' || a === 'acordo' || a === 'dados') { aberto = aberto && aberto.id === c.id && aberto.tipo === a ? null : { id: c.id, tipo: a }; return render(); }
     if (a === 'carimbar') return mexer(b, () => L.carimbar(c.id), () => `Carimbo extra para ${c.nome.split(' ')[0]}`);
     if (a === 'tirarCarimbo') return mexer(b, () => L.tirar(cartao(c).extra), () => 'Carimbo extra retirado');
     b.disabled = true;
@@ -346,7 +401,13 @@ main{max-width:1240px}
 
   $('lista').addEventListener('submit', async e => {
     e.preventDefault();
-    const f = e.target, c = clientes.find(x => x.id === f.dataset.form);
+    const f = e.target;
+    if (f.dataset.dados) {
+      const nome = f.nome.value.trim(); if (!nome) return f.nome.focus();
+      return mexer(f.querySelector('[type=submit]'), () => F.salvarDados(f.dataset.dados, { nome, telefone: f.telefone.value.trim(), ...(f.nascimento ? { nascimento: f.nascimento.value || null } : {}) }), () => 'Dados salvos');
+    }
+    if (f.dataset.acordo) return mexer(f.querySelector('[type=submit]'), () => F.salvarCombinado({ cliente_id: f.dataset.acordo, descricao: f.descricao.value.trim(), servico: f.servico.value, pessoas: +f.pessoas.value, valor: +f.valor.value, minutos: +f.minutos.value }), () => 'Combinado salvo');
+    const c = clientes.find(x => x.id === f.dataset.form);
     const plano = f.plano.value || null;
     const dados = { plano, inicio: plano ? (f.inicio.value || E.hojeISO()) : null, ativo: !!plano && f.ativo.checked };
     if (E.demo) Object.assign(c, dados);
