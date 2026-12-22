@@ -77,11 +77,10 @@
   const EU = 'd1';
   /* demonstração: a mesma regra de fila_ordem() no banco */
   const clubDemo = p => F.club(D.clientes.find(x => x.id === p.cliente_id));
-  const entradaDemo = (l, club) => club ? l.reduce((n, p, i) => p.fixo || clubDemo(p) ? i + 1 : n, 0) : l.length;
   const porDemo = novo => {
     if (novo.cliente_id) D.presencas = D.presencas.filter(p => p.cliente_id !== novo.cliente_id);
     const l = F.esperando(D.presencas), p = { id: Date.now(), senha: ++D.senha, aceito: true, status: 'confirmado', chamado_em: null, criado_em: new Date().toISOString(), ...novo };
-    l.splice(entradaDemo(l, clubDemo(p)), 0, p); l.forEach((x, i) => { x.ordem = i; });
+    l.push(p); l.forEach((x, i) => { x.ordem = i; });
     D.presencas.push(p);
   };
   const ordem = (a, b) => a.ordem - b.ordem || a.id - b.id;
@@ -222,7 +221,7 @@
     return { dia_util: true, aberta: D.config.fechada_dia !== F.dia(), ...D.config,
       cadeira: c && { servico: c.servico, senha: c.senha, pessoas: c.pessoas, minutos: c.minutos, desde: c.chamado_em, club: clubDemo(c) },
       fila: F.esperando(D.presencas).map(p => ({ servico: p.servico, senha: p.senha, pessoas: p.pessoas, minutos: p.minutos, eu: p.cliente_id === EU, club: clubDemo(p) })),
-      entrada: entradaDemo(F.esperando(D.presencas), clubDemo({ cliente_id: EU })),
+      entrada: F.esperando(D.presencas).length,
       combinado: D.combinados.find(x => x.cliente_id === EU) || null,
       folga: false,
       noites: Array.from({ length: D.config.antecedencia }, (_, i) => F.soma(F.dia(), i + 1)).filter(d => !['sáb', 'dom'].includes(F.semana(d)))
@@ -237,9 +236,9 @@
   /* outra noite: 'corte', 'combo' ou 'combinado' */
   F.reservar = async (dia, servico) => {
     if (!E.demo) return ok(await E.sb.rpc('reservar_noite', { p_dia: dia, p_servico: servico }));
-    const l = D.futuras.filter(p => p.dia === dia).sort(ordem), n = entradaDemo(l, clubDemo({ cliente_id: EU }));
+    const l = D.futuras.filter(p => p.dia === dia).sort(ordem);
     const p = { id: Date.now(), dia, senha: l.length + 1, cliente_id: EU, servico, status: 'confirmado', aceito: false, ...(servico === 'combinado' ? D.combinados.find(x => x.cliente_id === EU) : {}) };
-    l.splice(n, 0, p); l.forEach((x, i) => { x.ordem = i; }); D.futuras.push(p);
+    l.push(p); l.forEach((x, i) => { x.ordem = i; }); D.futuras.push(p);
   };
   F.cancelar = async dia => {
     if (!E.demo) return ok(await E.sb.rpc('cancelar_noite', { p_dia: dia }));
@@ -300,7 +299,14 @@
     const l = F.esperando(D.presencas), i = l.indexOf(p);
     if (i < 1) return;
     const o = l[i - 1]; [o.ordem, p.ordem] = [p.ordem, o.ordem];
-    if (!clubDemo(p) && (o.fixo || clubDemo(o))) p.fixo = true;
+    if (o.fixo) p.fixo = true;
+  };
+  /* o assinante passa quem espera, menos quem o barbeiro já adiantou (fixo). Precisa do preferencia.sql */
+  F.podePreferir = (l, p) => l.slice(0, l.indexOf(p)).some(x => !x.fixo);
+  F.preferir = async p => {
+    if (!E.demo) return ok(await E.sb.rpc('fila_preferir', { p_id: p.id }));
+    const l = F.esperando(D.presencas).filter(x => x !== p), n = l.reduce((k, x, i) => x.fixo && x.ordem < p.ordem ? i + 1 : k, 0);
+    p.fixo = true; l.splice(n, 0, p); l.forEach((x, i) => { x.ordem = i; });
   };
   F.mudar = async (p, dados) => {
     if (E.demo) Object.assign(p, dados);

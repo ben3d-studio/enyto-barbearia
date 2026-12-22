@@ -310,7 +310,7 @@ main{max-width:1240px}
       const c = dono(p), prev = F.previsao(F.minutos(config, cad && { servico: cad.servico, minutos: cad.minutos, desde: cad.chamado_em }, l.slice(0, i).filter(x => F.vale(x, config))), !!cad);
       const abre = naFilaAberto === p.id, id = E.esc(p.id), nome = E.esc(c.nome);
       return `<li><button class="linha" type="button" data-a="abreFila" data-p="${id}" aria-expanded="${abre}"><span class="n">${i + 1}º</span><span class="q">${nome}${F.club(c) ? F.COROA : ''}<small>${p.senha ? `Senha ${F.senha(p.senha)} · ` : ''}${E.esc(F.oQue(p))}${p.pessoas > 1 ? ` · ${F.pessoas(p.pessoas)}` : ''} · ${prev.t.split(' ')[0]} ${prev.v}${espera(p) ? ' · <b style="color:var(--am)">sem confirmar</b>' : ''}</small></span>${SETA}</button>${abre ? `<div class="mais"><div class="ren">${E.esc(detalhe(c, p))} · ${prev.t} ${prev.v}${c.telefone ? ' · ' + E.esc(c.telefone) : ''}</div>
-        <div class="acts">${espera(p) ? `<button class="btn sm" data-a="vem" data-p="${id}">Ele vem</button>${lembrar(c)}` : ''}${i ? `<button class="btn ghost sm" data-a="subir" data-p="${id}">Subir</button>` : ''}${i < l.length - 1 ? `<button class="btn ghost sm" data-a="descer" data-p="${id}">Descer</button>` : ''}<button class="btn ghost sm" data-a="tirar" data-p="${id}">Tirar da fila</button></div></div>` : ''}</li>`;
+        <div class="acts">${espera(p) ? `<button class="btn sm" data-a="vem" data-p="${id}">Ele vem</button>${lembrar(c)}` : ''}${F.club(c) && F.podePreferir(l, p) ? `<button class="btn sm" data-a="preferir" data-p="${id}">👑 Dar preferência</button>` : ''}${i ? `<button class="btn ghost sm" data-a="subir" data-p="${id}">Subir</button>` : ''}${i < l.length - 1 ? `<button class="btn ghost sm" data-a="descer" data-p="${id}">Descer</button>` : ''}<button class="btn ghost sm" data-a="tirar" data-p="${id}">Tirar da fila</button></div></div>` : ''}</li>`;
     }).join('')}</ol>`;
     if (fora.length) h += `<div class="fora"><span class="mute">Saíram da fila:</span>${fora.map(p => `<button class="btn ghost sm" data-a="voltar" data-p="${E.esc(p.id)}">Pôr ${E.esc(dono(p).nome.split(' ')[0])} de volta</button>`).join('')}</div>`;
     if ($('noite').dataset.h !== h) { $('noite').innerHTML = h; $('noite').dataset.h = h; }
@@ -572,9 +572,10 @@ main{max-width:1240px}
     }
     if (a === 'tirarAcordo') return mexer(b, () => F.tirarCombinado(c.id), () => 'Combinado removido');
     if (a === 'naFila') return mexer(b, () => F.colocar({ cliente_id: c.id }, b.dataset.s), () => `${c.nome.split(' ')[0]} entrou na fila`);
-    if (['finalizar', 'fim', 'faltou', 'subir', 'descer', 'tirar', 'voltar'].includes(a)) {
+    if (['finalizar', 'fim', 'faltou', 'preferir', 'subir', 'descer', 'tirar', 'voltar'].includes(a)) {
       if (!p) return;
       const quem = dono(p), nome = quem.nome.split(' ')[0];
+      if (a === 'preferir') return mexer(b, () => F.preferir(p), () => `${nome} passou na frente`);
       if (a === 'subir') return mexer(b, () => F.subir(p), () => `${nome} subiu na fila`);
       if (a === 'descer') { const l = F.esperando(lista), abaixo = l[l.indexOf(p) + 1]; return abaixo && mexer(b, () => F.subir(abaixo), () => `${nome} desceu na fila`); }
       if (a === 'tirar') return mexer(b, () => F.mudar(p, { status: 'recusado' }), () => `${nome} saiu da fila`);

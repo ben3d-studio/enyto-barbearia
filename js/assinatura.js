@@ -1,7 +1,7 @@
 /* Enyto Club: vencimento, atraso, regulamento e perguntas frequentes. Usado por cliente.html e admin.html */
 (function () {
   const E = window.EnytoApp, F = E.fila, A = E.assinatura = {}, D = E.demoDB;
-  A.VERSAO = '2026-12';              // mude junto com o texto do regulamento.html: todos confirmam de novo
+  A.VERSAO = '2026-12b';             // mude junto com o texto do regulamento.html: todos confirmam de novo
   const ok = r => { if (r.error) throw new Error(r.error.message); return r.data; };
   const semBanco = e => !!e && /PGRST202|PGRST205|42P01|42883/.test(e.code || '');
 
@@ -20,7 +20,7 @@
     ['Se sobrar, passa para o outro mês?', 'Não. O que não for usado até o fim do ciclo não acumula nem vira dinheiro.'],
     ['Quando renova?', 'Todo mês, no mesmo dia em que você assinou. Exemplo: assinou no dia 10, renova todo dia 10, e tem até o dia 15 para pagar. Depois do dia 15, o plano fica suspenso até o pagamento, e a próxima renovação continua no dia 10.'],
     ['E se eu atrasar o pagamento?', 'Você tem 5 dias corridos com uso normal. Depois, o plano fica suspenso até o pagamento ser confirmado. A data de renovação continua a mesma.'],
-    ['Tenho horário marcado?', 'Não. O atendimento é pela fila da noite, e o assinante entra na frente dos avulsos que estão esperando.'],
+    ['Tenho horário marcado?', 'Não. O atendimento é pela fila da noite, e o assinante tem preferência: o barbeiro pode adiantar o lugar dele.'],
     ['Entrei na fila e não vou poder ir. Perco um uso?', 'Não. Saia da fila pelo site. O uso só é descontado quando o atendimento acontece.'],
     ['Posso cancelar?', 'Pode, quando quiser e sem multa. Se o ciclo estiver pago, você usa até o fim dele.'],
     ['Outra pessoa pode usar meu plano?', 'Não. A assinatura é pessoal. Para vir com a família, fale com o barbeiro.']
