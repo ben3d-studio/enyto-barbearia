@@ -319,7 +319,7 @@ main{max-width:1240px}
     const email = emails && emails[c.id];
     return `<form class="ed" data-dados="${E.esc(c.id)}">
       <label class="full">Nome<input name="nome" maxlength="80" required value="${E.esc(c.nome)}"></label>
-      <label class="full">WhatsApp<input name="telefone" type="tel" inputmode="tel" maxlength="30" value="${E.esc(c.telefone)}"></label>
+      <label class="full">WhatsApp<input name="telefone" type="tel" inputmode="tel" maxlength="30" placeholder="(81) 91234-5678" value="${E.esc(c.telefone)}"></label>
       ${'nascimento' in c ? `<label class="full">Data de nascimento<input name="nascimento" type="date" min="1900-01-01" max="${E.hojeISO()}" value="${E.esc(c.nascimento || '')}"></label>` : ''}
       ${email ? `<span class="mute full" style="overflow-wrap:anywhere">Entra com o e-mail <b style="color:var(--ink)">${E.esc(email)}</b></span>` : ''}
       <div class="acts full"><button class="btn sm" type="submit">Salvar</button>${email ? `<button class="btn ghost sm" type="button" data-a="senha" data-id="${E.esc(c.id)}">Enviar link de nova senha</button>` : ''}<button class="btn ghost sm" type="button" data-a="fechar">Cancelar</button></div>
@@ -423,7 +423,10 @@ main{max-width:1240px}
     const f = e.target;
     if (f.dataset.dados) {
       const nome = f.nome.value.trim(); if (!nome) return f.nome.focus();
-      return mexer(f.querySelector('[type=submit]'), () => F.salvarDados(f.dataset.dados, { nome, telefone: f.telefone.value.trim(), ...(f.nascimento ? { nascimento: f.nascimento.value || null } : {}) }), () => 'Dados salvos');
+      /* número antigo que não foi mexido continua como está */
+      const tel = f.telefone.value.trim(), velho = clientes.find(x => x.id === f.dataset.dados).telefone || '', igual = F.telNum(tel) === F.telNum(velho);
+      if (tel && !igual && !F.telOk(tel)) { f.telefone.focus(); return toast('WhatsApp: ' + F.telErro(tel)); }
+      return mexer(f.querySelector('[type=submit]'), () => F.salvarDados(f.dataset.dados, { nome, telefone: F.telOk(tel) ? F.telFmt(tel) : igual ? velho : '', ...(f.nascimento ? { nascimento: f.nascimento.value || null } : {}) }), () => 'Dados salvos');
     }
     if (f.dataset.acordo) return mexer(f.querySelector('[type=submit]'), () => F.salvarCombinado({ cliente_id: f.dataset.acordo, descricao: f.descricao.value.trim(), servico: f.servico.value, pessoas: +f.pessoas.value, valor: +f.valor.value, minutos: +f.minutos.value }), () => 'Combinado salvo');
     const c = clientes.find(x => x.id === f.dataset.form);

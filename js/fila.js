@@ -109,7 +109,31 @@
   };
 
   /* ---------- cadastro e pagamentos ---------- */
-  F.telOk = t => { const n = t.replace(/\D/g, '').length; return n >= 10 && n <= 13; };
+  /* WhatsApp: DDD + 9 números, 11 no total. Aceita colado com +55 ou com 0 na frente */
+  F.telNum = t => { let n = String(t || '').replace(/\D/g, ''); if (/^\s*\+\s*55/.test(t) || (n.startsWith('55') && n.length > 11)) n = n.slice(2); return n.replace(/^0+/, ''); };
+  F.telOk = t => /^[1-9]{2}9\d{8}$/.test(F.telNum(t));
+  F.telFmt = t => { const n = F.telNum(t); return n.length < 3 ? n && '(' + n : `(${n.slice(0, 2)}) ${n.length > 7 ? n.slice(2, 7) + '-' + n.slice(7) : n.slice(2)}`; };
+  F.telErro = t => {
+    const n = F.telNum(t), q = 11 - n.length, num = k => k === 1 ? '1 número' : `${k} números`;
+    if (!n) return 'Digite o WhatsApp com DDD.';
+    if (n.length > 2 && n[2] !== '9') return 'Depois do DDD, o WhatsApp começa com 9.';
+    if (q) return q > 0 ? `${q === 1 ? 'Falta' : 'Faltam'} ${num(q)}.` : `${q === -1 ? 'Sobrou' : 'Sobraram'} ${num(-q)}.`;
+    return F.telOk(t) ? '' : 'Confira o DDD.';
+  };
+  /* número salvo antes desta regra: só pede de novo se estiver claramente incompleto */
+  F.telSalvo = t => { const n = F.telNum(t).length; return n === 10 || n === 11; };
+  /* formata enquanto digita e diz quantos números faltam */
+  document.addEventListener('input', e => {
+    const i = e.target; if (i.type !== 'tel') return;
+    if (i.selectionStart === i.value.length || F.telNum(i.value).length === 11) {
+      const fim = i.selectionStart === i.value.length, novo = F.telFmt(i.value);
+      if (novo !== i.value && (fim || !e.inputType || e.inputType.startsWith('insertFromPaste'))) i.value = novo;
+    }
+    let d = i.parentElement.querySelector('.dica');
+    if (!d) { d = document.createElement('small'); d.className = 'dica'; d.setAttribute('aria-live', 'polite'); i.after(d); }
+    d.textContent = i.value ? F.telErro(i.value) || '✓ Número completo' : ''; d.classList.toggle('ok', F.telOk(i.value));
+  });
+  document.addEventListener('focusout', e => { if (e.target.type === 'tel' && F.telOk(e.target.value)) e.target.value = F.telFmt(e.target.value); });
   F.nascOk = d => /^\d{4}-\d{2}-\d{2}$/.test(d) && d >= '1900-01-01' && d <= E.hojeISO();
   F.completar = async (telefone, nascimento) => {
     if (E.demo) return void Object.assign(D.clientes[0], { telefone, nascimento });

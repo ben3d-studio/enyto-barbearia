@@ -75,3 +75,4 @@ ul.hist li:last-child{border-bottom:0}
 .faq summary{cursor:pointer;font-weight:600;padding:13px 0}
 .faq details p{margin:0 0 14px;color:var(--mute)}
 .faq .btn{margin-top:16px}
+.dica{font-weight:500;font-size:14px;color:#ffd27a}.dica.ok{color:var(--g)}.dica:empty{display:none}

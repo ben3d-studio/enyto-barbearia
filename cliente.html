@@ -115,7 +115,7 @@
     </div>
     <form id="fAuth" class="card" novalidate>
       <label class="cad hide">Nome completo<input id="nome" autocomplete="name"></label>
-      <label class="cad hide">WhatsApp<input id="tel" type="tel" autocomplete="tel" inputmode="tel" placeholder="(11) 91234-5678"></label>
+      <label class="cad hide">WhatsApp<input id="tel" type="tel" autocomplete="tel" inputmode="tel" placeholder="(81) 91234-5678"></label>
       <label class="cad hide">Data de nascimento<input id="nasc" type="date" autocomplete="bday" min="1900-01-01"></label>
       <label>E-mail<input id="email" type="email" autocomplete="email" inputmode="email"></label>
       <label id="lSenha">Senha<input id="senha" type="password" autocomplete="current-password" minlength="6"></label>
@@ -332,10 +332,10 @@
     }
     $('boxFaq').innerHTML = A.faq();
     renderPag(!!P);
-    const falta = 'nascimento' in cli && (!cli.nascimento || !F.telOk(cli.telefone || ''));
+    const falta = 'nascimento' in cli && (!cli.nascimento || !F.telSalvo(cli.telefone));
     $('boxFalta').classList.toggle('hide', !falta);
     $('boxFalta').innerHTML = falta ? `<form class="card" id="fFalta" novalidate><h3 style="font-size:20px">Complete seu cadastro</h3>
-      <label>WhatsApp<input id="fTel" type="tel" inputmode="tel" autocomplete="tel" value="${E.esc(cli.telefone || '')}"></label>
+      <label>WhatsApp<input id="fTel" type="tel" inputmode="tel" autocomplete="tel" placeholder="(81) 91234-5678" value="${E.esc(F.telFmt(cli.telefone))}"></label>
       ${cli.nascimento ? '' : '<label>Data de nascimento<input id="fNasc" type="date" autocomplete="bday" min="1900-01-01"></label>'}
       <p class="mute" style="margin:0;font-size:14px">A data de nascimento é para a barbearia lembrar do seu aniversário. A gente pode te chamar pelo WhatsApp que você informar.</p>
       <div class="msg" id="mFalta" aria-live="polite"></div><button class="btn" type="submit">Salvar</button></form>` : '';
@@ -386,9 +386,9 @@
   $('boxFalta').addEventListener('submit', async e => {
     e.preventDefault();
     const tel = $('fTel').value.trim(), nasc = $('fNasc') ? $('fNasc').value : cliAtual.nascimento;
-    if (!F.telOk(tel)) return aviso('mFalta', 'Confira o WhatsApp com DDD.', true);
+    if (!F.telOk(tel) && !(F.telSalvo(cliAtual.telefone) && F.telNum(tel) === F.telNum(cliAtual.telefone))) return aviso('mFalta', 'WhatsApp: ' + F.telErro(tel), true);
     if (!F.nascOk(nasc)) return aviso('mFalta', 'Confira a data de nascimento.', true);
-    try { await F.completar(tel, nasc); await carregar(); } catch (err) { aviso('mFalta', err.message, true); }
+    try { await F.completar(F.telFmt(tel), nasc); await carregar(); } catch (err) { aviso('mFalta', err.message, true); }
   });
 
   /* ---------- entrar / cadastrar ---------- */
@@ -398,13 +398,13 @@
     if (!/^\S+@\S+\.\S+$/.test(email)) return aviso('mAuth', 'Confira o e-mail.', true);
     if (senha.length < 6) return aviso('mAuth', 'A senha precisa ter pelo menos 6 caracteres.', true);
     if (modo === 'cad' && $('nome').value.trim().length < 3) return aviso('mAuth', 'Digite seu nome completo.', true);
-    if (modo === 'cad' && !F.telOk($('tel').value)) return aviso('mAuth', 'Confira o WhatsApp com DDD.', true);
+    if (modo === 'cad' && !F.telOk($('tel').value)) return aviso('mAuth', 'WhatsApp: ' + F.telErro($('tel').value), true);
     if (modo === 'cad' && !F.nascOk($('nasc').value)) return aviso('mAuth', 'Confira a data de nascimento.', true);
     if (E.demo) return carregar();
     $('bAuth').disabled = true; aviso('mAuth', 'Aguarde…');
     try {
       if (modo === 'cad') {
-        const { data, error } = await E.sb.auth.signUp({ email, password: senha, options: { data: { nome: $('nome').value.trim(), telefone: $('tel').value.trim(), nascimento: $('nasc').value }, emailRedirectTo: location.href.split('#')[0] } });
+        const { data, error } = await E.sb.auth.signUp({ email, password: senha, options: { data: { nome: $('nome').value.trim(), telefone: F.telFmt($('tel').value), nascimento: $('nasc').value }, emailRedirectTo: location.href.split('#')[0] } });
         if (error) throw error;
         if (!data.session) { aviso('mAuth', 'Cadastro criado! Enviamos um link para o seu e-mail. Clique nele para confirmar e depois entre aqui.'); setModo('entrar'); $('mAuth').textContent = 'Cadastro criado! Confirme pelo link que enviamos ao seu e-mail e depois entre aqui.'; return; }
       } else {
