@@ -387,7 +387,7 @@ main{max-width:1240px}
   const avisarNoite = (c, p, cls = 'ghost ') => {
     if (!F.telOk(c.telefone)) return '';
     const oque = `${p.descricao || F.SERV[p.servico]}${p.valor != null ? `, ${F.reais(p.valor)}` : ''}`;
-    const msg = `Oi, ${c.nome.split(' ')[0]}! Você entrou na fila do dia ${F.dm(p.dia)} (${F.semana(p.dia)}) na Enyto Barbearia: ${oque}. O atendimento começa às ${E.HORA}.${config.confirmar_no_dia ? ` No dia, confirme até as ${E.HORA} que você vem: ` : ' Veja seu lugar na fila: '}${new URL('cliente.html', location.href).href}`;
+    const msg = `Oi, ${c.nome.split(' ')[0]}! Você entrou na fila do dia ${F.dm(p.dia)} (${F.semana(p.dia)}) na Enyto Barbearia: ${oque}. O atendimento começa às ${E.HORA}.${config.confirmar_no_dia && !p.aceito ? ` No dia, confirme até as ${E.HORA} que você vem: ` : ' Se não puder vir, é só me avisar. Para ver seu lugar na fila: '}${new URL('cliente.html', location.href).href}`;
     return `<a class="btn ${cls}sm" target="_blank" rel="noopener" href="https://wa.me/55${F.telNum(c.telefone)}?text=${encodeURIComponent(msg)}">Avisar no WhatsApp</a>`;
   };
   /* fechar várias datas de uma vez: as próximas três semanas e as que ele acrescentar */
@@ -608,7 +608,7 @@ main{max-width:1240px}
   };
   const marcado = c => {
     const p = agenda && agenda.futuras.find(x => x.cliente_id === c.id && x.dia === aberto.dia); if (!p) return '';
-    return `<div class="conf"><span><b>${E.esc(c.nome.split(' ')[0])} está na fila de ${F.semana(p.dia)}, ${F.dm(p.dia)}.</b> Já aparece na área do cliente.</span><div class="acts">${avisarNoite(c, p, '')}<button class="btn ghost sm" data-a="fechar">Fechar</button></div></div>`;
+    return `<div class="conf"><span><b>${E.esc(c.nome.split(' ')[0])} está na fila de ${F.semana(p.dia)}, ${F.dm(p.dia)}.</b> Já está confirmado, sem precisar abrir o site.</span><div class="acts">${avisarNoite(c, p, '')}<button class="btn ghost sm" data-a="fechar">Fechar</button></div></div>`;
   };
 
   /* ---------- ações ---------- */

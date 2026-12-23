@@ -243,11 +243,11 @@
   /* outra noite: 'corte', 'combo', 'barba' ou 'combinado' */
   F.reservar = async (dia, servico) => {
     if (!E.demo) return ok(await E.sb.rpc('reservar_noite', { p_dia: dia, p_servico: servico }));
-    noiteDemo(EU, dia, servico);
+    noiteDemo(EU, dia, servico, false);
   };
-  const noiteDemo = (id, dia, servico) => {
+  const noiteDemo = (id, dia, servico, aceito) => {
     const l = D.futuras.filter(p => p.dia === dia).sort(ordem);
-    const p = { id: Date.now(), dia, senha: l.length + 1, cliente_id: id, servico, status: 'confirmado', aceito: false, ...(servico === 'combinado' ? D.combinados.find(x => x.cliente_id === id) : {}) };
+    const p = { id: Date.now(), dia, senha: l.length + 1, cliente_id: id, servico, status: 'confirmado', aceito, ...(servico === 'combinado' ? D.combinados.find(x => x.cliente_id === id) : {}) };
     l.push(p); l.forEach((x, i) => { x.ordem = i; }); D.futuras.push(p);
   };
   F.cancelar = async dia => {
@@ -289,9 +289,9 @@
     if (E.demo) { D.noites = D.noites.filter(n => !dias.includes(n.dia)); if (situacao) D.noites.push(...linhas); D.noites.sort((a, b) => a.dia.localeCompare(b.dia)); return; }
     ok(await (situacao ? E.sb.from('noites').upsert(linhas) : E.sb.from('noites').delete().in('dia', dias)));
   };
-  /* o barbeiro põe o cliente na lista de outra noite */
+  /* o barbeiro põe o cliente na lista de outra noite, já confirmado */
   F.marcarNoite = async (id, dia, servico) => {
-    if (E.demo) noiteDemo(id, dia, servico);
+    if (E.demo) noiteDemo(id, dia, servico, true);
     else ok(await E.sb.rpc('marcar_noite', { p_cliente: id, p_dia: dia, p_servico: servico }));
   };
   F.tirarNoite = async p => {
