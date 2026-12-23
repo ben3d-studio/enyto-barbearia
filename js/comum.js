@@ -11,7 +11,8 @@
   /* ---------- continuar logado ----------
      O login fica no aparelho e uma cópia vai para o cookie do site (servidor.js).
      Se o navegador apagar o que está no aparelho, a cópia entra de novo sozinha. */
-  const cofre = (method, token) => fetch('/sessao', { method, keepalive: true, headers: { 'Content-Type': 'application/json' }, body: token ? JSON.stringify({ token }) : undefined }).catch(() => null);
+  const guarda = navigator.standalone ? '/sessao?app' : '/sessao';   // app instalado no iPhone: login separado do Safari
+  const cofre = (method, token) => fetch(guarda, { method, keepalive: true, headers: { 'Content-Type': 'application/json' }, body: token ? JSON.stringify({ token }) : undefined }).catch(() => null);
   let copia = '';
   if (E.sb) E.sb.auth.onAuthStateChange((ev, s) => {
     if (ev === 'SIGNED_OUT') { copia = ''; cofre('DELETE'); }
