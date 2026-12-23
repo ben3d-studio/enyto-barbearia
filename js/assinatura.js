@@ -36,6 +36,18 @@
       <label class="aceito"><input type="checkbox" id="ckAceito" data-plano="${plano}"> <span>Li e concordo com o regulamento e autorizo a cobrança recorrente.</span></label>`;
   };
 
+  /* termos de quem não é assinante: aceita uma vez, ao entrar na fila. Mudou o texto, mude a data: todos aceitam de novo */
+  A.TERMOS = '2026-12-23';
+  A.faltaTermo = (lista, c) => !!lista && ['avulso', 'pausada'].includes(F.situacao(c)) && !lista.some(a => a.cliente_id === c.id && a.plano === 'avulso' && a.versao === A.TERMOS);
+  A.termoAvulso = aberto => `<div class="termo"><h4>Termos da barbearia</h4>
+      <ul><li><b>Assinante do Enyto Club tem preferência na fila.</b> O barbeiro pode chamar um assinante antes de você, mesmo que ele chegue depois.</li><li>O atendimento é por ordem de chegada, sem horário marcado.</li><li>Não vai poder vir? Saia da fila pelo site. Se for chamado e não estiver, você perde a vez.</li></ul>
+      <details class="saiba" ${aberto ? 'open' : ''}><summary>Saiba mais: ser assinante</summary><ul>
+        <li><b>Preferência na fila</b>, com a coroa ${F.COROA.trim()} ao lado do nome.</li>
+        <li><b>Desconto:</b> o corte sai por R$ 30 em vez de ${F.PRECO.corte}, e o corte + barba por R$ 37,50 em vez de ${F.PRECO.combo}, usando os 4 do mês.</li>
+        <li><b>Voucher para dar a um amigo</b>, com desconto no primeiro atendimento dele.</li>
+        <li><b>Cancela quando quiser</b>, sem multa.</li></ul>
+        <a href="index.html#club">Conhecer os planos</a></details></div>`;
+
   /* null = o banco ainda não tem o assinatura.sql: ninguém fica travado */
   A.aceites = async id => {
     if (E.demo) return D.aceites.filter(a => !id || a.cliente_id === id);
@@ -46,8 +58,8 @@
   };
   A.aceitou = (lista, id, plano) => (lista || []).find(a => a.cliente_id === id && a.plano === plano && a.versao === A.VERSAO);
   A.aceitar = async (id, plano) => {
-    if (E.demo) return void D.aceites.push({ cliente_id: id, plano, versao: A.VERSAO, criado_em: new Date().toISOString() });
-    const r = await E.sb.rpc('aceitar_regulamento', { p_plano: plano, p_versao: A.VERSAO });
+    if (E.demo) return void D.aceites.push({ cliente_id: id, plano, versao: plano === 'avulso' ? A.TERMOS : A.VERSAO, criado_em: new Date().toISOString() });
+    const r = await E.sb.rpc('aceitar_regulamento', { p_plano: plano, p_versao: plano === 'avulso' ? A.TERMOS : A.VERSAO });
     if (!semBanco(r.error)) ok(r);
   };
   A.receber = async (c, data) => {
