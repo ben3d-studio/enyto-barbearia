@@ -180,6 +180,7 @@
     <div class="oi anim"><h1 id="ola">Olá</h1><span class="mute" id="desde"></span></div>
     <div id="boxLista" class="anim lista"></div>
     <div id="boxVou" class="anim lista hide"></div>
+    <div id="boxTermo" class="hide"></div>
     <div id="boxFalta" class="lista hide"></div>
     <div id="boxAvisos" class="card avisos hide"></div>
     <div class="inst" data-instalar hidden><span><b>Deixe a Enyto junto dos seus apps</b> e acompanhe a fila com um toque.</span><button class="btn sm" type="button" data-instalar-ja>Instalar no celular</button><button class="btn ghost sm" type="button" data-instalar-nao>Agora não</button></div>
@@ -304,7 +305,7 @@
     pintar(caixa(st, eu, vez));
     if (chamou) $('boxLista').scrollIntoView({ block: 'center' });
   }
-  function pintar(h) { const box = $('boxLista'); if (box.dataset.h !== h) { box.innerHTML = h; box.dataset.h = h; } }
+  function pintar(h) { const box = $('boxLista'); if (box.dataset.h !== h) { box.innerHTML = h; box.dataset.h = h; } renderTermo(); }
   /* o bilhete mostra o lugar na fila. Com a senha ligada no painel, mostra a senha, que não muda se a ordem mudar */
   let novoAte = 0;
   const barras = n => { let h = '', x = 0, r = n * 7919 + 13; while (x < 96) { r = (r * 1103515245 + 12345) % 2147483648; const w = 1 + (r >> 8) % 3; h += `M${x} 0h${w}v10h-${w}z`; x += w + 1 + (r >> 12) % 2; } return `<svg class="barras" viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true"><path fill="currentColor" d="${h}"/></svg>`; };
@@ -379,14 +380,29 @@
     const frente = st.fila.slice(0, st.entrada ?? st.fila.length), n = F.gente(frente) + (st.cadeira ? st.cadeira.pessoas || 1 : 0), prev = F.previsao(F.minutos(st, st.cadeira, frente), !!st.cadeira, st);
     const pref = F.club(cliAtual) && (hoje ? frente.length : noite.pessoas) ? ' Como assinante, você tem preferência: o barbeiro pode adiantar o seu lugar.' : '';
     temCombinado = !!st.combinado;
-    const sel = marcado();
+    const sel = marcado(), falta = A.faltaTermo(aceites, cliAtual);
     const conta = hoje ? (n ? `<strong>${F.pessoas(n)}</strong> na sua frente, ${prev.t} <strong>${prev.v}</strong>.` : `Ninguém na sua frente. ${F.abriu(st) ? 'A barbearia já está aberta.' : `Atendimento a partir das ${E.HORA}.`}`)
       : `${noite.pessoas ? `Por enquanto, <strong>${F.pessoas(noite.pessoas)}</strong> na lista dessa noite.` : 'Ninguém na lista dessa noite ainda.'} Atendimento a partir das ${E.HORA}.`;
     return topo + guardadas + `<div class="hoje"><div><h2>${hoje ? 'O que vai fazer hoje?' : `O que vai fazer ${F.semana(escolhaDia)}, ${F.dm(escolhaDia)}?`}</h2><p>${hoje && eu && eu.status === 'faltou' ? 'Chamamos e você não estava. Se já chegou, entre de novo. ' : ''}${conta}${pref}</p>${hoje && F.fechaEm(st) ? `<p class="avisod"><b>A barbearia vai fechar.</b> Você tem ${F.minTxt(F.fechaEm(st))} para entrar na fila.</p>` : ''}</div>
       <form id="fFila">${dias(st, livres, escolhaDia)}<fieldset class="serv" aria-label="Serviço">${combinado(st.combinado)}${Object.keys(F.SERV).filter(k => st['min_' + k]).map(k => `<label><input type="radio" name="servico" id="sv-${k}" value="${k}" ${sel === k ? 'checked' : ''}><span>${F.SERV[k]}<small>cerca de ${F.dur(st['min_' + k])}</small></span><b>${coberto.includes(k) ? 'No seu plano' : V.precoFila(vou, k, hoje ? F.dia() : escolhaDia)}</b></label>`).join('')}</fieldset>${V.foraDoDia(vou, hoje ? F.dia() : escolhaDia)}
-      ${F.club(cliAtual) ? '' : '<p class="prefere"><span aria-hidden="true">👑</span><span><b>Assinante do Enyto Club tem preferência na fila.</b> O barbeiro pode passar um assinante na sua frente, mesmo que ele chegue depois. <a href="index.html#club">Conhecer os planos</a></span></p>'}
-      <button class="btn vou" id="bVou" type="submit">${hoje ? 'Entrar na fila' : `Entrar na fila de ${F.dm(escolhaDia)}`}</button></form>${erro()}</div>`;
+      ${falta ? A.termoAvulso(saiba) : F.club(cliAtual) ? '' : '<p class="prefere"><span aria-hidden="true">👑</span><span><b>Assinante do Enyto Club tem preferência na fila.</b> O barbeiro pode passar um assinante na sua frente, mesmo que ele chegue depois. <a href="index.html#club">Conhecer os planos</a></span></p>'}
+      <button class="btn vou" id="bVou" type="submit">${falta ? 'Aceitar e entrar na fila' : hoje ? 'Entrar na fila' : `Entrar na fila de ${F.dm(escolhaDia)}`}</button></form>${erro()}</div>`;
   }
+  /* quem não é assinante aceita os termos ao entrar na fila. Quem já está na lista aceita na caixa abaixo dela */
+  let saiba = false;
+  async function aceitaTermo() {
+    try { await A.aceitar(cliAtual.id, 'avulso'); aceites = await A.aceites(cliAtual.id); } catch (e) { throw new Error('Não conseguimos guardar o seu aceite. Confira a internet e tente de novo.'); }
+  }
+  function renderTermo() {
+    const h = A.faltaTermo(aceites, cliAtual) && !$('fFila') ? `<div class="card tbox">${A.termoAvulso(saiba)}<button class="btn" type="button" id="bTermo">Li e aceito os termos</button><p class="msg err" id="mTermo" aria-live="polite"></p></div>` : '', box = $('boxTermo');
+    if (box.dataset.h !== h) { box.dataset.h = h; box.innerHTML = h; box.classList.toggle('hide', !h); }
+  }
+  document.addEventListener('toggle', e => { if (e.target.matches && e.target.matches('.saiba')) saiba = e.target.open; }, true);
+  $('boxTermo').addEventListener('click', async e => {
+    if (e.target.id !== 'bTermo') return;
+    e.target.disabled = true;
+    try { await aceitaTermo(); renderTermo(); } catch (err) { e.target.disabled = false; $('mTermo').textContent = err.message; }
+  });
   const erro = () => erroFila ? `<p class="msg err" style="flex:1 1 100%">${E.esc(erroFila)}</p>` : '';
   async function agir(b, fn) {
     b.disabled = true; erroFila = '';
@@ -403,7 +419,7 @@
     escolha = e.target.value; mexeu = true;
     $('boxLista').dataset.h = '';
   });
-  $('boxLista').addEventListener('submit', e => { e.preventDefault(); agir($('bVou'), async () => { const s = marcado(); await (!ehHoje(escolhaDia) ? F.reservar(escolhaDia, s) : s === 'combinado' ? F.entrarCombinado() : F.entrar(s)); novoAte = Date.now() + 1500; }); });
+  $('boxLista').addEventListener('submit', e => { e.preventDefault(); agir($('bVou'), async () => { const s = marcado(); if (A.faltaTermo(aceites, cliAtual)) await aceitaTermo(); await (!ehHoje(escolhaDia) ? F.reservar(escolhaDia, s) : s === 'combinado' ? F.entrarCombinado() : F.entrar(s)); novoAte = Date.now() + 1500; }); });
   $('boxLista').addEventListener('click', e => { if (e.target.id === 'bSair') agir(e.target, F.sair); if (e.target.id === 'bVem') agir(e.target, F.confirmar);
     const d = e.target.dataset.cancela; if (d) agir(e.target, () => F.cancelar(d)); });
 

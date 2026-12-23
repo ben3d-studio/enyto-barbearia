@@ -544,7 +544,7 @@ main{max-width:1240px}
     if (!abre) return h + '</article>';
     h += '<div class="mais">';
     if (off) return h + `<div class="acts"><button class="btn sm" data-a="ficha" data-id="${E.esc(c.id)}">Ver ficha</button></div></div></article>`;
-    h += `<div class="ren">${E.esc(c.telefone || 'sem telefone')}${c.nascimento ? ` · faz aniversário em ${c.nascimento.slice(8, 10)}/${c.nascimento.slice(5, 7)}` : ''}</div>`;
+    h += `<div class="ren">${E.esc(c.telefone || 'sem telefone')}${c.nascimento ? ` · faz aniversário em ${c.nascimento.slice(8, 10)}/${c.nascimento.slice(5, 7)}` : ''}${P || !aceites ? '' : A.faltaTermo(aceites, c) ? ' · ainda não aceitou os termos' : ' · termos aceitos'}</div>`;
     if (P) h += `<div class="uso"><b>${usados}<small>/${lim}</small></b><div class="dots">${Array.from({ length: lim }, (_, i) => `<i class="${i < usados ? 'u' : ''}"></i>`).join('')}</div></div>
       <div class="ren">Ciclo de ${E.fmtData(ci.de)} · renova em ${E.fmtData(ci.ate)}</div>
       <div class="ren">Desde ${E.fmtData(c.inicio)}${c.pago_ate ? ` · ${F.situacao(c) === 'ok' ? `pago até ${E.fmtData(F.soma(c.pago_ate, -1))}` : `venceu em ${E.fmtData(c.pago_ate)}`}` : 'pago_ate' in c ? ' · pagamento sem controle: abra <b>Plano</b> e salve' : ''}${!aceites ? '' : A.aceitou(aceites, c.id, c.plano) ? ` · regulamento aceito em ${E.fmtData(A.aceitou(aceites, c.id, c.plano).criado_em)}` : ' · ainda não aceitou o regulamento'}</div>`;
@@ -711,8 +711,13 @@ main{max-width:1240px}
       return mexer(b, () => F.concluir(p, 'atendido', cobre ? 'plano' : 'avulso', cobre ? P.servico : F.SERV[p.servico]), livre);
     }
     if (a === 'editar' || a === 'avulso' || a === 'porLista' || a === 'outroDia' || a === 'acordo' || a === 'somar') { aberto = aberto && aberto.id === c.id && aberto.tipo === a ? null : { id: c.id, tipo: a }; return render(); }
-    if (a === 'carimbar') return mexer(b, () => L.somar(c.id, +b.dataset.v), () => `${F.reais(b.dataset.v)} somados no cartão de ${c.nome.split(' ')[0]}`);
-    if (a === 'tirarCarimbo') return mexer(b, () => L.tirar(cartao(c).extra), () => 'Valor retirado do cartão');
+    if (a === 'cartaoPreco') { $('cv-' + c.id).value = b.dataset.v; return; }
+    if (a === 'cartaoMais' || a === 'cartaoMenos') {
+      const soma = a === 'cartaoMais', campo = $('cv-' + c.id), v = Math.round(campo.value * 100) / 100, tem = cartao(c).total;
+      if (!(v > 0 && v <= 2000)) { campo.focus(); return toast('Digite o valor'); }
+      if (!soma && v > tem) { campo.focus(); return toast(`O cartão só tem ${F.reais(tem)}`); }
+      return mexer(b, () => L.ajustar(c.id, soma ? v : -v), () => `${F.reais(v)} ${soma ? 'somados no' : 'retirados do'} cartão de ${c.nome.split(' ')[0]}`);
+    }
     if (a === 'mensal') {
       const dia = $('mp-' + c.id).value;
       if (!dia || dia > E.hojeISO()) return toast('Confira a data do pagamento');
