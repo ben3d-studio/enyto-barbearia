@@ -383,6 +383,13 @@ main{max-width:1240px}
   }
   /* abre o WhatsApp do cliente com o lembrete pronto */
   const lembrar = c => F.telOk(c.telefone) ? `<a class="btn ghost sm" target="_blank" rel="noopener" href="https://wa.me/55${F.telNum(c.telefone)}?text=${encodeURIComponent(`Oi, ${c.nome.split(' ')[0]}! Você está na lista da Enyto Barbearia hoje. Confirma que vem até as 20h? ${new URL('cliente.html', location.href).href}`)}">Lembrar</a>` : '';
+  /* abre o WhatsApp do cliente dizendo em que noite ele está */
+  const avisarNoite = (c, p, cls = 'ghost ') => {
+    if (!F.telOk(c.telefone)) return '';
+    const oque = `${p.descricao || F.SERV[p.servico]}${p.valor != null ? `, ${F.reais(p.valor)}` : ''}`;
+    const msg = `Oi, ${c.nome.split(' ')[0]}! Você entrou na fila do dia ${F.dm(p.dia)} (${F.semana(p.dia)}) na Enyto Barbearia: ${oque}. O atendimento começa às ${E.HORA}.${config.confirmar_no_dia ? ` No dia, confirme até as ${E.HORA} que você vem: ` : ' Veja seu lugar na fila: '}${new URL('cliente.html', location.href).href}`;
+    return `<a class="btn ${cls}sm" target="_blank" rel="noopener" href="https://wa.me/55${F.telNum(c.telefone)}?text=${encodeURIComponent(msg)}">Avisar no WhatsApp</a>`;
+  };
   /* fechar várias datas de uma vez: as próximas três semanas e as que ele acrescentar */
   const FRASES = [
     ['Feriado', 'Devido ao feriado, estaremos fechados.'],
@@ -436,7 +443,7 @@ main{max-width:1240px}
       return `<section><div class="cab"><div><h3>${F.semana(d)}, ${F.dm(d)}</h3><span class="mute">${l.length ? `${F.pessoas(F.gente(l))} na lista` : 'ninguém na lista'}${n ? ` · <b style="color:var(--am)">${n.situacao === 'folga' ? 'você não atende' : 'lotada, fechada para novos'}</b>` : ''}</span></div><div class="acts">${n ? (agenda.mensagens ? b('msg', n.mensagem ? 'Editar mensagem' : 'Pôr mensagem') : '') + b('', 'Abrir de novo') : b('lotada', 'Lotou') + b('folga', 'Não vou atender')}</div></div>
         ${n && msgDia === d ? `<form class="ed" data-msg="${d}"><label class="full">Mensagem para o cliente<input name="mensagem" id="msgTexto" maxlength="120" placeholder="Vazio mostra o aviso padrão" value="${E.esc(n.mensagem || '')}"></label><div class="acts full">${prontas()}</div><div class="acts full"><button class="btn sm" type="submit">Salvar</button><button class="btn ghost sm" type="button" data-a="msgFecha">Cancelar</button></div></form>` : n && n.mensagem ? `<p class="recado">“${E.esc(n.mensagem)}”</p>` : ''}
         ${n && n.situacao === 'folga' && l.length ? '<p class="aviso2">Estes clientes já estavam na lista. O site mostra a eles que não vai dar; avise também no WhatsApp.</p>' : ''}
-        ${l.length ? `<ol>${l.map((p, i) => { const c = dono(p); return `<li><span class="n">${i + 1}º</span><span class="nm">${E.esc(c.nome)}${F.club(c) ? F.COROA : ''}<small>${E.esc(detalhe(c, p))}${c.telefone ? ' · ' + E.esc(c.telefone) : ''}</small></span><button class="btn ghost sm" data-a="tirarNoite" data-n="${E.esc(p.id)}" aria-label="Tirar ${E.esc(c.nome)}">Tirar</button></li>`; }).join('')}</ol>` : ''}</section>`;
+        ${l.length ? `<ol>${l.map((p, i) => { const c = dono(p); return `<li><span class="n">${i + 1}º</span><span class="nm">${E.esc(c.nome)}${F.club(c) ? F.COROA : ''}<small>${E.esc(detalhe(c, p))}${c.telefone ? ' · ' + E.esc(c.telefone) : ''}</small></span>${n && n.situacao === 'folga' ? '' : avisarNoite(c, p)}<button class="btn ghost sm" data-a="tirarNoite" data-n="${E.esc(p.id)}" aria-label="Tirar ${E.esc(c.nome)}">Tirar</button></li>`; }).join('')}</ol>` : ''}</section>`;
     }).join('') : '<p class="mute">Quando um cliente escolher outra noite, ele aparece aqui.</p>';
     if ($('dias').dataset.h !== h) { $('dias').innerHTML = h; $('dias').dataset.h = h; }
     renderFecha();
@@ -533,11 +540,12 @@ main{max-width:1240px}
     h += `<button class="btn ${P ? 'ghost ' : ''}sm" data-a="avulso" data-id="${E.esc(c.id)}">Avulso</button>`;
     h += `<button class="btn ghost sm" data-a="editar" data-id="${E.esc(c.id)}">${P ? 'Plano' : 'Ativar plano'}</button>`;
     if (!lista.some(p => p.cliente_id === c.id && (p.status === 'confirmado' || p.status === 'atendido'))) h += `<button class="btn ghost sm" data-a="porLista" data-id="${E.esc(c.id)}">Pôr na fila de hoje</button>`;
+    if (agenda) h += `<button class="btn ghost sm" data-a="outroDia" data-id="${E.esc(c.id)}">Pôr na fila de outro dia</button>`;
     h += `<button class="btn ghost sm" data-a="ficha" data-id="${E.esc(c.id)}">Ver ficha</button>`;
     if (combinados) h += `<button class="btn ghost sm" data-a="acordo" data-id="${E.esc(c.id)}">${k ? 'Editar combinado' : 'Preço combinado'}</button>`;
     if (ult) h += `<button class="btn ghost sm" data-a="desfazer" data-id="${E.esc(c.id)}" title="Apaga o último registro">Desfazer último</button>`;
     h += `</div>`;
-    if (aberto && aberto.id === c.id && aberto.tipo !== 'fim' && aberto.tipo !== 'somar') h += aberto.tipo === 'editar' ? editor(c) : aberto.tipo === 'repete' ? repete(c) : aberto.tipo === 'acordo' ? editorAcordo(c) : aberto.tipo === 'porLista' ? escolhaFila(c) : escolhaAvulso(c);
+    if (aberto && aberto.id === c.id && aberto.tipo !== 'fim' && aberto.tipo !== 'somar') h += aberto.tipo === 'editar' ? editor(c) : aberto.tipo === 'repete' ? repete(c) : aberto.tipo === 'acordo' ? editorAcordo(c) : aberto.tipo === 'porLista' ? escolhaFila(c) : aberto.tipo === 'outroDia' ? escolhaNoite(c) : aberto.tipo === 'marcado' ? marcado(c) : escolhaAvulso(c);
     return h + `</div></article>`;
   }
 
@@ -584,6 +592,24 @@ main{max-width:1240px}
       ${acordo(c) ? `<button class="btn sm" data-a="naFilaAcordo" data-id="${E.esc(c.id)}">${E.esc(acordo(c).descricao)} · ${F.reais(acordo(c).valor)}</button>` : ''}
       ${Object.keys(F.SERV).map(k => `<button class="btn sm" data-a="naFila" data-s="${k}" data-id="${E.esc(c.id)}">${F.SERV[k]}</button>`).join('')}
       <button class="btn ghost sm" data-a="fechar">Cancelar</button></div></div>`;
+
+  /* outra noite: as próximas seis semanas. Lotada o barbeiro ainda pode usar; a que ele não atende, não */
+  const escolhaNoite = c => {
+    const tem = agenda.futuras.filter(p => p.cliente_id === c.id).map(p => p.dia), dias = Array.from({ length: 42 }, (_, i) => F.soma(F.dia(), i + 1)).filter(d => !['sáb', 'dom'].includes(F.semana(d)));
+    const op = d => {
+      const n = agenda.noites.find(x => x.dia === d), g = F.gente(agenda.futuras.filter(p => p.dia === d)), nao = tem.includes(d) ? 'já está na lista' : n && n.situacao === 'folga' ? 'você não atende' : '';
+      return `<option value="${d}" ${nao ? 'disabled' : ''}>${F.semana(d)}, ${F.dm(d)} · ${nao || [n ? 'lotada' : '', g ? `${g} na lista` : n ? '' : 'livre'].filter(Boolean).join(', ')}</option>`;
+    };
+    const b = (s, t) => `<button class="btn sm" data-a="marcar" data-s="${s}" data-id="${E.esc(c.id)}">${t}</button>`, k = acordo(c);
+    return `<div class="conf">${tem.length ? `<span class="mute">${E.esc(c.nome.split(' ')[0])} já está na lista de ${F.junta(tem.map(F.dm))}.</span>` : ''}
+      <label>Para qual dia?<select id="md-${E.esc(c.id)}"><option value="">Escolha o dia</option>${dias.map(op).join('')}</select></label>
+      <span class="mute">Toque no serviço para confirmar</span><div class="acts">${k ? b('combinado', `${E.esc(k.descricao)} · ${F.reais(k.valor)}`) : ''}${Object.keys(F.SERV).map(s => b(s, F.SERV[s])).join('')}
+      <button class="btn ghost sm" data-a="fechar">Cancelar</button></div></div>`;
+  };
+  const marcado = c => {
+    const p = agenda && agenda.futuras.find(x => x.cliente_id === c.id && x.dia === aberto.dia); if (!p) return '';
+    return `<div class="conf"><span><b>${E.esc(c.nome.split(' ')[0])} está na fila de ${F.semana(p.dia)}, ${F.dm(p.dia)}.</b> Já aparece na área do cliente.</span><div class="acts">${avisarNoite(c, p, '')}<button class="btn ghost sm" data-a="fechar">Fechar</button></div></div>`;
+  };
 
   /* ---------- ações ---------- */
   async function mexer(b, fn, msg) {
@@ -639,6 +665,13 @@ main{max-width:1240px}
       return mexer(b, () => F.conferir(g, sim, sim ? dia : null), () => sim ? 'Pagamento marcado' : 'Tirado da lista');
     }
     if (a === 'tirarAcordo') return mexer(b, () => F.tirarCombinado(c.id), () => 'Combinado removido');
+    if (a === 'marcar') {
+      const dia = $('md-' + c.id).value; if (!dia) { $('md-' + c.id).focus(); return toast('Escolha o dia primeiro'); }
+      let foi = false;
+      await mexer(b, async () => { await F.marcarNoite(c.id, dia, b.dataset.s); foi = true; }, () => `${c.nome.split(' ')[0]} entrou na fila de ${F.dm(dia)}`);
+      if (foi) { aberto = { id: c.id, tipo: 'marcado', dia }; render(); }
+      return;
+    }
     if (a === 'naFila') return mexer(b, () => F.colocar({ cliente_id: c.id }, b.dataset.s), () => `${c.nome.split(' ')[0]} entrou na fila`);
     if (['finalizar', 'fim', 'faltou', 'preferir', 'subir', 'descer', 'tirar', 'voltar'].includes(a)) {
       if (!p) return;
@@ -655,7 +688,7 @@ main{max-width:1240px}
       if (!quem.semCadastro && !cobre && ((P && p.servico !== 'barba') || !p.servico || premioHoje(quem))) { aberto = { id: p.id, tipo: 'fim' }; return renderNoite(); }
       return mexer(b, () => F.concluir(p, 'atendido', cobre ? 'plano' : 'avulso', cobre ? P.servico : F.SERV[p.servico]), chamado);
     }
-    if (a === 'editar' || a === 'avulso' || a === 'porLista' || a === 'acordo' || a === 'somar') { aberto = aberto && aberto.id === c.id && aberto.tipo === a ? null : { id: c.id, tipo: a }; return render(); }
+    if (a === 'editar' || a === 'avulso' || a === 'porLista' || a === 'outroDia' || a === 'acordo' || a === 'somar') { aberto = aberto && aberto.id === c.id && aberto.tipo === a ? null : { id: c.id, tipo: a }; return render(); }
     if (a === 'carimbar') return mexer(b, () => L.somar(c.id, +b.dataset.v), () => `${F.reais(b.dataset.v)} somados no cartão de ${c.nome.split(' ')[0]}`);
     if (a === 'tirarCarimbo') return mexer(b, () => L.tirar(cartao(c).extra), () => 'Valor retirado do cartão');
     if (a === 'mensal') {
