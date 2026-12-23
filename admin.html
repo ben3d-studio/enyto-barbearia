@@ -367,7 +367,7 @@ main{max-width:1240px}
       const c = dono(cad), min = Math.max(0, Math.floor((Date.now() - new Date(cad.chamado_em)) / 6e4));
       h += `<div class="agora"><div><span class="mute">Na cadeira há ${min} min</span><h3>${E.esc(c.nome)}${F.club(c) ? F.COROA : ''}</h3><span>${E.esc(detalhe(c, cad))}</span></div>`;
       h += aberto && aberto.tipo === 'fim' && aberto.id === cad.id ? escolhaFim(c)
-        : `<div class="acts"><button class="btn" data-a="finalizar">${l.length ? 'Finalizar e chamar o próximo' : 'Finalizar'}</button><button class="btn ghost" data-a="faltou">Não apareceu</button></div>`;
+        : `<div class="acts"><button class="btn" data-a="finalizar">Finalizar</button><button class="btn ghost" data-a="devolver">Ainda não chegou: voltar para a fila</button><button class="btn ghost" data-a="faltou">Não apareceu</button></div>`;
       h += '</div>';
     } else if (l.length && !pronto) h += '<p class="mute" style="margin:14px 0 0">Ninguém confirmou que vem ainda. Quando alguém confirmar, você pode chamar.</p>';
     else if (l.length) h += `<div class="agora"><div><span class="mute">Cadeira livre. O próximo é</span><h3>${E.esc(dono(pronto).nome)}${F.club(dono(pronto)) ? F.COROA : ''}</h3><span>${E.esc(detalhe(dono(pronto), pronto))}</span></div><button class="btn" data-a="chamar">Chamar agora</button></div>`;
@@ -376,7 +376,7 @@ main{max-width:1240px}
       const c = dono(p), prev = F.previsao(F.minutos(config, cad && { servico: cad.servico, minutos: cad.minutos, desde: cad.chamado_em }, l.slice(0, i).filter(x => F.vale(x, config))), !!cad);
       const abre = naFilaAberto === p.id, id = E.esc(p.id), nome = E.esc(c.nome);
       return `<li><button class="linha" type="button" data-a="abreFila" data-p="${id}" aria-expanded="${abre}"><span class="n">${F.vale(p, config) ? `${l.slice(0, i).filter(x => F.vale(x, config)).length + 1}º` : '–'}</span><span class="q">${nome}${F.club(c) ? F.COROA : ''}<small>${comSenha(p)}${E.esc(F.oQue(p))}${p.pessoas > 1 ? ` · ${F.pessoas(p.pessoas)}` : ''} · ${prev.t.split(' ')[0]} ${prev.v}${espera(p) ? ' · <b style="color:var(--am)">sem confirmar</b>' : ''}</small></span>${SETA}</button>${abre ? `<div class="mais"><div class="ren">${E.esc(detalhe(c, p))} · ${prev.t} ${prev.v}${c.telefone ? ' · ' + E.esc(c.telefone) : ''}</div>
-        <div class="acts">${espera(p) ? `<button class="btn sm" data-a="vem" data-p="${id}">Ele vem</button>${lembrar(c)}` : ''}${F.club(c) && F.podePreferir(l, p) ? `<button class="btn sm" data-a="preferir" data-p="${id}">👑 Dar preferência</button>` : ''}${i ? `<button class="btn ghost sm" data-a="subir" data-p="${id}">Subir</button>` : ''}${i < l.length - 1 ? `<button class="btn ghost sm" data-a="descer" data-p="${id}">Descer</button>` : ''}<button class="btn ghost sm" data-a="tirar" data-p="${id}">Tirar da fila</button></div></div>` : ''}</li>`;
+        <div class="acts">${cad || p === pronto ? '' : `<button class="btn sm" data-a="chamarEste" data-p="${id}">Chamar agora</button>`}${espera(p) ? `<button class="btn sm" data-a="vem" data-p="${id}">Ele vem</button>${lembrar(c)}` : ''}${F.club(c) && F.podePreferir(l, p) ? `<button class="btn sm" data-a="preferir" data-p="${id}">👑 Dar preferência</button>` : ''}${i ? `<button class="btn ghost sm" data-a="subir" data-p="${id}">Subir</button>` : ''}${i < l.length - 1 ? `<button class="btn ghost sm" data-a="descer" data-p="${id}">Descer</button>` : ''}<button class="btn ghost sm" data-a="tirar" data-p="${id}">Tirar da fila</button></div></div>` : ''}</li>`;
     }).join('')}</ol>`;
     if (fora.length) h += `<div class="fora"><span class="mute">Saíram da fila:</span>${fora.map(p => `<button class="btn ghost sm" data-a="voltar" data-p="${E.esc(p.id)}">Pôr ${E.esc(dono(p).nome.split(' ')[0])} de volta</button>`).join('')}</div>`;
     if ($('noite').dataset.h !== h) { $('noite').innerHTML = h; $('noite').dataset.h = h; }
@@ -618,6 +618,7 @@ main{max-width:1240px}
     catch (e) { b.disabled = false; toast('Erro: ' + e.message); }
   }
   const chamado = () => { const p = F.naCadeira(lista); return p ? `${dono(p).nome.split(' ')[0]} foi para a cadeira` : 'Fila vazia'; };
+  const livre = () => F.esperando(lista).length ? 'Finalizado. Cadeira livre: chame o próximo quando quiser' : 'Finalizado. Fila vazia';
   async function registrar(c, tipo, servico) {
     const novo = { cliente_id: c.id, tipo, servico, data: new Date().toISOString() };
     if (E.demo) { E.demoUso({ id: E.demoDB.seq++, ...novo }); }
@@ -673,7 +674,7 @@ main{max-width:1240px}
       return;
     }
     if (a === 'naFila') return mexer(b, () => F.colocar({ cliente_id: c.id }, b.dataset.s), () => `${c.nome.split(' ')[0]} entrou na fila`);
-    if (['finalizar', 'fim', 'faltou', 'preferir', 'subir', 'descer', 'tirar', 'voltar'].includes(a)) {
+    if (['finalizar', 'fim', 'faltou', 'devolver', 'chamarEste', 'preferir', 'subir', 'descer', 'tirar', 'voltar'].includes(a)) {
       if (!p) return;
       const quem = dono(p), nome = quem.nome.split(' ')[0];
       if (a === 'preferir') return mexer(b, () => F.preferir(p), () => `${nome} passou na frente`);
@@ -681,12 +682,14 @@ main{max-width:1240px}
       if (a === 'descer') { const l = F.esperando(lista), abaixo = l[l.indexOf(p) + 1]; return abaixo && mexer(b, () => F.subir(abaixo), () => `${nome} desceu na fila`); }
       if (a === 'tirar') return mexer(b, () => F.mudar(p, { status: 'recusado' }), () => `${nome} saiu da fila`);
       if (a === 'voltar') return mexer(b, () => F.mudar(p, { status: 'confirmado', chamado_em: null, aceito: true }), () => `${nome} voltou para a fila`);
-      if (a === 'faltou') return mexer(b, () => F.concluir(p, 'faltou'), chamado);
-      if (a === 'fim') return mexer(b, () => F.concluir(p, 'atendido', b.dataset.t, b.dataset.s), chamado);
-      if (p.valor != null) return mexer(b, () => F.concluir(p, 'atendido', 'avulso', `${p.descricao} (${F.reais(p.valor)})`), chamado);
+      if (a === 'faltou') return mexer(b, () => F.concluir(p, 'faltou'), () => `${nome} saiu da fila. Cadeira livre`);
+      if (a === 'devolver') return mexer(b, () => F.devolver(p, F.esperando(lista), config), () => `${nome} voltou para a fila. Cadeira livre`);
+      if (a === 'chamarEste') return F.naCadeira(lista) ? toast('Finalize quem está na cadeira primeiro') : mexer(b, () => F.chamarEste(p), chamado);
+      if (a === 'fim') return mexer(b, () => F.concluir(p, 'atendido', b.dataset.t, b.dataset.s), livre);
+      if (p.valor != null) return mexer(b, () => F.concluir(p, 'atendido', 'avulso', `${p.descricao} (${F.reais(p.valor)})`), livre);
       const { P, usados } = info(quem), cobre = P && !susp(quem) && !usouHoje(quem) && usados < P.limite && (p.servico === 'corte' || (p.servico === 'combo' && quem.plano === 'combo'));   // barba sozinha é sempre avulsa
       if (!quem.semCadastro && !cobre && ((P && p.servico !== 'barba') || !p.servico || premioHoje(quem))) { aberto = { id: p.id, tipo: 'fim' }; return renderNoite(); }
-      return mexer(b, () => F.concluir(p, 'atendido', cobre ? 'plano' : 'avulso', cobre ? P.servico : F.SERV[p.servico]), chamado);
+      return mexer(b, () => F.concluir(p, 'atendido', cobre ? 'plano' : 'avulso', cobre ? P.servico : F.SERV[p.servico]), livre);
     }
     if (a === 'editar' || a === 'avulso' || a === 'porLista' || a === 'outroDia' || a === 'acordo' || a === 'somar') { aberto = aberto && aberto.id === c.id && aberto.tipo === a ? null : { id: c.id, tipo: a }; return render(); }
     if (a === 'carimbar') return mexer(b, () => L.somar(c.id, +b.dataset.v), () => `${F.reais(b.dataset.v)} somados no cartão de ${c.nome.split(' ')[0]}`);

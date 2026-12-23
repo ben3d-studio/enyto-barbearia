@@ -303,11 +303,27 @@
     if (F.naCadeira(D.presencas)) return;
     const p = F.esperando(D.presencas).find(x => x.aceito || !D.config.confirmar_no_dia); if (p) p.chamado_em = new Date().toISOString();
   };
+  /* só encerra: a cadeira fica livre até o barbeiro chamar. fila_concluir() no banco chamaria o próximo sozinho */
   F.concluir = async (p, resultado, tipo, servico) => {
-    if (!E.demo) return ok(await E.sb.rpc('fila_concluir', { p_id: p.id, p_resultado: resultado, p_tipo: tipo || null, p_servico: servico || null }));
-    p.status = resultado;
-    if (resultado === 'atendido' && p.cliente_id) E.demoUso({ id: D.seq++, cliente_id: p.cliente_id, tipo, servico, data: new Date().toISOString() });
-    await F.chamar();
+    if (E.demo) {
+      p.status = resultado;
+      if (resultado === 'atendido' && p.cliente_id) E.demoUso({ id: D.seq++, cliente_id: p.cliente_id, tipo, servico, data: new Date().toISOString() });
+      return;
+    }
+    const era = ok(await E.sb.from('presencas').update({ status: resultado }).eq('id', p.id).eq('status', 'confirmado').select('id'));
+    if (!era.length || resultado !== 'atendido' || !p.cliente_id) return;   // já finalizado (toque duplo), falta ou sem cadastro
+    const eu = (await E.sb.auth.getSession()).data.session;
+    const r = await E.sb.from('usos').insert({ cliente_id: p.cliente_id, tipo, servico, registrado_por: eu && eu.user.id });
+    if (!r.error) return;
+    const v = await E.sb.from('presencas').update({ status: 'confirmado' }).eq('id', p.id);   // não registrou: volta para a cadeira
+    throw new Error(r.error.message + (v.error ? '. A visita não foi registrada: use o botão Avulso ou Dar baixa na linha do cliente' : ''));
+  };
+  /* chama uma pessoa da fila, mesmo que não seja a primeira */
+  F.chamarEste = p => F.mudar(p, { chamado_em: new Date().toISOString(), aceito: true });
+  /* foi chamado e ainda não chegou: volta para a fila logo depois do próximo que já pode ser chamado */
+  F.devolver = (p, l, cfg) => {
+    const i = l.findIndex(x => x.aceito !== false || !cfg.confirmar_no_dia), a = l[i], b = l[i + 1];
+    return F.mudar(p, { chamado_em: null, ...(a ? { ordem: b ? (a.ordem + b.ordem) / 2 : a.ordem + 1 } : {}) });
   };
   F.subir = async p => {
     if (!E.demo) return ok(await E.sb.rpc('fila_subir', { p_id: p.id }));
