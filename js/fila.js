@@ -23,8 +23,16 @@
   /* a noite vai até as 4h, igual a dia_da_fila() no banco */
   F.dia = () => { const d = new Date(Date.now() - 4 * 36e5); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
   F.antesDeAbrir = () => { const h = new Date().getHours(); return h >= 4 && h < F.ABRE; };
-  /* quem reservou a noite e não confirmou perde o lugar às 20h, igual a fila_agora() no banco */
-  F.vale = (p, cfg) => p.aceito !== false || !cfg.confirmar_no_dia || F.antesDeAbrir();
+  /* até que horas quem reservou confirma. Sem o confirmar.sql, vale a hora de abrir */
+  F.prazo = cfg => { const [h, m] = (cfg.confirmar_ate || `${F.ABRE}:00`).split(':'); return `${+h}h${m === '00' ? '' : m}`; };
+  F.antesDoPrazo = cfg => { const d = new Date(), [h, m] = (cfg.confirmar_ate || `${F.ABRE}:00`).split(':'); return d.getHours() >= 4 && d.getHours() * 60 + d.getMinutes() < +h * 60 + +m; };
+  const deHoje = t => t && F.iso(new Date(new Date(t) - 4 * 36e5)) === F.dia() ? new Date(t) : null;
+  /* o barbeiro tocou em "Barbearia aberta" nesta noite: a hora em que abriu, ou null */
+  F.abriu = cfg => deHoje(cfg && cfg.aberta_em);
+  /* minutos que faltam para a fila fechar: 0 = já fechou, null = sem contagem */
+  F.fechaEm = cfg => { const t = deHoje(cfg && cfg.fecha_em); return t ? Math.max(0, Math.ceil((t - Date.now()) / 6e4)) : null; };
+  /* passou da hora sem confirmar: perde o lugar, igual a fila_agora() no banco */
+  F.vale = (p, cfg) => p.aceito !== false || !cfg.confirmar_no_dia || F.antesDoPrazo(cfg);
   const SEM = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
   F.semana = iso => SEM[new Date(iso + 'T12:00').getDay()];
   F.dm = iso => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
@@ -36,6 +44,7 @@
     return [...g].map(([texto, datas]) => ({ datas: datas.every(d => texto.includes(d)) ? '' : F.junta(datas) + ':', texto }));   // a mensagem já diz as datas
   };
   F.pessoas = n => n === 1 ? '1 pessoa' : `${n} pessoas`;
+  F.minTxt = n => n === 1 ? '1 minuto' : `${n} minutos`;   // contagem exata, sem arredondar
   F.dur = m => { m = Math.ceil(m / 5) * 5; return m < 60 ? `${m} min` : `${Math.floor(m / 60)}h${m % 60 ? pad(m % 60) : ''}`; };
 
   /* minutos até chegar a vez: resto de quem está na cadeira + quem está na frente */
@@ -45,9 +54,10 @@
     return resto + frente.reduce((s, p) => s + t(p), 0);
   };
   /* antes das 20h mostra o horário previsto; depois, quanto falta */
-  F.previsao = (min, temCadeira) => {
-    if (F.antesDeAbrir() && !temCadeira) { const h = F.ABRE * 60 + Math.ceil(min / 5) * 5; return { v: `${pad(Math.floor(h / 60) % 24)}h${h % 60 ? pad(h % 60) : ''}`, t: 'horário previsto' }; }
-    return { v: min ? F.dur(min) : 'agora', t: 'espera aproximada' };
+  F.previsao = (min, temCadeira, cfg) => {
+    if (F.antesDeAbrir() && !temCadeira && !F.abriu(cfg)) { const h = F.ABRE * 60 + Math.ceil(min / 5) * 5; return { v: `${pad(Math.floor(h / 60) % 24)}h${h % 60 ? pad(h % 60) : ''}`, t: 'horário previsto' }; }
+    const h = new Date(Math.ceil((Date.now() + min * 6e4) / 3e5) * 3e5);
+    return { v: min ? `${F.dur(min)}, às ${h.getHours()}h${h.getMinutes() ? pad(h.getMinutes()) : ''}` : 'agora', t: 'espera aproximada' };
   };
 
   const ok = r => { if (r.error) throw new Error(r.error.message); return r.data; };
@@ -60,7 +70,7 @@
     D.pagamentos = [{ id: 1, cliente_id: 'd4', tipo: 'combo', valor: 50, status: 'aberto', criado_em: new Date(Date.now() - 40 * 6e4).toISOString() }];
     D.clientes.forEach(c => { c.pago_ate = c.inicio ? F.proximo(c.inicio, F.dia()) : null; });
     D.senha = 3;
-    Object.assign(D.config, { confirmar_no_dia: true, antecedencia: 15, mostrar_senha: false });
+    Object.assign(D.config, { confirmar_no_dia: true, confirmar_ate: '18:00', aberta_em: null, fecha_em: null, antecedencia: 15, mostrar_senha: false });
     const util = Array.from({ length: 15 }, (_, i) => F.soma(F.dia(), i + 1)).filter(d => !['sáb', 'dom'].includes(F.semana(d)));
     D.noites = [{ dia: util[2], situacao: 'folga', mensagem: 'Fechado devido ao feriado' }];
     D.futuras = [
@@ -225,7 +235,7 @@
       return ok(await E.sb.rpc('fila_hoje'));
     }
     const c = F.naCadeira(D.presencas), eu = D.presencas.find(p => p.cliente_id === EU);
-    return { dia_util: true, aberta: D.config.fechada_dia !== F.dia(), ...D.config,
+    return { dia_util: true, ...D.config, aberta: D.config.fechada_dia !== F.dia() && F.fechaEm(D.config) !== 0,
       cadeira: c && { servico: c.servico, senha: c.senha, pessoas: c.pessoas, minutos: c.minutos, desde: c.chamado_em, club: clubDemo(c) },
       fila: F.esperando(D.presencas).map(p => ({ servico: p.servico, senha: p.senha, pessoas: p.pessoas, minutos: p.minutos, eu: p.cliente_id === EU, club: clubDemo(p) })),
       entrada: F.esperando(D.presencas).length,
@@ -307,11 +317,11 @@
   F.concluir = async (p, resultado, tipo, servico) => {
     if (E.demo) {
       p.status = resultado;
-      if (resultado === 'atendido' && p.cliente_id) E.demoUso({ id: D.seq++, cliente_id: p.cliente_id, tipo, servico, data: new Date().toISOString() });
+      if (resultado === 'atendido' && p.cliente_id && tipo) E.demoUso({ id: D.seq++, cliente_id: p.cliente_id, tipo, servico, data: new Date().toISOString() });
       return;
     }
     const era = ok(await E.sb.from('presencas').update({ status: resultado }).eq('id', p.id).eq('status', 'confirmado').select('id'));
-    if (!era.length || resultado !== 'atendido' || !p.cliente_id) return;   // já finalizado (toque duplo), falta ou sem cadastro
+    if (!era.length || resultado !== 'atendido' || !p.cliente_id || !tipo) return;   // já finalizado (toque duplo), falta, sem cadastro ou sem cobrar
     const eu = (await E.sb.auth.getSession()).data.session;
     const r = await E.sb.from('usos').insert({ cliente_id: p.cliente_id, tipo, servico, registrado_por: eu && eu.user.id });
     if (!r.error) return;
@@ -348,6 +358,14 @@
     const novo = { ...quem, dia: F.dia(), servico, status: 'confirmado', aceito: true, chamado_em: null, criado_em: new Date().toISOString() };
     if (E.demo) return porDemo(novo);
     ok(await (quem.cliente_id ? E.sb.from('presencas').upsert(novo, { onConflict: 'cliente_id,dia' }) : E.sb.from('presencas').insert(novo)));
+  };
+  F.abrir = async sim => {
+    if (E.demo) D.config.aberta_em = sim ? new Date().toISOString() : null;
+    else ok(await E.sb.rpc('barbearia_abrir', { p_aberta: sim }));
+  };
+  F.vaiFechar = async min => {
+    if (E.demo) D.config.fecha_em = min ? new Date(Date.now() + min * 6e4).toISOString() : null;
+    else ok(await E.sb.rpc('barbearia_fechar', { p_minutos: min }));
   };
   F.config = async dados => {
     if (E.demo) Object.assign(D.config, dados);

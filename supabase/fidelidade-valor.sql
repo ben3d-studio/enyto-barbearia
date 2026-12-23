@@ -102,4 +102,27 @@ drop trigger if exists fidelidade_uso on public.usos;
 create trigger fidelidade_uso after insert on public.usos
   for each row execute function public.fidelidade_uso();
 
+-- o barbeiro soma ou retira um valor à mão. Retirar começa pelo que entrou por último
+create or replace function public.cartao_ajustar(p_cliente uuid, p_valor numeric) returns void
+language plpgsql security definer set search_path = public as $$
+declare falta numeric := -round(p_valor, 2); tira numeric; r record;
+begin
+  if not eh_admin() then raise exception 'Só o barbeiro pode mexer no cartão'; end if;
+  if falta is null or falta = 0 or abs(falta) > 2000 then raise exception 'Confira o valor'; end if;
+  perform 1 from clientes where id = p_cliente for update;
+  if not found then raise exception 'Este cadastro não existe mais'; end if;
+  if falta < 0 then insert into carimbos (cliente_id, valor) values (p_cliente, -falta); return; end if;
+  for r in select k.id, k.saldo, k.uso_id is null and k.saldo = k.valor as solto from carimbos k where k.cliente_id = p_cliente and k.saldo > 0
+      and k.dia >= dia_da_fila() - (select validade_dias from fidelidade_config where id = 1) order by k.dia desc, k.id desc for update loop
+    tira := least(r.saldo, falta);
+    if r.solto and tira = r.saldo then delete from carimbos where id = r.id;
+    else update carimbos set saldo = saldo - tira where id = r.id; end if;
+    falta := falta - tira;
+    exit when falta = 0;
+  end loop;
+  if falta > 0 then raise exception 'O cartão não tem esse valor para retirar'; end if;
+end $$;
+revoke execute on function public.cartao_ajustar(uuid, numeric) from public, anon;
+grant execute on function public.cartao_ajustar(uuid, numeric) to authenticated;
+
 notify pgrst, 'reload schema';

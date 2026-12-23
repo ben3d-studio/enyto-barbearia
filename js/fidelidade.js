@@ -38,7 +38,7 @@
     return { total, premios, prontos, melhor, pronto: !!melhor, prox: premios.find(p => !p.pronto) || null, ate, usar,
       resta: fim ? Math.round((fim - hoje) / 864e5) : null,
       vence: v.filter(c => c.dia === v[0].dia).reduce((s, c) => s + Number(c.saldo), 0),   // o que sai do cartão primeiro
-      hojeVale: cfg.dias.includes(semana()), extra: v.filter(c => !c.uso_id && Number(c.saldo) === Number(c.valor)).pop() || null };
+      hojeVale: cfg.dias.includes(semana()) };
   };
   L.mostra = (cfg, cli, st) => !!(cfg && cfg.ligado && (!F.club(cli) || st.pronto));
 
@@ -75,14 +75,16 @@
       <small>Cada valor vale ${cfg.validade_dias} dias a partir da visita. O prêmio pode ser usado ${dias}.</small></div>`;
   };
 
-  /* linha do cartão na ficha do cliente, no painel. somar = mostrar a escolha do serviço da visita antiga */
+  /* linha do cartão na ficha do cliente, no painel. somar = mostrar o ajuste à mão */
   L.linha = (cfg, st, id, somar) => {
     const b = (a, t, cls = 'ghost ', x = '') => `<button class="btn ${cls}sm" data-a="${a}" data-id="${E.esc(id)}" ${x}>${t}</button>`;
     return `<div class="fidl"><div class="uso"><b>${F.reais(st.total)}</b>${barra(st)}</div>
       <div class="ren">${st.pronto ? `<strong>Pode ganhar: ${st.prontos.map(p => p.nome.split(' ')[0].toLowerCase()).join(' ou ')}</strong> ${st.usar ? `até ${E.fmtData(st.usar)}, ${st.resta === 0 ? 'último dia hoje' : `vence ${L.emDias(st.resta)}`}` : `até ${E.fmtData(st.ate)}, sem dia de uso até lá`}${st.hojeVale ? '' : ` · vale ${L.diasTxt(cfg.dias)}`}`
         : `Cartão fidelidade · faltam ${F.reais(st.prox.falta)} para ${st.prox.nome.split(' ')[0].toLowerCase()}${st.ate ? ` · ${F.reais(st.vence)} vencem ${L.emDias(st.resta)}` : ''}`}</div>
-      <div class="acts">${st.hojeVale ? st.prontos.map(p => b('premio', `Usar: ${p.nome} · ${F.reais(p.custo)}`, '', `data-s="${p.nome}"`)).join('') : ''}${b('somar', 'Somar visita antiga')}${st.extra ? b('tirarCarimbo', `Tirar ${F.reais(st.extra.valor)} somados`) : ''}</div>
-      ${somar ? `<div class="conf"><span class="mute">Qual serviço ele já pagou antes?</span><div class="acts">${Object.keys(F.VALOR).map(k => b('carimbar', `${F.SERV[k]} · ${F.PRECO[k]}`, '', `data-v="${F.VALOR[k]}"`)).join('')}<button class="btn ghost sm" data-a="fechar">Cancelar</button></div></div>` : ''}</div>`;
+      <div class="acts">${st.hojeVale ? st.prontos.map(p => b('premio', `Usar: ${p.nome} · ${F.reais(p.custo)}`, '', `data-s="${p.nome}"`)).join('') : ''}${b('somar', 'Somar ou retirar valor')}</div>
+      ${somar ? `<div class="conf"><label>Valor em R$<input id="cv-${E.esc(id)}" type="number" inputmode="decimal" min="0.01" max="2000" step="0.01" placeholder="Ex.: 40"></label>
+        <div class="acts">${Object.keys(F.VALOR).map(k => b('cartaoPreco', `${F.SERV[k]} · ${F.VALOR[k]}`, 'ghost ', `data-v="${F.VALOR[k]}"`)).join('')}</div>
+        <div class="acts">${b('cartaoMais', 'Somar', '')}${st.total ? b('cartaoMenos', 'Retirar') : ''}<button class="btn ghost sm" data-a="fechar">Cancelar</button></div></div>` : ''}</div>`;
   };
 
   /* no painel: quanto cada regra devolve ao cliente. Acima de 25% avisa */
@@ -115,13 +117,13 @@
     else ok(await E.sb.from('fidelidade_config').update(dados).eq('id', 1));
   };
   const seq = () => 1 + D.carimbos.reduce((m, c) => Math.max(m, c.id), 0);
-  L.somar = async (id, valor) => {
-    if (E.demo) D.carimbos.push({ id: seq(), cliente_id: id, uso_id: null, valor, saldo: valor, dia: F.dia() });
-    else ok(await E.sb.from('carimbos').insert({ cliente_id: id, valor }));
-  };
-  L.tirar = async c => {
-    if (E.demo) D.carimbos.splice(D.carimbos.indexOf(c), 1);
-    else ok(await E.sb.from('carimbos').delete().eq('id', c.id));
+  /* valor negativo retira, começando pelo que entrou por último. A mesma conta de cartao_ajustar() no banco */
+  L.ajustar = async (id, valor) => {
+    if (!E.demo) return ok(await E.sb.rpc('cartao_ajustar', { p_cliente: id, p_valor: valor }));
+    if (valor > 0) return void D.carimbos.push({ id: seq(), cliente_id: id, uso_id: null, valor, saldo: valor, dia: F.dia() });
+    let falta = -valor;
+    D.carimbos.filter(c => c.cliente_id === id && c.saldo > 0 && mais(c.dia, D.fidelidade.validade_dias) >= mais(F.dia(), 0))
+      .sort((a, b) => b.dia.localeCompare(a.dia) || b.id - a.id).forEach(c => { const v = Math.min(c.saldo, falta); c.saldo -= v; falta -= v; });
   };
 
   /* demonstração: o que o banco faz sozinho ao registrar e ao desfazer uma visita */

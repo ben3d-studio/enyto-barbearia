@@ -78,6 +78,7 @@ main{max-width:1240px}
 .agora>div:first-child{flex:1 1 220px}
 .agora h3{font-size:28px;font-weight:800;margin:2px 0}
 .agora .conf{flex-basis:100%}
+.horas{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;justify-content:space-between;margin-top:14px;padding:12px 14px;border:1px solid var(--line);border-radius:14px}
 .noite .fora{margin-top:14px;font-size:15px}
 .noite .fora button{margin-left:6px}
 .addf{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) auto;gap:10px;align-items:end;border-top:1px solid var(--line);margin-top:18px;padding-top:16px}
@@ -200,7 +201,8 @@ main{max-width:1240px}
         <div class="acts prontas" id="prontas"></div></div>
         <div class="acts full"><button class="btn sm" type="submit" id="bFecha" disabled>Fechar</button></div></form>
       <form class="ed" id="fDias"><label class="chk full"><input name="confirmar" type="checkbox"> Quem marcou outra noite confirma no dia que vem</label>
-        <span class="mute full">Sem confirmar até as 20h, o lugar é liberado e a pessoa não é chamada. Desligado, todos ficam na fila sem confirmar.</span>
+        <label class="hide" id="rAte">Confirmar até as<select name="ate"></select></label>
+        <span class="mute full">Sem confirmar até essa hora, o lugar é liberado e a pessoa não é chamada. Desligado, todos ficam na fila sem confirmar.</span>
         <label class="full">O cliente pode marcar até quantos dias antes<input name="antecedencia" type="number" inputmode="numeric" min="0" max="60" required></label>
         <span class="mute full">Com 0, a fila é só do próprio dia.</span>
         <div class="acts full"><button class="btn sm" type="submit">Salvar</button></div></form></details>
@@ -359,21 +361,25 @@ main{max-width:1240px}
     if (!config) { $('noite').innerHTML = '<h2>Fila de hoje</h2><span class="mute">Não foi possível carregar a fila.</span>'; return; }
     const l = F.esperando(lista), cad = F.naCadeira(lista), feitos = lista.filter(p => p.status === 'atendido').length;
     const fora = lista.filter(p => p.status === 'faltou' || p.status === 'recusado');
-    const fechada = config.fechada_dia === F.dia() || !!(agenda && agenda.noites.some(n => n.dia === F.dia()));
+    const fechaMin = F.fechaEm(config), horas = config.aberta_em !== undefined, abriu = F.abriu(config);
+    const fechada = config.fechada_dia === F.dia() || fechaMin === 0 || !!(agenda && agenda.noites.some(n => n.dia === F.dia()));
     const espera = p => config.confirmar_no_dia && p.aceito === false, pronto = l.find(p => !espera(p));
     const faltam = l.filter(espera).length;
-    let h = `<div class="cab"><div><h2>Fila de hoje</h2><span class="mute">${F.gente(l)} esperando · ${feitos} ${feitos === 1 ? 'atendido' : 'atendidos'}${fechada ? ' · <b style="color:var(--am)">fechada para novos</b>' : ''}${faltam ? ` · <b style="color:var(--am)">${faltam} sem confirmar</b>` : ''}</span></div><button class="btn ghost sm" data-a="fecharFila">${fechada ? 'Abrir a fila' : 'Fechar a fila'}</button></div>`;
+    let h = `<div class="cab"><div><h2>Fila de hoje</h2><span class="mute">${F.gente(l)} esperando · ${feitos} ${feitos === 1 ? 'atendido' : 'atendidos'}${fechada ? ' · <b style="color:var(--am)">fechada para novos</b>' : ''}${faltam ? ` · <b style="color:var(--am)">${faltam} sem confirmar</b>` : ''}</span></div><div class="acts">${horas && F.antesDeAbrir() && !abriu ? '<button class="btn sm" data-a="abrirBarb">Barbearia aberta</button>' : ''}${horas && !fechada && !fechaMin ? '<button class="btn ghost sm" data-a="vaiFechar">Vai fechar</button>' : ''}<button class="btn ghost sm" data-a="fecharFila">${fechada ? 'Abrir a fila' : 'Fechar a fila'}</button></div></div>`;
+    if (abriu && F.antesDeAbrir()) h += `<div class="horas"><span><b>Barbearia aberta</b> desde ${abriu.getHours()}h${String(abriu.getMinutes()).padStart(2, '0')}. As previsões contam de agora.</span><button class="btn ghost sm" data-a="abrirNao">Ainda não abri</button></div>`;
+    if (fechaMin && !fechada) h += `<div class="horas"><span><b>Vai fechar:</b> dá para entrar na fila por mais ${F.minTxt(fechaMin)}.</span><button class="btn ghost sm" data-a="fecharNao">Parar a contagem</button></div>`;
+    else if (aberto && aberto.tipo === 'vaiFechar') h += `<div class="horas"><span>Em quanto tempo a fila fecha para novos? Quem já está continua.</span><div class="acts">${[15, 30, 45, 60].map(m => `<button class="btn sm" data-a="fecharEm" data-m="${m}">${F.dur(m)}</button>`).join('')}<button class="btn ghost sm" data-a="fechar">Cancelar</button></div></div>`;
     if (cad) {
       const c = dono(cad), min = Math.max(0, Math.floor((Date.now() - new Date(cad.chamado_em)) / 6e4));
       h += `<div class="agora"><div><span class="mute">Na cadeira há ${min} min</span><h3>${E.esc(c.nome)}${F.club(c) ? F.COROA : ''}</h3><span>${E.esc(detalhe(c, cad))}</span></div>`;
-      h += aberto && aberto.tipo === 'fim' && aberto.id === cad.id ? escolhaFim(c)
+      h += aberto && aberto.tipo === 'fim' && aberto.id === cad.id ? escolhaFim(c, cad)
         : `<div class="acts"><button class="btn" data-a="finalizar">Finalizar</button><button class="btn ghost" data-a="devolver">Ainda não chegou: voltar para a fila</button><button class="btn ghost" data-a="faltou">Não apareceu</button></div>`;
       h += '</div>';
     } else if (l.length && !pronto) h += '<p class="mute" style="margin:14px 0 0">Ninguém confirmou que vem ainda. Quando alguém confirmar, você pode chamar.</p>';
     else if (l.length) h += `<div class="agora"><div><span class="mute">Cadeira livre. O próximo é</span><h3>${E.esc(dono(pronto).nome)}${F.club(dono(pronto)) ? F.COROA : ''}</h3><span>${E.esc(detalhe(dono(pronto), pronto))}</span></div><button class="btn" data-a="chamar">Chamar agora</button></div>`;
     else h += '<p class="mute" style="margin:14px 0 0">Ninguém na fila. Quem entrar pelo celular aparece aqui na hora.</p>';
     if (l.length) h += `<ol>${l.map((p, i) => {
-      const c = dono(p), prev = F.previsao(F.minutos(config, cad && { servico: cad.servico, minutos: cad.minutos, desde: cad.chamado_em }, l.slice(0, i).filter(x => F.vale(x, config))), !!cad);
+      const c = dono(p), prev = F.previsao(F.minutos(config, cad && { servico: cad.servico, minutos: cad.minutos, desde: cad.chamado_em }, l.slice(0, i).filter(x => F.vale(x, config))), !!cad, config);
       const abre = naFilaAberto === p.id, id = E.esc(p.id), nome = E.esc(c.nome);
       return `<li><button class="linha" type="button" data-a="abreFila" data-p="${id}" aria-expanded="${abre}"><span class="n">${F.vale(p, config) ? `${l.slice(0, i).filter(x => F.vale(x, config)).length + 1}º` : '–'}</span><span class="q">${nome}${F.club(c) ? F.COROA : ''}<small>${comSenha(p)}${E.esc(F.oQue(p))}${p.pessoas > 1 ? ` · ${F.pessoas(p.pessoas)}` : ''} · ${prev.t.split(' ')[0]} ${prev.v}${espera(p) ? ' · <b style="color:var(--am)">sem confirmar</b>' : ''}</small></span>${SETA}</button>${abre ? `<div class="mais"><div class="ren">${E.esc(detalhe(c, p))} · ${prev.t} ${prev.v}${c.telefone ? ' · ' + E.esc(c.telefone) : ''}</div>
         <div class="acts">${cad || p === pronto ? '' : `<button class="btn sm" data-a="chamarEste" data-p="${id}">Chamar agora</button>`}${espera(p) ? `<button class="btn sm" data-a="vem" data-p="${id}">Ele vem</button>${lembrar(c)}` : ''}${F.club(c) && F.podePreferir(l, p) ? `<button class="btn sm" data-a="preferir" data-p="${id}">👑 Dar preferência</button>` : ''}${i ? `<button class="btn ghost sm" data-a="subir" data-p="${id}">Subir</button>` : ''}${i < l.length - 1 ? `<button class="btn ghost sm" data-a="descer" data-p="${id}">Descer</button>` : ''}<button class="btn ghost sm" data-a="tirar" data-p="${id}">Tirar da fila</button></div></div>` : ''}</li>`;
@@ -382,12 +388,12 @@ main{max-width:1240px}
     if ($('noite').dataset.h !== h) { $('noite').innerHTML = h; $('noite').dataset.h = h; }
   }
   /* abre o WhatsApp do cliente com o lembrete pronto */
-  const lembrar = c => F.telOk(c.telefone) ? `<a class="btn ghost sm" target="_blank" rel="noopener" href="https://wa.me/55${F.telNum(c.telefone)}?text=${encodeURIComponent(`Oi, ${c.nome.split(' ')[0]}! Você está na lista da Enyto Barbearia hoje. Confirma que vem até as 20h? ${new URL('cliente.html', location.href).href}`)}">Lembrar</a>` : '';
+  const lembrar = c => F.telOk(c.telefone) ? `<a class="btn ghost sm" target="_blank" rel="noopener" href="https://wa.me/55${F.telNum(c.telefone)}?text=${encodeURIComponent(`Oi, ${c.nome.split(' ')[0]}! Você está na lista da Enyto Barbearia hoje. Confirma que vem até as ${F.prazo(config)}? ${new URL('cliente.html', location.href).href}`)}">Lembrar</a>` : '';
   /* abre o WhatsApp do cliente dizendo em que noite ele está */
   const avisarNoite = (c, p, cls = 'ghost ') => {
     if (!F.telOk(c.telefone)) return '';
     const oque = `${p.descricao || F.SERV[p.servico]}${p.valor != null ? `, ${F.reais(p.valor)}` : ''}`;
-    const msg = `Oi, ${c.nome.split(' ')[0]}! Você entrou na fila do dia ${F.dm(p.dia)} (${F.semana(p.dia)}) na Enyto Barbearia: ${oque}. O atendimento começa às ${E.HORA}.${config.confirmar_no_dia && !p.aceito ? ` No dia, confirme até as ${E.HORA} que você vem: ` : ' Se não puder vir, é só me avisar. Para ver seu lugar na fila: '}${new URL('cliente.html', location.href).href}`;
+    const msg = `Oi, ${c.nome.split(' ')[0]}! Você entrou na fila do dia ${F.dm(p.dia)} (${F.semana(p.dia)}) na Enyto Barbearia: ${oque}. O atendimento começa às ${E.HORA}.${config.confirmar_no_dia && !p.aceito ? ` No dia, confirme até as ${F.prazo(config)} que você vem: ` : ' Se não puder vir, é só me avisar. Para ver seu lugar na fila: '}${new URL('cliente.html', location.href).href}`;
     return `<a class="btn ${cls}sm" target="_blank" rel="noopener" href="https://wa.me/55${F.telNum(c.telefone)}?text=${encodeURIComponent(msg)}">Avisar no WhatsApp</a>`;
   };
   /* fechar várias datas de uma vez: as próximas três semanas e as que ele acrescentar */
@@ -448,13 +454,23 @@ main{max-width:1240px}
     if ($('dias').dataset.h !== h) { $('dias').innerHTML = h; $('dias').dataset.h = h; }
     renderFecha();
     const f = $('fDias');
-    if (!f.contains(document.activeElement)) { f.confirmar.checked = config.confirmar_no_dia; f.antecedencia.value = config.antecedencia; }
+    if (!f.contains(document.activeElement)) { f.confirmar.checked = config.confirmar_no_dia; f.antecedencia.value = config.antecedencia;
+      $('rAte').classList.toggle('hide', !config.confirmar_ate); if (config.confirmar_ate) f.ate.value = config.confirmar_ate.slice(0, 5); }
   }
   /* o plano não cobre o serviço (ou acabou): o barbeiro escolhe como registrar */
-  const escolhaFim = c => {
+  /* assinante: o plano entra sozinho ao finalizar. Aqui só chega o que o plano não cobre */
+  const foraDoPlano = (c, p, P, usados) => {
+    const b = (t, s, txt, cls = '') => `<button class="btn ${cls}sm" data-a="fim" data-t="${t}" data-s="${E.esc(s)}">${E.esc(txt)}</button>`, serv = p.servico || 'corte';
+    const porque = susp(c) ? 'Assinatura em atraso, uso do plano suspenso.' : usados >= P.limite ? `Já usou os ${P.limite} do plano neste ciclo.` : usouHoje(c) ? 'Já usou o plano hoje, e o regulamento permite 1 por dia.' : `${F.SERV[serv]} não está no ${P.nome}.`;
+    return `<div class="conf"><span class="mute">${E.esc(porque)} Como finalizar?</span><div class="acts">
+      ${!susp(c) && usados < P.limite && serv !== 'barba' ? b('plano', P.servico, `Usar o plano: ${P.servico}`) : ''}
+      ${b('avulso', F.SERV[serv], `Pagou à parte: ${F.SERV[serv]} · ${F.PRECO[serv]}`)}${b('', '', 'Finalizar sem cobrar', 'ghost ')}
+      <button class="btn ghost sm" data-a="fechar">Cancelar</button></div><span class="mute">O que ele pagar à parte entra sozinho nas Finanças. Se o valor for outro, finalize sem cobrar e lance em Finanças.</span></div>`;
+  };
+  const escolhaFim = (c, p) => {
     const { P, usados } = info(c);
-    return `<div class="conf"><span class="mute">${P && susp(c) ? 'Assinatura em atraso, uso do plano suspenso. ' : P && usouHoje(c) ? 'Já usou o plano hoje, e o regulamento permite 1 por dia. ' : ''}Como registrar este atendimento?</span><div class="acts">
-      ${P && !susp(c) && usados < P.limite ? `<button class="btn sm" data-a="fim" data-t="plano" data-s="${E.esc(P.servico)}">Pelo plano: ${E.esc(P.servico)}</button>` : ''}
+    if (P) return foraDoPlano(c, p, P, usados);
+    return `<div class="conf"><span class="mute">Como registrar este atendimento?</span><div class="acts">
       ${premioHoje(c) ? cartao(c).prontos.map(q => `<button class="btn sm" data-a="fim" data-t="premio" data-s="${q.nome}">Prêmio do cartão: ${q.nome}</button>`).join('') : ''}
       ${V.botoes(vou, c, 'fim')}<button class="btn sm" data-a="fim" data-t="avulso" data-s="Corte">Avulso: Corte · R$ 40</button>
       <button class="btn sm" data-a="fim" data-t="avulso" data-s="Corte + barba">Avulso: Corte + barba · R$ 50</button>
@@ -477,7 +493,7 @@ main{max-width:1240px}
     const l = (pagos || []).filter(g => g.status === 'aberto');
     const venc = clientes.filter(c => ['aberta', 'suspensa'].includes(F.situacao(c)) && !l.some(g => g.cliente_id === c.id && g.tipo === 'plano_' + c.plano)).sort((a, b) => a.pago_ate.localeCompare(b.pago_ate));
     $('boxPag').classList.toggle('hide', !l.length && !venc.length);
-    const h = `<h2>Pagamentos para conferir</h2><span class="mute">Confira na InfinitePay antes de marcar. A data pode ser anterior.</span>
+    const h = `<h2>Pagamentos para conferir</h2><span class="mute">Confira no app do banco (Pix) ou na InfinitePay antes de marcar. A data pode ser anterior.</span>
       <ol>${venc.map(c => `<li><span class="nm">${E.esc(c.nome)}<small>Mensalidade ${F.PAGAR['plano_' + c.plano].nome} · ${F.reais(F.PAGAR['plano_' + c.plano].valor)} · ${c.pago_ate === F.dia() ? 'vence hoje' : `venceu em ${E.fmtData(c.pago_ate)}`} · ${susp(c) ? '<b style="color:var(--ert)">uso suspenso</b>' : `usa normal até ${E.fmtData(A.tolera(c))}`}${c.telefone ? ' · ' + E.esc(c.telefone) : ''}</small></span>
         <label style="font-size:14px;font-weight:500">Pago em<input type="date" id="mp-${E.esc(c.id)}" value="${E.hojeISO()}" max="${E.hojeISO()}"></label>
         <button class="btn sm" data-a="mensal" data-id="${E.esc(c.id)}">Recebi</button></li>`).join('')}${l.map(g => { const c = clientes.find(x => x.id === g.cliente_id) || { nome: 'Cliente', telefone: '' };
@@ -528,7 +544,7 @@ main{max-width:1240px}
     if (!abre) return h + '</article>';
     h += '<div class="mais">';
     if (off) return h + `<div class="acts"><button class="btn sm" data-a="ficha" data-id="${E.esc(c.id)}">Ver ficha</button></div></div></article>`;
-    h += `<div class="ren">${E.esc(c.telefone || 'sem telefone')}${c.nascimento ? ` · faz aniversário em ${c.nascimento.slice(8, 10)}/${c.nascimento.slice(5, 7)}` : ''}</div>`;
+    h += `<div class="ren">${E.esc(c.telefone || 'sem telefone')}${c.nascimento ? ` · faz aniversário em ${c.nascimento.slice(8, 10)}/${c.nascimento.slice(5, 7)}` : ''}${P || !aceites ? '' : A.faltaTermo(aceites, c) ? ' · ainda não aceitou os termos' : ' · termos aceitos'}</div>`;
     if (P) h += `<div class="uso"><b>${usados}<small>/${lim}</small></b><div class="dots">${Array.from({ length: lim }, (_, i) => `<i class="${i < usados ? 'u' : ''}"></i>`).join('')}</div></div>
       <div class="ren">Ciclo de ${E.fmtData(ci.de)} · renova em ${E.fmtData(ci.ate)}</div>
       <div class="ren">Desde ${E.fmtData(c.inicio)}${c.pago_ate ? ` · ${F.situacao(c) === 'ok' ? `pago até ${E.fmtData(F.soma(c.pago_ate, -1))}` : `venceu em ${E.fmtData(c.pago_ate)}`}` : 'pago_ate' in c ? ' · pagamento sem controle: abra <b>Plano</b> e salve' : ''}${!aceites ? '' : A.aceitou(aceites, c.id, c.plano) ? ` · regulamento aceito em ${E.fmtData(A.aceitou(aceites, c.id, c.plano).criado_em)}` : ' · ainda não aceitou o regulamento'}</div>`;
@@ -537,7 +553,7 @@ main{max-width:1240px}
     if (k) h += `<div class="ren">Combinado: <b style="color:var(--ink)">${E.esc(k.descricao)} · ${k.pessoas > 1 ? F.pessoas(k.pessoas) + ' · ' : ''}${F.reais(k.valor)}</b></div>`;
     h += `<div class="acts">`;
     if (P) h += `<button class="btn sm" data-a="plano" data-id="${E.esc(c.id)}" ${cheio || susp(c) ? 'disabled' : ''}>Dar baixa: ${E.esc(P.servico)}</button>`;
-    h += `<button class="btn ${P ? 'ghost ' : ''}sm" data-a="avulso" data-id="${E.esc(c.id)}">Avulso</button>`;
+    if (!P) h += `<button class="btn sm" data-a="avulso" data-id="${E.esc(c.id)}">Avulso</button>`;
     h += `<button class="btn ghost sm" data-a="editar" data-id="${E.esc(c.id)}">${P ? 'Plano' : 'Ativar plano'}</button>`;
     if (!lista.some(p => p.cliente_id === c.id && (p.status === 'confirmado' || p.status === 'atendido'))) h += `<button class="btn ghost sm" data-a="porLista" data-id="${E.esc(c.id)}">Pôr na fila de hoje</button>`;
     if (agenda) h += `<button class="btn ghost sm" data-a="outroDia" data-id="${E.esc(c.id)}">Pôr na fila de outro dia</button>`;
@@ -655,7 +671,10 @@ main{max-width:1240px}
     if (a === 'noite') { const s = b.dataset.s; return mexer(b, () => F.fecharNoite(b.dataset.d, s || null), () => `${F.dm(b.dataset.d)}: ${s === 'folga' ? 'você não atende' : s ? 'fechada para novos' : 'aberta'}`); }
     if (a === 'tirarNoite') { const q = agenda.futuras.find(x => String(x.id) === b.dataset.n); return mexer(b, () => F.tirarNoite(q), () => `${dono(q).nome.split(' ')[0]} saiu da lista de ${F.dm(q.dia)}`); }
     if (a === 'vem') return mexer(b, () => F.mudar(p, { aceito: true }), () => `${dono(p).nome.split(' ')[0]} confirmado`);
-    if (a === 'fecharFila') { const f = config.fechada_dia === F.dia(), nt = agenda && agenda.noites.some(n => n.dia === F.dia()); return mexer(b, async () => { if (nt) await F.fecharNoite(F.dia(), null); await F.config({ fechada_dia: f || nt ? null : F.dia() }); }, () => f || nt ? 'Fila aberta' : 'Fila fechada para novos. Quem já está continua.'); }
+    if (a === 'abrirBarb' || a === 'abrirNao') return mexer(b, () => F.abrir(a === 'abrirBarb'), () => a === 'abrirBarb' ? 'Barbearia aberta. Já pode chamar o primeiro' : `Voltou para as ${E.HORA}`);
+    if (a === 'vaiFechar') { aberto = { tipo: 'vaiFechar' }; return renderNoite(); }
+    if (a === 'fecharEm' || a === 'fecharNao') { const m = a === 'fecharEm' ? +b.dataset.m : null; return mexer(b, () => F.vaiFechar(m), () => m ? `A fila fecha em ${F.dur(m)}` : 'Contagem parada. A fila continua aberta'); }
+    if (a === 'fecharFila') { const fim = F.fechaEm(config) === 0, f = config.fechada_dia === F.dia() || fim, nt = agenda && agenda.noites.some(n => n.dia === F.dia()); return mexer(b, async () => { if (nt) await F.fecharNoite(F.dia(), null); if (fim) await F.vaiFechar(null); await F.config({ fechada_dia: f || nt ? null : F.dia() }); }, () => f || nt ? 'Fila aberta' : 'Fila fechada para novos. Quem já está continua.'); }
     if (a === 'naFilaAcordo') return mexer(b, () => F.entrarCombinado(c.id), () => `${c.nome.split(' ')[0]} entrou na fila`);
     if (a === 'linkSenha') { b.disabled = true; try { await F.linkSenha(emails[c.id]); toast(`Link enviado para ${emails[c.id]}`); } catch (e) { toast('O e-mail não saiu. Use a senha provisória.'); } b.disabled = false; return; }
     if (a === 'senhaSim') { b.disabled = true; try { ficha.senha = await K.senha(c); ficha.confirma = null; renderFicha(); } catch (e) { b.disabled = false; toast('Erro: ' + e.message); } return; }
@@ -687,13 +706,18 @@ main{max-width:1240px}
       if (a === 'chamarEste') return F.naCadeira(lista) ? toast('Finalize quem está na cadeira primeiro') : mexer(b, () => F.chamarEste(p), chamado);
       if (a === 'fim') return mexer(b, () => F.concluir(p, 'atendido', b.dataset.t, b.dataset.s), livre);
       if (p.valor != null) return mexer(b, () => F.concluir(p, 'atendido', 'avulso', `${p.descricao} (${F.reais(p.valor)})`), livre);
-      const { P, usados } = info(quem), cobre = P && !susp(quem) && !usouHoje(quem) && usados < P.limite && (p.servico === 'corte' || (p.servico === 'combo' && quem.plano === 'combo'));   // barba sozinha é sempre avulsa
-      if (!quem.semCadastro && !cobre && ((P && p.servico !== 'barba') || !p.servico || premioHoje(quem))) { aberto = { id: p.id, tipo: 'fim' }; return renderNoite(); }
+      const { P, usados } = info(quem), cobre = P && !susp(quem) && !usouHoje(quem) && usados < P.limite && (!p.servico || p.servico === 'corte' || (p.servico === 'combo' && quem.plano === 'combo'));   // barba sozinha não está em nenhum plano
+      if (!quem.semCadastro && !cobre && (P || !p.servico || premioHoje(quem))) { aberto = { id: p.id, tipo: 'fim' }; return renderNoite(); }
       return mexer(b, () => F.concluir(p, 'atendido', cobre ? 'plano' : 'avulso', cobre ? P.servico : F.SERV[p.servico]), livre);
     }
     if (a === 'editar' || a === 'avulso' || a === 'porLista' || a === 'outroDia' || a === 'acordo' || a === 'somar') { aberto = aberto && aberto.id === c.id && aberto.tipo === a ? null : { id: c.id, tipo: a }; return render(); }
-    if (a === 'carimbar') return mexer(b, () => L.somar(c.id, +b.dataset.v), () => `${F.reais(b.dataset.v)} somados no cartão de ${c.nome.split(' ')[0]}`);
-    if (a === 'tirarCarimbo') return mexer(b, () => L.tirar(cartao(c).extra), () => 'Valor retirado do cartão');
+    if (a === 'cartaoPreco') { $('cv-' + c.id).value = b.dataset.v; return; }
+    if (a === 'cartaoMais' || a === 'cartaoMenos') {
+      const soma = a === 'cartaoMais', campo = $('cv-' + c.id), v = Math.round(campo.value * 100) / 100, tem = cartao(c).total;
+      if (!(v > 0 && v <= 2000)) { campo.focus(); return toast('Digite o valor'); }
+      if (!soma && v > tem) { campo.focus(); return toast(`O cartão só tem ${F.reais(tem)}`); }
+      return mexer(b, () => L.ajustar(c.id, soma ? v : -v), () => `${F.reais(v)} ${soma ? 'somados no' : 'retirados do'} cartão de ${c.nome.split(' ')[0]}`);
+    }
     if (a === 'mensal') {
       const dia = $('mp-' + c.id).value;
       if (!dia || dia > E.hojeISO()) return toast('Confira a data do pagamento');
@@ -747,10 +771,12 @@ main{max-width:1240px}
     if (!ds.length) return;
     mexer($('bFecha'), async () => { await F.fecharNoites(ds, s, agenda.mensagens ? f.mensagem.value : undefined); marcadas.clear(); extras.clear(); f.mensagem.value = ''; }, () => ds.length > 1 ? `${ds.length} datas fechadas` : `${F.dm(ds[0])} fechada`);
   });
+  /* de 8h às 20h, de meia em meia hora */
+  $('fDias').ate.innerHTML = Array.from({ length: 25 }, (_, i) => `${String(8 + (i >> 1)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`).map(h => `<option value="${h}">${F.prazo({ confirmar_ate: h })}</option>`).join('');
   $('fDias').addEventListener('submit', e => {
     e.preventDefault(); const f = e.target, b = f.querySelector('button');
     document.activeElement.blur();
-    mexer(b, () => F.config({ confirmar_no_dia: f.confirmar.checked, antecedencia: +f.antecedencia.value }), () => 'Regras salvas').finally(() => { b.disabled = false; });
+    mexer(b, () => F.config({ confirmar_no_dia: f.confirmar.checked, antecedencia: +f.antecedencia.value, ...(config.confirmar_ate ? { confirmar_ate: f.ate.value } : {}) }), () => 'Regras salvas').finally(() => { b.disabled = false; });
   });
   $('mSenha').addEventListener('change', e => {
     const b = e.target, liga = b.checked;

@@ -10,12 +10,18 @@ window.ENYTO = {
   pagamentoAvulsoCombo: 'https://link.infinitepay.io/enyto/VC1DLTAtUg-BcVtqsGKBG-50,00',  // link de pagamento da InfinitePay do combo avulso (R$ 50)
   pagamentoAvulsoBarba: '',  // link de pagamento da InfinitePay só da barba (R$ 25). Vazio = paga na barbearia
 
+  // Pix: com a chave aqui, o cliente paga o avulso com QR Code ou copia e cola, e a caixinha usa a mesma chave. Vazia = nada de Pix no site.
+  // A chave fica visível para quem abre o site. Celular: '+5581912345678'. CPF ou CNPJ: só os números. E-mail e chave aleatória: igual ao banco.
+  pix: {
+    chave: '',
+    nome: 'Enyto Barbearia'   // nome que vai no código (o banco mostra o nome do dono da chave)
+  },
+
   // Caixinha de Natal: opcional, aparece no agradecimento, depois que você marca o atendimento como feito no painel. Sem Pix e sem link, ela não aparece.
   caixinha: {
     ate: '2026-12-31',   // último dia em que aparece
-    pix: '',             // chave Pix que pode ficar visível no site. Celular: '+5581912345678'. CPF ou CNPJ: só números. E-mail e chave aleatória: igual ao banco
-    nome: 'Enyto Barbearia',   // nome que vai no código Pix (o banco mostra o nome do dono da chave)
-    links: { 5: '', 10: '', 20: '', outro: '' }   // se preferir InfinitePay: um link para cada valor, com o pix vazio
+    pix: '',             // só se quiser receber a caixinha em outra chave. Vazio = usa a chave de cima
+    links: { 5: '', 10: '', 20: '', outro: '' }   // se preferir InfinitePay na caixinha: um link para cada valor
   },
 
   supabaseUrl: 'https://cqsedetlogykuofwbsgp.supabase.co',     // Supabase > Project Settings > API > Project URL

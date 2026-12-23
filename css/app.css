@@ -88,6 +88,11 @@ ul.hist li:last-child{border-bottom:0}
 .termo{border:1.5px solid var(--lv);border-radius:18px;padding:16px 18px;background:var(--inset);display:grid;gap:12px;margin-top:10px}
 .termo h4{font:800 18px/1.25 Montserrat,sans-serif;margin:0}
 .termo ul{margin:0;padding-left:20px;display:grid;gap:6px}
+.saiba summary{cursor:pointer;font-weight:600;color:var(--g);padding:10px 0}
+.saiba ul{margin-bottom:12px}
+.tbox{display:grid;gap:14px}
+.tbox .termo{margin:0}
+.tbox .msg:empty{display:none}
 .termo a:not(.btn){color:var(--g);font-weight:600}
 .aceito{display:flex;gap:12px;align-items:start;font-weight:600;cursor:pointer}
 .aceito input{width:24px;height:24px;min-height:0;flex:none;accent-color:var(--g)}
@@ -129,3 +134,9 @@ ul.hist li:last-child{border-bottom:0}
 .tenho input{text-transform:uppercase}
 .tenho input::placeholder{text-transform:none}
 .hoje .avisov{margin:0;color:var(--am);font-size:15px;max-width:none}
+.cxg:empty{display:none}
+.cxq{border-top:1px solid var(--line);padding-top:14px}
+.pix{display:grid;gap:12px}
+.pix p{margin:0!important}
+.qr{width:min(100%,220px);aspect-ratio:1;background:#fff;border-radius:14px;overflow:hidden}
+.qr svg{display:block;width:100%;height:100%}
