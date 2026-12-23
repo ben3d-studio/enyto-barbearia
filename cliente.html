@@ -203,6 +203,7 @@
 <script src="js/fila.js"></script>
 <script src="js/fidelidade.js"></script>
 <script src="js/assinatura.js"></script>
+<script src="js/pix.js"></script>
 <script src="js/caixinha.js"></script>
 <script src="js/voucher.js"></script>
 <script>
@@ -475,7 +476,7 @@
       $('boxFid').classList.toggle('hide', !tem);
       $('boxFid').innerHTML = tem ? L.cartao(fid.cfg, st) : '';
     }
-    if (E.caixinha.visitou(usos)) E.caixinha.mostrar($('boxLista'));
+    E.caixinha.mostrar($('boxLista'), cli, usos, fid);
     $('boxFaq').innerHTML = A.faq();
     renderVou(); renderPag(!!P);
     const falta = 'nascimento' in cli && (!cli.nascimento || !F.telSalvo(cli.telefone));
@@ -494,27 +495,55 @@
   let assinante = false, querPlano = null;
   const precisaAceite = k => !!aceites && !A.aceitou(aceites, cliAtual.id, k.slice(6));
   const termoPag = () => `<div class="termo">${A.termo(querPlano.slice(6))}</div>`;
+  /* com a chave Pix no js/config.js, o avulso abre o Pix aqui mesmo e a InfinitePay vira a outra opção. O plano continua na InfinitePay, que cobra todo mês */
+  let pixDe = null, acerto = null;
+  const comPix = p => !!E.pix.chave && !p.plano;
+  const curto = p => p.nome.replace(/ avuls[oa]$/, '').toLowerCase();
+  const painelPix = k => {
+    const p = k === 'combinado' ? acerto && { nome: acerto.descricao, valor: Number(acerto.valor) } : F.PAGAR[k]; if (!p) return '';
+    const link = p.link && E.cfg[p.link];
+    return `<div class="termo"><h4>${E.esc(p.nome)}: ${F.reais(p.valor)}</h4>${E.pix.bloco(E.pix.chave, p.valor, 'BARBEARIA')}
+      ${k === 'combinado' ? '<p style="margin:0">Depois de pagar, mostre o comprovante ao barbeiro.</p>' : `<button class="btn ghost" type="button" data-paguei="${k}">Já paguei, avisar o barbeiro</button>`}
+      ${link ? `<a data-pagar="${k}" target="_blank" rel="noopener" href="${E.esc(link)}">Prefiro pagar pela InfinitePay</a>` : ''}<button class="cxn" type="button" data-fechapix>Fechar</button></div>`;
+  };
   async function renderPag(sim) {
     assinante = sim;
+    const club = F.club(cliAtual), semAvulso = club || !!(vou && vou.meu);   // assinante usa o plano; quem tem voucher paga na barbearia
     let meus = [];
     try { meus = await F.pagamentos(cliAtual.id) || []; } catch (e) { /* os botões continuam valendo */ }
+    try { acerto = E.pix.chave && !semAvulso ? (await F.combinados() || []).find(x => x.cliente_id === cliAtual.id) : null; } catch (e) { /* fica com o que já tinha */ }
     const abertos = meus.filter(g => g.status === 'aberto');
-    const botoes = Object.entries(F.PAGAR).filter(([, p]) => E.cfg[p.link] && !(assinante && p.plano) && !(vou && vou.meu && !p.plano))
+    const linha = (k, nome, valor) => `<button class="btn ghost" type="button" data-pix="${k}" aria-expanded="${pixDe === k}"><span>${nome}</span><span>${valor}</span></button>`;
+    const lista = Object.entries(F.PAGAR).filter(([, p]) => p.plano ? E.cfg[p.link] && !assinante : !semAvulso && (comPix(p) || E.cfg[p.link]));
+    const botoes = (acerto ? linha('combinado', E.esc(acerto.descricao), F.reais(acerto.valor)) : '') + lista
       .sort(([, a], [, b]) => !!b.plano - !!a.plano)
-      .map(([k, p]) => `<a class="btn ${p.plano ? '' : 'ghost'}" data-pagar="${k}" ${p.plano && precisaAceite(k) ? 'data-termo="1"' : ''} target="_blank" rel="noopener" href="${E.esc(E.cfg[p.link])}"><span>${p.plano ? `Assinar ${p.nome}` : `Pagar ${p.nome.replace(' avulso', '').toLowerCase()}`}</span><span>${F.reais(p.valor)}${p.plano ? '/mês' : ''}</span></a>`).join('');
-    $('boxPag').classList.toggle('hide', !botoes);
-    $('boxPag').innerHTML = `<h3>Pagamento</h3>${abertos.map(g => `<p class="msg">${F.PAGAR[g.tipo].nome}, ${F.reais(g.valor)}: aguardando o barbeiro conferir o pagamento.</p>`).join('')}
-      ${vou && vou.meu ? `<p class="msg">Com o voucher, pague na barbearia: ${V.lista(vou.meu)}.</p>` : ''}<p class="mute">O pagamento abre na InfinitePay. Depois, o barbeiro confere e confirma aqui. Se preferir, pague na barbearia.${E.cfg.pagamentoAvulsoBarba ? '' : ` Só barba (${F.PRECO.barba}) é paga na barbearia.`}</p><div class="pags">${botoes}</div><div id="termo">${querPlano ? termoPag() : ''}</div><p class="msg err" id="mPag"></p>`;
+      .map(([k, p]) => comPix(p) ? linha(k, `Pagar ${curto(p)}`, F.reais(p.valor))
+        : `<a class="btn ${p.plano ? '' : 'ghost'}" data-pagar="${k}" ${p.plano && precisaAceite(k) ? 'data-termo="1"' : ''} target="_blank" rel="noopener" href="${E.esc(E.cfg[p.link])}"><span>${p.plano ? `Assinar ${p.nome}` : `Pagar ${curto(p)}`}</span><span>${F.reais(p.valor)}${p.plano ? '/mês' : ''}</span></a>`).join('');
+    if (semAvulso) pixDe = null;
+    const como = E.pix.chave && !semAvulso ? 'O serviço avulso pode ser pago por Pix aqui mesmo.' : 'O pagamento abre na InfinitePay.';
+    $('boxPag').classList.toggle('hide', !botoes && !abertos.length);
+    const h = `<h3>Pagamento</h3>${abertos.map(g => `<p class="msg">${F.PAGAR[g.tipo].nome}, ${F.reais(g.valor)}: aguardando o barbeiro conferir o pagamento.</p>`).join('')}
+      ${vou && vou.meu ? `<p class="msg">Com o voucher, pague na barbearia: ${V.lista(vou.meu)}.</p>` : ''}${botoes ? `<p class="mute">${como} Depois, o barbeiro confere e confirma aqui. Se preferir, pague na barbearia.${E.pix.chave || semAvulso || E.cfg.pagamentoAvulsoBarba ? '' : ` Só barba (${F.PRECO.barba}) é paga na barbearia.`}</p>` : ''}<div class="pags">${botoes}</div><div id="termo">${querPlano ? termoPag() : pixDe ? painelPix(pixDe) : ''}</div><p class="msg err" id="mPag"></p>`;
+    if ($('boxPag').dataset.h === h) return;   // a fila mexeu, mas aqui nada mudou: não apaga o Pix que está aberto
+    $('boxPag').dataset.h = h; $('boxPag').innerHTML = h; E.pix.desenhar($('boxPag'));
   }
   /* o link abre normalmente; aqui só anota quem está pagando */
   $('boxPag').addEventListener('click', async e => {
-    const a = e.target.closest('[data-pagar]'); if (!a) return;
+    const x = e.target.closest('[data-pix],[data-fechapix]');
+    if (x) {
+      pixDe = x.dataset.pix && x.dataset.pix !== pixDe ? x.dataset.pix : null; querPlano = null; $('boxPag').dataset.h = '';
+      await renderPag(assinante);
+      if (pixDe) $('termo').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      return;
+    }
+    const pg = e.target.closest('[data-paguei]'), a = pg || e.target.closest('[data-pagar]'); if (!a) return;
     if (a.dataset.termo) {   // plano: primeiro o regulamento, depois a InfinitePay
-      e.preventDefault(); querPlano = a.dataset.pagar; $('termo').innerHTML = termoPag();
+      e.preventDefault(); querPlano = a.dataset.pagar; pixDe = null; $('termo').innerHTML = termoPag(); $('boxPag').dataset.h = '';
       return $('termo').scrollIntoView({ block: 'center', behavior: 'smooth' });
     }
-    try { await F.pagar(a.dataset.pagar); await renderPag(assinante); }
-    catch (err) { $('mPag').textContent = 'Não conseguimos anotar seu pagamento. Depois de pagar, avise o barbeiro pelo WhatsApp.'; }
+    if (pg) pg.disabled = true;
+    try { await F.pagar(a.dataset.pagar || a.dataset.paguei); pixDe = null; $('boxPag').dataset.h = ''; await renderPag(assinante); if (pg) $('boxPag').scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+    catch (err) { if (pg) pg.disabled = false; $('mPag').textContent = 'Não conseguimos anotar seu pagamento. Depois de pagar, avise o barbeiro pelo WhatsApp.'; }
   });
   /* marcar a caixa guarda o aceite; só então aparece o link de pagamento */
   $('vPainel').addEventListener('change', async e => {

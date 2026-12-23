@@ -134,3 +134,9 @@ ul.hist li:last-child{border-bottom:0}
 .tenho input{text-transform:uppercase}
 .tenho input::placeholder{text-transform:none}
 .hoje .avisov{margin:0;color:var(--am);font-size:15px;max-width:none}
+.cxg:empty{display:none}
+.cxq{border-top:1px solid var(--line);padding-top:14px}
+.pix{display:grid;gap:12px}
+.pix p{margin:0!important}
+.qr{width:min(100%,220px);aspect-ratio:1;background:#fff;border-radius:14px;overflow:hidden}
+.qr svg{display:block;width:100%;height:100%}
