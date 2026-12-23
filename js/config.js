@@ -13,7 +13,7 @@ window.ENYTO = {
   // Pix: com a chave aqui, o cliente paga o avulso com QR Code ou copia e cola, e a caixinha usa a mesma chave. Vazia = nada de Pix no site.
   // A chave fica visível para quem abre o site. Celular: '+5581912345678'. CPF ou CNPJ: só os números. E-mail e chave aleatória: igual ao banco.
   pix: {
-    chave: '',
+    chave: '+5581992278676',   // o celular do WhatsApp da barbearia, escolhido pelo Bên
     nome: 'Enyto Barbearia'   // nome que vai no código (o banco mostra o nome do dono da chave)
   },
 
