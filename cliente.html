@@ -178,6 +178,7 @@
   <!-- painel -->
   <section class="painel hide" id="vPainel">
     <div class="oi anim"><h1 id="ola">Olá</h1><span class="mute" id="desde"></span></div>
+    <div id="boxFid" class="anim hide"></div>
     <div id="boxLista" class="anim lista"></div>
     <div id="boxVou" class="anim lista hide"></div>
     <div id="boxTermo" class="hide"></div>
@@ -185,7 +186,6 @@
     <div id="boxAvisos" class="card avisos hide"></div>
     <div class="inst" data-instalar hidden><span><b>Deixe a Enyto junto dos seus apps</b> e acompanhe a fila com um toque.</span><button class="btn sm" type="button" data-instalar-ja>Instalar no celular</button><button class="btn ghost sm" type="button" data-instalar-nao>Agora não</button></div>
     <div id="boxPlano" class="anim"></div>
-    <div id="boxFid" class="anim hide"></div>
     <div class="card anim" id="boxPag"></div>
     <div class="card anim faq" id="boxFaq"></div>
     <div class="card anim" style="animation-delay:.12s">
@@ -303,8 +303,14 @@
     document.title = vez ? 'É a sua vez!' : titulo;
     const chamou = vez && eraVez === false;
     eraVez = vez; stAtual = st;
+    cartaoNoTopo(statusEu !== 'confirmado');
     pintar(caixa(st, eu, vez));
     if (chamou) $('boxLista').scrollIntoView({ block: 'center' });
+  }
+  /* o cartão fidelidade abre a página; com o cliente na fila, o lugar dele vem antes */
+  function cartaoNoTopo(sim) {
+    const f = $('boxFid'), l = $('boxLista');
+    if ((f.nextElementSibling === l) !== sim) l[sim ? 'before' : 'after'](f);
   }
   function pintar(h) { const box = $('boxLista'); if (box.dataset.h !== h) { box.innerHTML = h; box.dataset.h = h; } renderTermo(); }
   /* o bilhete mostra o lugar na fila. Com a senha ligada no painel, mostra a senha, que não muda se a ordem mudar */
@@ -476,7 +482,7 @@
       $('boxFid').classList.toggle('hide', !tem);
       $('boxFid').innerHTML = tem ? L.cartao(fid.cfg, st) : '';
     }
-    E.caixinha.mostrar($('boxLista'), cli, usos, fid);
+    E.caixinha.mostrar($('boxFid').nextElementSibling === $('boxLista') ? $('boxFid') : $('boxLista'), cli, usos, fid);
     $('boxFaq').innerHTML = A.faq();
     renderVou(); renderPag(!!P);
     const falta = 'nascimento' in cli && (!cli.nascimento || !F.telSalvo(cli.telefone));
