@@ -189,6 +189,21 @@
     const r = await E.sb.rpc('iniciar_pagamento', { p_tipo: tipo });
     if (!falta(r.error)) ok(r);
   };
+  /* depois do atendimento: o cliente diz como pagou a visita e o barbeiro confere. O valor continua sendo o da visita.
+     null = o pago.sql ainda não rodou */
+  F.pagosDitos = async () => {
+    if (E.demo) return D.usos.filter(u => u.pago_como && u.pago_ok == null);
+    const r = await E.sb.from('usos').select('*').not('pago_como', 'is', null).is('pago_ok', null).order('data');
+    return r.error && r.error.code === '42703' ? null : ok(r);
+  };
+  F.informarPago = async (ids, como) => {
+    if (!E.demo) return ok(await E.sb.rpc('informar_pago', { p_usos: ids, p_como: como }));
+    D.usos.filter(u => ids.includes(u.id)).forEach(u => Object.assign(u, { pago_como: como, pago_ok: null }));
+  };
+  F.conferirPago = async (ids, sim) => {
+    if (!E.demo) return ok(await E.sb.rpc('conferir_pago', { p_usos: ids, p_ok: sim }));
+    D.usos.filter(u => ids.includes(u.id)).forEach(u => { u.pago_ok = sim; });
+  };
   F.conferir = async (g, pago, data) => {
     if (!E.demo) return ok(await E.sb.rpc('conferir_pagamento', { p_id: g.id, p_pago: pago, p_data: data || null }));
     Object.assign(g, { status: pago ? 'pago' : 'cancelado', pago_em: pago ? data : null });

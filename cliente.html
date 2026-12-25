@@ -439,7 +439,7 @@
       if (p && !parar) escolha = p;
     }
     renderLista(); E.avisos.cliente($('boxAvisos'));
-    if (!parar) parar = F.aoVivo(() => { renderPag(assinante); return renderLista(); });
+    if (!parar) parar = F.aoVivo(() => { renderPag(assinante); E.caixinha.atualizar(); return renderLista(); });
     show('vPainel'); $('sair').classList.remove('hide');
     const primeiro = (cli.nome || '').split(' ')[0];
     $('ola').innerHTML = (primeiro ? `Olá, ${E.esc(primeiro)}` : 'Olá') + (F.club(cli) ? F.COROA : '');

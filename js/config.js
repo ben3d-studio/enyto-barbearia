@@ -10,7 +10,7 @@ window.ENYTO = {
   pagamentoAvulsoCombo: 'https://link.infinitepay.io/enyto/VC1DLTAtUg-BcVtqsGKBG-50,00',  // link de pagamento da InfinitePay do combo avulso (R$ 50)
   pagamentoAvulsoBarba: '',  // link de pagamento da InfinitePay só da barba (R$ 25). Vazio = paga na barbearia
 
-  // Pix: com a chave aqui, o cliente paga o avulso com QR Code ou copia e cola, e a caixinha usa a mesma chave. Vazia = nada de Pix no site.
+  // Pix dos serviços: com a chave aqui, o cliente paga o avulso com QR Code ou copia e cola. Para trocar de conta, mude só esta chave. A da caixinha é a de baixo.
   // A chave fica visível para quem abre o site. Celular: '+5581912345678'. CPF ou CNPJ: só os números. E-mail e chave aleatória: igual ao banco.
   pix: {
     chave: '+5581992278676',   // o celular do WhatsApp da barbearia, escolhido pelo Bên
@@ -20,7 +20,7 @@ window.ENYTO = {
   // Caixinha de Natal: opcional, aparece no agradecimento, depois que você marca o atendimento como feito no painel. Sem Pix e sem link, ela não aparece.
   caixinha: {
     ate: '2026-12-31',   // último dia em que aparece
-    pix: '',             // só se quiser receber a caixinha em outra chave. Vazio = usa a chave de cima
+    pix: '+5581992278676',   // chave Pix da caixinha, separada da dos serviços. Vazio = usa a chave de cima
     links: { 5: '', 10: '', 20: '', outro: '' }   // se preferir InfinitePay na caixinha: um link para cada valor
   },
 

@@ -248,7 +248,7 @@ main{max-width:1240px}
 <script>
 {
   const E = window.EnytoApp, F = E.fila, L = E.fidelidade, A = E.assinatura, K = E.ficha, V = E.voucher, $ = id => document.getElementById(id);
-  let clientes = [], usos = [], lista = [], config = null, combinados = null, emails = null, pagos = null, aceites = null, agenda = null, filtro = 'todos', aberto = null, meuId = null, fid = { cfg: null, carimbos: [] };
+  let clientes = [], usos = [], lista = [], config = null, combinados = null, emails = null, pagos = null, ditos = null, aceites = null, agenda = null, filtro = 'todos', aberto = null, meuId = null, fid = { cfg: null, carimbos: [] };
   const show = v => ['vAuth','vPainel'].forEach(x => $(x).classList.toggle('hide', x !== v));
   const aviso = (t, err) => { $('mAuth').textContent = t; $('mAuth').classList.toggle('err', !!err); };
   let tt; const toast = t => { $('toast').textContent = t; $('toast').classList.add('on'); clearTimeout(tt); tt = setTimeout(() => $('toast').classList.remove('on'), 2600); };
@@ -272,7 +272,7 @@ main{max-width:1240px}
   /* ---------- dados ---------- */
   async function carregar() {
     renderAvisos();
-    if (E.demo) { clientes = E.demoDB.clientes; usos = E.demoDB.usos; combinados = await F.combinados(); emails = await F.emails(); pagos = await F.pagamentos(); aceites = await A.aceites(); fid = await L.carregar(); return carregarFila(true); }
+    if (E.demo) { clientes = E.demoDB.clientes; usos = E.demoDB.usos; combinados = await F.combinados(); emails = await F.emails(); pagos = await F.pagamentos(); ditos = await F.pagosDitos(); aceites = await A.aceites(); fid = await L.carregar(); return carregarFila(true); }
     const desde = new Date(); desde.setDate(desde.getDate() - 70);
     const [r1, r2, r3] = await Promise.all([
       E.sb.from('clientes').select('*').order('nome'),
@@ -281,7 +281,7 @@ main{max-width:1240px}
     ]);
     if (r1.error || r2.error) return toast('Erro ao carregar: ' + (r1.error || r2.error).message);
     clientes = r1.data; usos = r2.data; fid = r3;
-    [combinados, emails, pagos, aceites] = await Promise.all([F.combinados(), F.emails(), F.pagamentos(), A.aceites()].map(p => p.catch(() => null)));
+    [combinados, emails, pagos, aceites, ditos] = await Promise.all([F.combinados(), F.emails(), F.pagamentos(), A.aceites(), F.pagosDitos()].map(p => p.catch(() => null)));
     await carregarFila(true);
   }
   /* só a fila: é o que roda ao vivo, sem mexer no que está aberto nos cartões */
@@ -293,7 +293,7 @@ main{max-width:1240px}
     if (!$('fTempo').contains(document.activeElement)) { $('tCorte').value = config.min_corte; $('tCombo').value = config.min_combo; $('tBarba').value = config.min_barba || 30; }
     $('rSenha').classList.toggle('hide', config.mostrar_senha === undefined);   // só depois do preferencia.sql
     $('mSenha').checked = !!config.mostrar_senha;
-    if (!tudo) { try { pagos = await F.pagamentos(); } catch (e) { /* fica com os que já tinha */ } }
+    if (!tudo) { try { [pagos, ditos] = await Promise.all([F.pagamentos(), F.pagosDitos()]); } catch (e) { /* fica com os que já tinha */ } }
     if (tudo || location.hash === '#vouchers') await carregarVou(tudo);
     tudo ? render() : (renderNoite(), renderDias(), renderPag());
   }
@@ -489,9 +489,13 @@ main{max-width:1240px}
   function renderPag() {
     const l = (pagos || []).filter(g => g.status === 'aberto');
     const venc = clientes.filter(c => ['aberta', 'suspensa'].includes(F.situacao(c)) && !l.some(g => g.cliente_id === c.id && g.tipo === 'plano_' + c.plano)).sort((a, b) => a.pago_ate.localeCompare(b.pago_ate));
-    $('boxPag').classList.toggle('hide', !l.length && !venc.length);
+    /* visitas que o cliente disse que pagou: uma linha por cliente e por noite */
+    const noite = u => F.iso(new Date(new Date(u.data) - 4 * 36e5)), vis = Object.values((ditos || []).reduce((m, u) => { (m[u.cliente_id + noite(u) + u.pago_como] ||= []).push(u); return m; }, {}));
+    $('boxPag').classList.toggle('hide', !l.length && !venc.length && !vis.length);
     const h = `<h2>Pagamentos para conferir</h2><span class="mute">Confira no app do banco (Pix) ou na InfinitePay antes de marcar. A data pode ser anterior.</span>
-      <ol>${venc.map(c => `<li><span class="nm">${E.esc(c.nome)}<small>Mensalidade ${F.PAGAR['plano_' + c.plano].nome} · ${F.reais(F.PAGAR['plano_' + c.plano].valor)} · ${c.pago_ate === F.dia() ? 'vence hoje' : `venceu em ${E.fmtData(c.pago_ate)}`} · ${susp(c) ? '<b style="color:var(--ert)">uso suspenso</b>' : `usa normal até ${E.fmtData(A.tolera(c))}`}${c.telefone ? ' · ' + E.esc(c.telefone) : ''}</small></span>
+      <ol>${vis.map(v => { const c = clientes.find(x => x.id === v[0].cliente_id) || { nome: 'Cliente', telefone: '' }, ids = v.map(u => u.id).join(), s = v[0].pago_como === 'site';
+        return `<li><span class="nm">${E.esc(c.nome)}<small>${v.map(u => E.esc(u.servico.replace(/ \(R\$ [\d.,]+\)$/, ''))).join(' e ')} · ${F.reais(v.reduce((t, u) => t + K.valor(u), 0))} · visita de ${E.fmtData(noite(v[0]))} · <b>diz que pagou ${s ? 'no site' : 'pessoalmente'}</b>${c.telefone ? ' · ' + E.esc(c.telefone) : ''}</small></span>
+        <button class="btn sm" data-a="visPago" data-u="${ids}">Recebi</button><button class="btn ghost sm" data-a="visNao" data-u="${ids}">Não recebi</button></li>`; }).join('')}${venc.map(c => `<li><span class="nm">${E.esc(c.nome)}<small>Mensalidade ${F.PAGAR['plano_' + c.plano].nome} · ${F.reais(F.PAGAR['plano_' + c.plano].valor)} · ${c.pago_ate === F.dia() ? 'vence hoje' : `venceu em ${E.fmtData(c.pago_ate)}`} · ${susp(c) ? '<b style="color:var(--ert)">uso suspenso</b>' : `usa normal até ${E.fmtData(A.tolera(c))}`}${c.telefone ? ' · ' + E.esc(c.telefone) : ''}</small></span>
         <label style="font-size:14px;font-weight:500">Pago em<input type="date" id="mp-${E.esc(c.id)}" value="${E.hojeISO()}" max="${E.hojeISO()}"></label>
         <button class="btn sm" data-a="mensal" data-id="${E.esc(c.id)}">Recebi</button></li>`).join('')}${l.map(g => { const c = clientes.find(x => x.id === g.cliente_id) || { nome: 'Cliente', telefone: '' };
         return `<li><span class="nm">${E.esc(c.nome)}<small>${F.PAGAR[g.tipo].nome} · ${F.reais(g.valor)} · tocou em pagar em ${E.fmtHora(g.criado_em)}${c.telefone ? ' · ' + E.esc(c.telefone) : ''}</small></span>
@@ -676,6 +680,7 @@ main{max-width:1240px}
     if (a === 'linkSenha') { b.disabled = true; try { await F.linkSenha(emails[c.id]); toast(`Link enviado para ${emails[c.id]}`); } catch (e) { toast('O e-mail não saiu. Use a senha provisória.'); } b.disabled = false; return; }
     if (a === 'senhaSim') { b.disabled = true; try { ficha.senha = await K.senha(c); ficha.confirma = null; renderFicha(); } catch (e) { b.disabled = false; toast('Erro: ' + e.message); } return; }
     if (a === 'copiarSenha') return navigator.clipboard.writeText(ficha.senha).then(() => toast('Senha copiada'), () => toast('Não copiou. Anote a senha.'));
+    if (a === 'visPago' || a === 'visNao') { const sim = a === 'visPago'; return mexer(b, () => F.conferirPago(b.dataset.u.split(',').map(Number), sim), () => sim ? 'Pagamento conferido' : 'O cliente vai ver que falta pagar'); }
     if (a === 'pago' || a === 'naoPago') {
       const g = pagos.find(x => String(x.id) === b.dataset.g), sim = a === 'pago', dia = $('pg-' + g.id).value;
       if (sim && (!dia || dia > E.hojeISO())) return toast('Confira a data do pagamento');
