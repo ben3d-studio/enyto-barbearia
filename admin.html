@@ -344,13 +344,15 @@ main{max-width:1240px}
   const cartao = c => { const st = fid.cfg && L.estado(fid.carimbos, fid.cfg, c.id); return L.mostra(fid.cfg, c, st) ? st : null; };
   const premioHoje = c => { const st = cartao(c); return !!st && st.pronto && st.hojeVale; };
 
-  const dono = p => clientes.find(c => c.id === p.cliente_id) || { id: p.cliente_id, nome: p.nome || 'Cliente', telefone: '', semCadastro: !p.cliente_id };
+  const dono = p => clientes.find(c => c.id === p.cliente_id) || { id: p.cliente_id, nome: p.nome || 'Cliente', telefone: '', semCadastro: !p.cliente_id, com: p.acompanha ? (clientes.find(c => c.id === p.acompanha) || { nome: 'cliente' }).nome.split(' ')[0] : '' };
+  /* quem o cliente p já levou nesta noite */
+  const levou = p => lista.some(x => x.acompanha === p.cliente_id && ['confirmado', 'atendido'].includes(x.status));
   const susp = c => F.situacao(c) === 'suspensa';
   /* o regulamento permite 1 uso do plano por dia */
   const usouHoje = c => usos.some(u => u.cliente_id === c.id && u.tipo === 'plano' && F.iso(new Date(new Date(u.data) - 4 * 36e5)) === F.dia());
   const acordo = c => (combinados || []).find(x => x.cliente_id === c.id);
   const comSenha = p => config && config.mostrar_senha && p.senha ? `Senha ${F.senha(p.senha)} · ` : '';
-  const detalhe = (c, p) => { const { P, usados } = info(c); return `${comSenha(p)}${p.descricao || F.SERV[p.servico] || 'Serviço a combinar'}${p.pessoas > 1 ? ` · ${F.pessoas(p.pessoas)}` : ''}${p.valor != null ? ` · ${F.reais(p.valor)}` : ''} · ${P ? `Enyto Club ${susp(c) ? 'em atraso' : `${usados}/${P.limite}`}` : c.semCadastro ? 'sem cadastro' : 'avulso'}${p.cliente_id && !(p.dia > F.dia()) ? pagoHoje(p) : ''}`; };
+  const detalhe = (c, p) => { const { P, usados } = info(c); return `${comSenha(p)}${p.descricao || F.SERV[p.servico] || 'Serviço a combinar'}${p.pessoas > 1 ? ` · ${F.pessoas(p.pessoas)}` : ''}${p.valor != null ? ` · ${F.reais(p.valor)}` : ''} · ${P ? `Enyto Club ${susp(c) ? 'em atraso' : `${usados}/${P.limite}`}` : c.com ? `com ${c.com}, avulso` : c.semCadastro ? 'sem cadastro' : 'avulso'}${p.cliente_id && !(p.dia > F.dia()) ? pagoHoje(p) : ''}`; };
   /* linha que abre as opções, uma por vez: na fila de hoje e na lista de clientes */
   const SETA = '<svg class="seta" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
   let naFilaAberto = null, expandido = null;
@@ -378,11 +380,15 @@ main{max-width:1240px}
     if (l.length) h += `<ol>${l.map((p, i) => {
       const c = dono(p), prev = F.previsao(F.minutos(config, cad && { servico: cad.servico, minutos: cad.minutos, desde: cad.chamado_em }, l.slice(0, i).filter(x => F.vale(x, config))), !!cad, config);
       const abre = naFilaAberto === p.id, id = E.esc(p.id), nome = E.esc(c.nome);
-      return `<li><button class="linha" type="button" data-a="abreFila" data-p="${id}" aria-expanded="${abre}"><span class="n">${F.vale(p, config) ? `${l.slice(0, i).filter(x => F.vale(x, config)).length + 1}º` : '–'}</span><span class="q">${nome}${F.club(c) ? F.COROA : ''}<small>${comSenha(p)}${E.esc(F.oQue(p))}${p.pessoas > 1 ? ` · ${F.pessoas(p.pessoas)}` : ''} · ${prev.t.split(' ')[0]} ${prev.v}${espera(p) ? ' · <b style="color:var(--am)">sem confirmar</b>' : ''}</small></span>${SETA}</button>${abre ? `<div class="mais"><div class="ren">${E.esc(detalhe(c, p))} · ${prev.t} ${prev.v}${c.telefone ? ' · ' + E.esc(c.telefone) : ''}</div>
-        <div class="acts">${cad || p === pronto ? '' : `<button class="btn sm" data-a="chamarEste" data-p="${id}">Chamar agora</button>`}${espera(p) ? `<button class="btn sm" data-a="vem" data-p="${id}">Ele vem</button>${lembrar(c)}` : ''}${F.club(c) && F.podePreferir(l, p) ? `<button class="btn sm" data-a="preferir" data-p="${id}">👑 Dar preferência</button>` : ''}${i ? `<button class="btn ghost sm" data-a="subir" data-p="${id}">Subir</button>` : ''}${i < l.length - 1 ? `<button class="btn ghost sm" data-a="descer" data-p="${id}">Descer</button>` : ''}<button class="btn ghost sm" data-a="tirar" data-p="${id}">Tirar da fila</button></div></div>` : ''}</li>`;
+      return `<li><button class="linha" type="button" data-a="abreFila" data-p="${id}" aria-expanded="${abre}"><span class="n">${F.vale(p, config) ? `${l.slice(0, i).filter(x => F.vale(x, config)).length + 1}º` : '–'}</span><span class="q">${nome}${F.club(c) ? F.COROA : ''}<small>${comSenha(p)}${E.esc(F.oQue(p))}${p.pessoas > 1 ? ` · ${F.pessoas(p.pessoas)}` : ''}${c.com ? ` · com ${E.esc(c.com)}` : ''} · ${prev.t.split(' ')[0]} ${prev.v}${espera(p) ? ' · <b style="color:var(--am)">sem confirmar</b>' : ''}</small></span>${SETA}</button>${abre ? `<div class="mais"><div class="ren">${E.esc(detalhe(c, p))} · ${prev.t} ${prev.v}${c.telefone ? ' · ' + E.esc(c.telefone) : ''}</div>
+        <div class="acts">${cad || p === pronto ? '' : `<button class="btn sm" data-a="chamarEste" data-p="${id}">Chamar agora</button>`}${espera(p) ? `<button class="btn sm" data-a="vem" data-p="${id}">Ele vem</button>${lembrar(c)}` : ''}${F.club(c) && F.podePreferir(l, p) ? `<button class="btn sm" data-a="preferir" data-p="${id}">👑 Dar preferência</button>` : ''}${i ? `<button class="btn ghost sm" data-a="subir" data-p="${id}">Subir</button>` : ''}${l.slice(i + 1).some(x => F.grupo(x) !== F.grupo(p)) ? `<button class="btn ghost sm" data-a="descer" data-p="${id}">Descer</button>` : ''}<button class="btn ghost sm" data-a="tirar" data-p="${id}">Tirar da fila</button>${p.cliente_id && p.acompanha !== undefined && !(p.pessoas > 1) && !levou(p) ? `<button class="btn ghost sm" data-a="mais1" data-p="${id}">+1 pessoa</button>` : ''}</div>${aberto && aberto.tipo === 'mais1' && aberto.id === p.id ? `<form class="ed" data-mais1="${id}"><label>Nome de quem vai junto<input name="nome" id="m1Nome" maxlength="40" required minlength="2" autocomplete="off"></label><label>Serviço<select name="servico" id="m1Serv">${Object.keys(F.SERV).map(k => `<option value="${k}">${F.SERV[k]} · ${F.PRECO[k]}</option>`).join('')}</select></label><span class="mute full">Fica logo depois de ${nome.split(' ')[0]} e paga à parte, como avulso. Para um preço só pelos dois, use Preço combinado na lista de clientes.</span><div class="acts full"><button class="btn sm" type="submit">Incluir</button><button class="btn ghost sm" type="button" data-a="fechar">Cancelar</button></div></form>` : ''}</div>` : ''}</li>`;
     }).join('')}</ol>`;
     if (fora.length) h += `<div class="fora"><span class="mute">Saíram da fila:</span>${fora.map(p => `<button class="btn ghost sm" data-a="voltar" data-p="${E.esc(p.id)}">Pôr ${E.esc(dono(p).nome.split(' ')[0])} de volta</button>`).join('')}</div>`;
-    if ($('noite').dataset.h !== h) { $('noite').innerHTML = h; $('noite').dataset.h = h; }
+    if ($('noite').dataset.h !== h) {
+      const n = $('m1Nome'), era = n && [n.value, $('m1Serv').value, document.activeElement === n];   // a fila andou enquanto ele digitava
+      $('noite').innerHTML = h; $('noite').dataset.h = h;
+      if (era && $('m1Nome')) { $('m1Nome').value = era[0]; $('m1Serv').value = era[1]; if (era[2]) $('m1Nome').focus({ preventScroll: true }); }
+    }
   }
   /* abre o WhatsApp do cliente com o lembrete pronto */
   const lembrar = c => F.telOk(c.telefone) ? `<a class="btn ghost sm" target="_blank" rel="noopener" href="https://wa.me/55${F.telNum(c.telefone)}?text=${encodeURIComponent(`Oi, ${c.nome.split(' ')[0]}! Você está na lista da Enyto Barbearia hoje. Confirma que vem até as ${F.prazo(config)}? ${new URL('cliente.html', location.href).href}`)}">Lembrar</a>` : '';
@@ -509,7 +515,7 @@ main{max-width:1240px}
     const ativos = clientes.filter(c => c.ativo && c.plano);
     const receita = ativos.reduce((s, c) => s + (c.plano === 'combo' ? 150 : 120), 0);
     const hojeISO = E.hojeISO();
-    const hoje = usos.filter(u => { const d = new Date(u.data); return E.fmtData(d) === E.fmtData(new Date()); }).length + lista.filter(p => p.status === 'atendido' && !p.cliente_id).length;
+    const hoje = usos.filter(u => { const d = new Date(u.data); return E.fmtData(d) === E.fmtData(new Date()); }).length + lista.filter(p => p.status === 'atendido' && !p.cliente_id && !p.acompanha).length;
     $('kpis').innerHTML = [
       [ativos.length, 'assinantes ativos'],
       ['R$ ' + receita.toLocaleString('pt-BR'), 'em assinaturas por mês'],
@@ -689,13 +695,14 @@ main{max-width:1240px}
       if (foi) { aberto = { id: c.id, tipo: 'marcado', dia }; render(); }
       return;
     }
+    if (a === 'mais1') { aberto = { id: p.id, tipo: 'mais1' }; renderNoite(); return $('m1Nome').focus({ preventScroll: true }); }
     if (a === 'naFila') return mexer(b, () => F.colocar({ cliente_id: c.id }, b.dataset.s), () => `${c.nome.split(' ')[0]} entrou na fila`);
     if (['finalizar', 'fim', 'faltou', 'devolver', 'chamarEste', 'preferir', 'subir', 'descer', 'tirar', 'voltar'].includes(a)) {
       if (!p) return;
       const quem = dono(p), nome = quem.nome.split(' ')[0];
       if (a === 'preferir') return mexer(b, () => F.preferir(p), () => `${nome} passou na frente`);
       if (a === 'subir') return mexer(b, () => F.subir(p), () => `${nome} subiu na fila`);
-      if (a === 'descer') { const l = F.esperando(lista), abaixo = l[l.indexOf(p) + 1]; return abaixo && mexer(b, () => F.subir(abaixo), () => `${nome} desceu na fila`); }
+      if (a === 'descer') { const l = F.esperando(lista), abaixo = l.slice(l.indexOf(p) + 1).find(x => F.grupo(x) !== F.grupo(p)); return abaixo && mexer(b, () => F.subir(abaixo), () => `${nome} desceu na fila`); }
       if (a === 'tirar') return mexer(b, () => F.mudar(p, { status: 'recusado' }), () => `${nome} saiu da fila`);
       if (a === 'voltar') return mexer(b, () => F.mudar(p, { status: 'confirmado', chamado_em: null, aceito: true }), () => `${nome} voltou para a fila`);
       if (a === 'faltou') return mexer(b, () => F.concluir(p, 'faltou'), () => `${nome} saiu da fila. Cadeira livre`);
@@ -731,6 +738,10 @@ main{max-width:1240px}
   const enviar = async e => {
     e.preventDefault();
     const f = e.target;
+    if (f.dataset.mais1) {
+      const p = lista.find(x => String(x.id) === f.dataset.mais1), nome = f.nome.value.trim(); if (!p || nome.length < 2) return f.nome.focus();
+      return mexer(f.querySelector('[type=submit]'), () => F.incluir(F.dia(), nome, f.servico.value, p.cliente_id), () => `${nome.split(' ')[0]} entrou na fila`);
+    }
     if (f.dataset.dados) {
       const nome = f.nome.value.trim(); if (!nome) return f.nome.focus();
       /* número antigo que não foi mexido continua como está */
@@ -747,7 +758,7 @@ main{max-width:1240px}
     aberto = null; await carregar();
     toast(plano ? (dados.ativo ? `${c.nome.split(' ')[0]} agora é assinante` : 'Assinatura pausada') : 'Plano removido');
   };
-  $('lista').addEventListener('submit', enviar); $('ficha').addEventListener('submit', enviar);
+  $('lista').addEventListener('submit', enviar); $('ficha').addEventListener('submit', enviar); $('noite').addEventListener('submit', enviar);
 
   /* mudou a adesão: sugere o vencimento que combina com ela */
   $('lista').addEventListener('change', e => { const f = e.target.form; if (e.target.name === 'inicio' && f.pago_ate && e.target.value) f.pago_ate.value = F.proximo(e.target.value, F.dia()); });

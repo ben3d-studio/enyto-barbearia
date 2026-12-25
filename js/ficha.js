@@ -37,7 +37,7 @@
     const soma = (l, f) => l.reduce((s, x) => s + f(x), 0), g = x => Number(x.valor);
     const media = noites.length > 1 ? Math.round(dias(noites[noites.length - 1], noites[0]) / (noites.length - 1)) : null;
     const atras = noites.length ? dias(noites[0], F.dia()) : null;
-    const mov = [...usos.map(u => ({ dia: noite(u.data), t: u.servico.replace(/ \(R\$ [\d.,]+\)$/, ''), s: { plano: 'Uso do plano', premio: 'Prêmio do cartão' }[u.tipo] || 'Avulso', v: u.tipo === 'avulso' ? F.reais(K.valor(u)) : u.tipo === 'premio' ? 'grátis' : 'no plano' })),
+    const mov = [...usos.map(u => ({ dia: noite(u.data), t: u.servico.replace(/ \(R\$ [\d.,]+\)$/, '') + (u.pessoa ? ` de ${u.pessoa}` : ''), s: { plano: 'Uso do plano', premio: 'Prêmio do cartão' }[u.tipo] || 'Avulso', v: u.tipo === 'avulso' ? F.reais(K.valor(u)) : u.tipo === 'premio' ? 'grátis' : 'no plano' })),
       ...mens.map(x => ({ dia: dia(x), t: `Mensalidade ${F.PAGAR[x.tipo].nome}`, s: 'Pagamento', v: F.reais(x.valor), pg: true })),
       ...adiant.map(x => ({ dia: dia(x), t: F.PAGAR[x.tipo].nome, s: 'Pagou pelo site, sem visita registrada', v: F.reais(x.valor), pg: true }))]
       .sort((a, b) => b.dia.localeCompare(a.dia));

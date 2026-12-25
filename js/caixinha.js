@@ -13,7 +13,7 @@
   X.valor = t => { const s = String(t).replace(/[R$\s]/g, ''); if (!/^\d+([.,]\d{1,2})?$/.test(s)) return null; const v = +s.replace(',', '.'); return v >= MIN && v <= MAX ? v : null; };
 
   /* o que este atendimento rendeu: prêmio usado, uso do plano ou carimbo no cartão */
-  X.ganhou = (cli, usos, fid, u) => {
+  X.ganhou = (cli, usos, fid, u, noite) => {
     if (u.tipo === 'premio') return `Você usou seu prêmio: <strong>${E.esc(u.servico.toLowerCase())}</strong>. Você merece!`;
     if (u.tipo !== 'avulso') {
       const p = cli.inicio && E.PLANOS[cli.plano]; if (!p) return '';
@@ -21,7 +21,7 @@
       return n ? `Este foi o <strong>${n}º de ${p.limite}</strong> atendimentos do seu plano neste ciclo. ${r > 0 ? `Você ainda tem ${r}.` : 'Você aproveitou todos!'}` : '';
     }
     if (!fid.cfg || !fid.cfg.ligado) return '';
-    const mais = fid.carimbos.filter(c => c.uso_id === u.id).length; if (!mais) return '';
+    const mais = fid.carimbos.filter(c => (noite || [u]).some(x => x.id === c.uso_id)).length; if (!mais) return '';
     const st = L.estado(fid.carimbos, fid.cfg, cli.id);
     return `<strong>Parabéns! Você ganhou mais ${mais === 1 ? '1 carimbo' : `${mais} carimbos`}.</strong> ${st.pronto ? `Seu prêmio está liberado: ${E.esc(fid.cfg.premio)}! 🎉` : `${fid.cfg.meta - st.n === 1 ? 'Falta só 1' : `Faltam ${fid.cfg.meta - st.n}`} para ganhar: ${E.esc(fid.cfg.premio)}.`}`;
   };
@@ -39,7 +39,8 @@
   X.mostrar = (antesDe, cli, usos, fid) => {
     const u = usos.find(x => { const d = Date.now() - new Date(x.data); return d >= 0 && d < DIAS * 864e5; });   // usos vem do mais novo para o mais antigo
     if (!u || ler(VISTO) === String(u.id)) return tirar();
-    const txt = X.ganhou(cli, usos, fid, u);
+    const noite = usos.filter(x => Math.abs(new Date(x.data) - new Date(u.data)) < 12 * 36e5);   // a dele e a de quem ele levou
+    const txt = X.ganhou(cli, usos, fid, noite.find(x => !x.pessoa) || u, noite);
     if (box && box.dataset.uso === String(u.id)) { box.querySelector('.cxg').innerHTML = txt; return; }   // não apaga o Pix que está aberto
     tirar();
     const cx = X.ativa();

@@ -408,8 +408,8 @@
     d.gestao_tirar = ({ p_que, p_id }) => { achar(p_que === 'produto' ? d.produtos : d.procs, p_id).ativo = false; };
     d.financas = ({ p_mes, p_fim }) => {
       const K = E.ficha, B = E.demoDB, t = [], nome = id => (B.clientes.find(c => c.id === id) || { nome: 'Cliente' }).nome, põe = (dia, tipo, categoria, descricao, valor, origem, ref) => { if (valor > 0) t.push({ dia, tipo, categoria, descricao, valor, origem, ref }); };
-      B.usos.filter(u => u.tipo === 'avulso').forEach(u => põe(noite(u.data), 'entrada', 'Serviços avulsos', `${nome(u.cliente_id)}: ${u.servico.replace(/ \(R\$ [\d.,]+\)$/, '')}`, K.valor(u), 'visita', u.id));
-      B.presencas.filter(p => !p.cliente_id && p.status === 'atendido').forEach(p => põe(F.dia(), 'entrada', 'Serviços avulsos', `${p.nome}: ${F.oQue(p)}`, p.valor ?? F.VALOR[p.servico], 'fila', p.id));
+      B.usos.filter(u => u.tipo === 'avulso').forEach(u => põe(noite(u.data), 'entrada', 'Serviços avulsos', `${nome(u.cliente_id)}${u.pessoa ? ` (${u.pessoa})` : ''}: ${u.servico.replace(/ \(R\$ [\d.,]+\)$/, '')}`, K.valor(u), 'visita', u.id));
+      B.presencas.filter(p => !p.cliente_id && !p.acompanha && p.status === 'atendido').forEach(p => põe(F.dia(), 'entrada', 'Serviços avulsos', `${p.nome}: ${F.oQue(p)}`, p.valor ?? F.VALOR[p.servico], 'fila', p.id));
       B.clientes.forEach(c => { const g = B.pagamentos.filter(x => x.cliente_id === c.id && x.status === 'pago'), av = g.filter(x => !F.PAGAR[x.tipo].plano).sort((a, b) => b.pago_em.localeCompare(a.pago_em));
         g.filter(x => F.PAGAR[x.tipo].plano).forEach(x => põe(x.pago_em, 'entrada', 'Mensalidades', `${c.nome}: mensalidade`, x.valor, 'pagamento', x.id));
         av.slice(0, Math.max(0, av.length - B.usos.filter(u => u.cliente_id === c.id && u.tipo === 'avulso').length)).forEach(x => põe(x.pago_em, 'entrada', 'Serviços avulsos', `${c.nome}: pagou adiantado pelo site`, x.valor, 'pagamento', x.id)); });
