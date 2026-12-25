@@ -8,13 +8,14 @@
 
   /* tudo do cliente, sem limite de data (a lista do painel só traz 70 dias) */
   K.carregar = async id => {
-    if (E.demo) return { usos: D.usos.filter(u => u.cliente_id === id), pagos: D.pagamentos.filter(g => g.cliente_id === id), faltas: 0 };
-    const [u, g, f] = await Promise.all([
+    if (E.demo) return { usos: D.usos.filter(u => u.cliente_id === id), pagos: D.pagamentos.filter(g => g.cliente_id === id), faltas: 0, compras: E.gestao.comprasDemo(id) };
+    const [u, g, f, m] = await Promise.all([
       E.sb.from('usos').select('*').eq('cliente_id', id).order('data', { ascending: false }),
       E.sb.from('pagamentos').select('*').eq('cliente_id', id),
-      E.sb.from('presencas').select('id', { count: 'exact', head: true }).eq('cliente_id', id).eq('status', 'faltou')
+      E.sb.from('presencas').select('id', { count: 'exact', head: true }).eq('cliente_id', id).eq('status', 'faltou'),
+      E.sb.from('estoque_mov').select('tipo, valor, dia, quantidade, produto:produtos(nome), procedimento:procedimentos(nome)').eq('cliente_id', id).is('pai', null)
     ]);
-    return { usos: ok(u), pagos: ok(g), faltas: f.error ? 0 : f.count || 0 };
+    return { usos: ok(u), pagos: ok(g), faltas: f.error ? 0 : f.count || 0, compras: m.error ? [] : m.data };   // sem o gestao.sql: sem compras
   };
 
   /* a mesma conta de valor_do_uso() no banco, para registro sem o valor guardado */
@@ -29,7 +30,8 @@
      Só entra à parte o pagamento que passar do número de visitas avulsas (pagou e ainda não veio). */
   K.resumo = (c, d) => {
     const usos = [...d.usos].sort((a, b) => new Date(b.data) - new Date(a.data));
-    const noites = [...new Set(usos.map(u => noite(u.data)))];
+    const compras = d.compras || [], procs = compras.filter(x => x.tipo === 'procedimento');
+    const noites = [...new Set([...usos.map(u => noite(u.data)), ...procs.map(x => x.dia)])].sort().reverse();   // igual a ranking_clientes() no banco
     const avulsos = usos.filter(u => u.tipo === 'avulso'), pagos = d.pagos.filter(g => g.status === 'pago');
     const dia = g => g.pago_em || noite(g.criado_em);
     const mens = pagos.filter(g => F.PAGAR[g.tipo].plano).sort((a, b) => dia(b).localeCompare(dia(a)));
@@ -39,14 +41,15 @@
     const atras = noites.length ? dias(noites[0], F.dia()) : null;
     const mov = [...usos.map(u => ({ dia: noite(u.data), t: u.servico.replace(/ \(R\$ [\d.,]+\)$/, '') + (u.pessoa ? ` de ${u.pessoa}` : ''), s: { plano: 'Uso do plano', premio: 'Prêmio do cartão' }[u.tipo] || 'Avulso', v: u.tipo === 'avulso' ? F.reais(K.valor(u)) : u.tipo === 'premio' ? 'grátis' : 'no plano' })),
       ...mens.map(x => ({ dia: dia(x), t: `Mensalidade ${F.PAGAR[x.tipo].nome}`, s: 'Pagamento', v: F.reais(x.valor), pg: true })),
-      ...adiant.map(x => ({ dia: dia(x), t: F.PAGAR[x.tipo].nome, s: 'Pagou pelo site, sem visita registrada', v: F.reais(x.valor), pg: true }))]
+      ...adiant.map(x => ({ dia: dia(x), t: F.PAGAR[x.tipo].nome, s: 'Pagou pelo site, sem visita registrada', v: F.reais(x.valor), pg: true })),
+      ...compras.map(x => ({ dia: x.dia, t: (x.produto || x.procedimento || {}).nome || 'Produto', s: x.tipo === 'procedimento' ? 'Procedimento' : 'Compra de produto', v: F.reais(x.valor), pg: true }))]
       .sort((a, b) => b.dia.localeCompare(a.dia));
     const inicio = [c.criado_em && noite(c.criado_em), ...mov.map(m => m.dia)].filter(Boolean).sort()[0] || null;
     const [y, m] = F.dia().split('-').map(Number);
     const meses = Array.from({ length: 6 }, (_, i) => F.iso(new Date(y, m - 6 + i, 1)).slice(0, 7)).map(k => ({ k, n: noites.filter(x => x.startsWith(k)).length }));
     return { visitas: noites.length, media, atras, ultima: noites[0] || null, mov, inicio, meses, avulsos: avulsos.length, vAvulso: soma(avulsos, K.valor), mens: mens.length, vMens: soma(mens, g),
-      adiant: adiant.length, vAdiant: soma(adiant, g), premios: usos.filter(u => u.tipo === 'premio').length, faltas: d.faltas, abertos: d.pagos.filter(x => x.status === 'aberto').length,
-      total: soma(avulsos, K.valor) + soma(mens, g) + soma(adiant, g), temHistorico: usos.length > 0 || pagos.length > 0 };
+      adiant: adiant.length, vAdiant: soma(adiant, g), compras: compras.length, vCompras: soma(compras, g), premios: usos.filter(u => u.tipo === 'premio').length, faltas: d.faltas, abertos: d.pagos.filter(x => x.status === 'aberto').length,
+      total: soma(avulsos, K.valor) + soma(mens, g) + soma(adiant, g) + soma(compras, g), temHistorico: usos.length > 0 || pagos.length > 0 || compras.length > 0 };
   };
 
   const MES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
@@ -63,7 +66,7 @@
       <div class="kpis">${kpi(F.reais(r.total), 'deixou na barbearia')}${kpi(r.visitas, r.visitas === 1 ? 'visita' : 'visitas')}${kpi(r.media ? conta(r.media, 'dia', 'dias') : '–', r.media ? 'entre uma visita e outra' : 'intervalo: precisa de 2 visitas')}${kpi(r.ultima ? E.fmtData(r.ultima).slice(0, 5) : '–', r.ultima ? `última visita, ${r.atras > 0 ? `há ${conta(r.atras, 'dia', 'dias')}` : 'hoje'}` : 'ainda não veio')}</div>
       <p class="mute fnota">${r.inicio ? `Registros desde ${E.fmtData(r.inicio)}. O que veio antes não aparece aqui.` : 'Ainda não há registro deste cliente.'}</p>`;
     if (r.media && r.visitas > 2 && r.atras > r.media * 1.5) h += `<p class="aviso2">${E.esc(c.nome.split(' ')[0])} costuma vir a cada ${conta(r.media, 'dia', 'dias')} e já faz ${r.atras} que não aparece. Vale mandar uma mensagem.</p>`;
-    h += `<div class="fcol"><section class="fbox"><h2>Quanto deixou</h2><ul class="fval">${parte(r.avulsos, r.vAvulso, conta(r.avulsos, 'atendimento avulso', 'atendimentos avulsos'))}${parte(r.mens, r.vMens, conta(r.mens, 'mensalidade recebida', 'mensalidades recebidas'))}${parte(r.adiant, r.vAdiant, `${conta(r.adiant, 'pagamento', 'pagamentos')} pelo site sem visita registrada`)}<li class="t"><span>Total</span><b>${F.reais(r.total)}</b></li></ul>
+    h += `<div class="fcol"><section class="fbox"><h2>Quanto deixou</h2><ul class="fval">${parte(r.avulsos, r.vAvulso, conta(r.avulsos, 'atendimento avulso', 'atendimentos avulsos'))}${parte(r.mens, r.vMens, conta(r.mens, 'mensalidade recebida', 'mensalidades recebidas'))}${parte(r.adiant, r.vAdiant, `${conta(r.adiant, 'pagamento', 'pagamentos')} pelo site sem visita registrada`)}${parte(r.compras, r.vCompras, 'produtos e procedimentos')}<li class="t"><span>Total</span><b>${F.reais(r.total)}</b></li></ul>
         <small class="mute">Uso do plano não soma de novo, e o prêmio do cartão é grátis.${c.plano ? ' A mensalidade só entra depois que você toca em <b>Recebi</b>.' : ''}</small></section>
       <section class="fbox"><h2>Frequência</h2><ul class="fmes">${r.meses.map(m => `<li class="${m.n ? 'on' : ''}"><b>${m.n}</b><span>${MES[+m.k.slice(5) - 1]}</span></li>`).join('')}</ul><small class="mute">Visitas por mês, nos últimos 6 meses.${r.faltas ? ` Marcou e não apareceu: ${conta(r.faltas, 'vez', 'vezes')}.` : ''}</small></section>
       ${cfg ? `<section class="fbox"><h2>Cartão fidelidade</h2><p class="fcar"><b>${st.total}</b> ${st.total === 1 ? 'carimbo válido' : 'carimbos válidos'}</p><small class="mute">${!cfg.ligado ? 'O cartão está desligado.' : st.pronto ? `<b>Prêmio liberado:</b> ${E.esc(cfg.premio)}, ${st.usar ? `até ${E.fmtData(st.usar)}, vence ${L.emDias(st.resta)}` : `até ${E.fmtData(st.ate)}, sem dia de uso até lá`}.` : F.club(c) ? 'Assinante não junta carimbo.' : `Faltam ${cfg.meta - st.n} para ganhar: ${E.esc(cfg.premio)}.${st.ate ? ` O carimbo mais antigo vence ${L.emDias(st.resta)}.` : ""}`}${r.premios ? ` Já usou ${conta(r.premios, 'prêmio', 'prêmios')}.` : ''}</small></section>` : ''}</div>
@@ -109,7 +112,7 @@
   if (E.demo) {
     const ha = n => new Date(Date.now() - n * 864e5).toISOString();
     D.clientes.push({ id: 'd5', nome: 'Asdf Teste', telefone: '(81) 99999-9999', plano: null, inicio: null, ativo: false, email: 'asdf@exemplo.com', nascimento: null, pago_ate: null });
-    D.clientes.forEach((c, i) => { c.desativado_em = null; c.trocar_senha = false; c.criado_em = ha([80, 100, 3, 110, 1][i]); });
+    D.clientes.forEach((c, i) => { c.desativado_em = null; c.trocar_senha = false; c.criado_em = c.criado_em || ha([80, 100, 3, 110][i] ?? 1); });
     [['d4', 'avulso', 'Corte', 38], ['d4', 'avulso', 'Corte dos gêmeos (R$ 60)', 61], ['d4', 'avulso', 'Corte + barba', 84], ['d4', 'avulso', 'Corte', 107],
       ['d2', 'plano', 'Corte', 27], ['d2', 'plano', 'Corte', 34], ['d2', 'plano', 'Corte', 41], ['d2', 'plano', 'Corte', 48], ['d2', 'avulso', 'Corte', 62], ['d2', 'avulso', 'Corte', 97],
       ['d1', 'avulso', 'Corte + barba', 44], ['d1', 'avulso', 'Corte + barba', 78]].forEach(([cliente_id, tipo, servico, n]) => D.usos.push({ id: 900 + n, cliente_id, tipo, servico, data: ha(n) }));
