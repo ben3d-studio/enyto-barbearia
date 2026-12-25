@@ -12,7 +12,7 @@
 | `supabase/fila.sql` | Acrescenta a fila online ao banco (rodar depois do `banco.sql`) |
 | `supabase/clientes.sql` | Preço combinado, data de nascimento e pagamentos (rodar depois do `fila.sql`) |
 | `supabase/gestao.sql` | Estoque, procedimentos químicos, finanças e fotos dos produtos, só para o barbeiro (rodar depois do `ficha.sql`) |
-| `supabase/ranking.sql` | Clientes do ano: quem mais gastou e mais veio (rodar depois do `gestao.sql`) |
+| `supabase/ranking.sql` | Clientes do ano (quem mais gastou e mais veio) e clientes sumidos, com quem já foi chamado (rodar depois do `gestao.sql`) |
 | `js/gestao.js` e `css/gestao.css` | As abas **Estoque** e **Finanças** do painel |
 | `supabase/fidelidade.sql` | Acrescenta o cartão fidelidade ao banco (rodar por último, depois do `clientes.sql`) |
 | `supabase/fidelidade-carimbos.sql` | Cartão fidelidade por carimbos: paga 5, ganha 1 corte (rodar por último de todos) |

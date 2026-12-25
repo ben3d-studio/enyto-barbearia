@@ -112,7 +112,7 @@
   if (E.demo) {
     const ha = n => new Date(Date.now() - n * 864e5).toISOString();
     D.clientes.push({ id: 'd5', nome: 'Asdf Teste', telefone: '(81) 99999-9999', plano: null, inicio: null, ativo: false, email: 'asdf@exemplo.com', nascimento: null, pago_ate: null });
-    D.clientes.forEach((c, i) => { c.desativado_em = null; c.trocar_senha = false; c.criado_em = ha([80, 100, 3, 110, 1][i]); });
+    D.clientes.forEach((c, i) => { c.desativado_em = null; c.trocar_senha = false; c.criado_em = c.criado_em || ha([80, 100, 3, 110][i] ?? 1); });
     [['d4', 'avulso', 'Corte', 38], ['d4', 'avulso', 'Corte dos gêmeos (R$ 60)', 61], ['d4', 'avulso', 'Corte + barba', 84], ['d4', 'avulso', 'Corte', 107],
       ['d2', 'plano', 'Corte', 27], ['d2', 'plano', 'Corte', 34], ['d2', 'plano', 'Corte', 41], ['d2', 'plano', 'Corte', 48], ['d2', 'avulso', 'Corte', 62], ['d2', 'avulso', 'Corte', 97],
       ['d1', 'avulso', 'Corte + barba', 44], ['d1', 'avulso', 'Corte + barba', 78]].forEach(([cliente_id, tipo, servico, n]) => D.usos.push({ id: 900 + n, cliente_id, tipo, servico, data: ha(n) }));

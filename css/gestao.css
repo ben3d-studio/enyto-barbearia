@@ -76,6 +76,11 @@ i.ent{background:var(--ent)}i.sai{background:var(--sai)}
 .grank .n{flex:none;width:38px;font:900 18px Montserrat,sans-serif;color:var(--g)}
 .grank .q{flex:1;font-weight:600;overflow-wrap:anywhere}.grank small{display:block;font-weight:400;font-size:14px;color:var(--mute)}
 .grank b{white-space:nowrap}
-@media(max-width:620px){#gestao .kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}#gestao .kpis div{padding:14px}#gestao .kpis b{font-size:23px}
+.gsum li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;padding:12px 4px;border-top:1px solid var(--line)}.gsum li:first-child{border:0}
+#gestao .gsum{list-style:none;margin:0;padding:0}
+.gsum .q{flex:1 1 240px;font-weight:600;text-decoration:none;overflow-wrap:anywhere}.gsum .q:hover{color:var(--g)}
+.gsum small{display:block;font-weight:400;font-size:14px;color:var(--mute)}.gsum small b{color:var(--ink)}
+.gsum .btn{min-height:44px}#gestao .gfil{margin:12px 0}
+@media(max-width:620px){#gestao .gfil{grid-template-columns:minmax(0,1fr)}#gsumidos .tabs button{font-size:13px;padding:0 4px}#gestao .kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}#gestao .kpis div{padding:14px}#gestao .kpis b{font-size:23px}
   .gitem{grid-template-columns:1fr auto}.gitem label:first-child{grid-column:1/-1}.gform .ed,.mais .ed{grid-template-columns:minmax(0,1fr)}#gestao .gsem{grid-template-columns:1fr 1fr}
   #gestao .fhis li{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:4px 10px}#gestao .fhis time{min-width:0}#gestao .fhis b{justify-self:end}#gestao .fhis .btn{grid-column:3;justify-self:end}#abasPainel a{font-size:14px}}

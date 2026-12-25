@@ -1,5 +1,5 @@
--- ===== Quem mais gastou e mais veio no ano (só o barbeiro vê) =====
--- Rode no Supabase > SQL Editor DEPOIS do gestao.sql. Só acrescenta uma consulta: não muda nenhum dado e pode rodar mais de uma vez.
+-- ===== Clientes do ano e clientes sumidos (só o barbeiro vê) =====
+-- Rode no Supabase > SQL Editor DEPOIS do gestao.sql. Não muda nenhum dado que já existe e pode rodar mais de uma vez.
 
 do $$ begin
   if to_regprocedure('public.financas_mov()') is null then
@@ -46,5 +46,54 @@ begin
 end $$;
 revoke execute on function public.ranking_clientes(int) from public, anon;
 grant execute on function public.ranking_clientes(int) to authenticated;
+
+-- ----- quem sumiu e quem já foi chamado de volta -----
+-- Uma linha por cliente e por dia em que o barbeiro chamou. Ninguém lê a tabela direto: só pelas funções abaixo.
+create table if not exists public.chamados (
+  cliente_id uuid not null references public.clientes on delete cascade,
+  dia date not null default public.dia_da_fila(),
+  primary key (cliente_id, dia)
+);
+alter table public.chamados enable row level security;
+revoke all on public.chamados from anon, authenticated;
+
+-- Todo cadastro que não está desativado, com a última noite em que veio. A tela decide quem está sumido.
+create or replace function public.clientes_sumidos() returns json
+language plpgsql security definer set search_path = public stable as $$
+declare r json;
+begin
+  if not eh_admin() then raise exception 'Só o barbeiro pode ver esta lista'; end if;
+  with noites as (
+    select cliente_id, ((data at time zone 'America/Recife') - interval '4 hours')::date as dia from usos
+    union
+    select cliente_id, dia from estoque_mov where tipo = 'procedimento' and cliente_id is not null
+  ), vindas as (
+    select cliente_id, count(*) as visitas, max(dia) as ultima from noites group by cliente_id
+  ), chamadas as (
+    select cliente_id, count(*) as vezes, max(dia) as ultima from chamados group by cliente_id
+  ), marcadas as (
+    select cliente_id, min(dia) as dia from presencas where status = 'confirmado' and dia >= dia_da_fila() group by cliente_id
+  )
+  select coalesce(json_agg(json_build_object('id', c.id, 'visitas', coalesce(v.visitas, 0), 'ultima', v.ultima,
+      'cadastro', (c.criado_em at time zone 'America/Recife')::date, 'marcado', m.dia, 'chamado', h.ultima, 'chamadas', coalesce(h.vezes, 0))), '[]'::json)
+    into r
+    from clientes c left join vindas v on v.cliente_id = c.id left join chamadas h on h.cliente_id = c.id left join marcadas m on m.cliente_id = c.id
+    where not c.admin and c.desativado_em is null;
+  return r;
+end $$;
+
+-- true = chamei hoje. false = desfaz a última chamada.
+create or replace function public.marcar_chamado(p_cliente uuid, p_chamou boolean) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not eh_admin() then raise exception 'Só o barbeiro pode marcar quem chamou'; end if;
+  if p_chamou then
+    insert into chamados (cliente_id) values (p_cliente) on conflict do nothing;
+  else
+    delete from chamados where cliente_id = p_cliente and dia = (select max(dia) from chamados where cliente_id = p_cliente);
+  end if;
+end $$;
+revoke execute on function public.clientes_sumidos(), public.marcar_chamado(uuid, boolean) from public, anon;
+grant execute on function public.clientes_sumidos(), public.marcar_chamado(uuid, boolean) to authenticated;
 
 notify pgrst, 'reload schema';
