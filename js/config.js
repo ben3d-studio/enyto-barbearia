@@ -13,7 +13,7 @@ window.ENYTO = {
   // Pix dos serviços: com a chave aqui, o cliente paga o avulso com QR Code ou copia e cola. Para trocar de conta, mude só esta chave. A da caixinha é a de baixo.
   // A chave fica visível para quem abre o site. Celular: '+5581912345678'. CPF ou CNPJ: só os números. E-mail e chave aleatória: igual ao banco.
   pix: {
-    chave: '+5581992278676',   // o celular do WhatsApp da barbearia, escolhido pelo Bên
+    chave: 'barbeariadoenyto@gmail.com',   // chave Pix da conta InfinitePay, enviada pelo Bên em 25/12/2026
     nome: 'Enyto Barbearia'   // nome que vai no código (o banco mostra o nome do dono da chave)
   },
 
