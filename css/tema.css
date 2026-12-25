@@ -25,6 +25,7 @@ footer{background:var(--bg)}
 .tema svg{width:20px;height:20px}
 [data-tema=claro] body>nav:not(.tabbar){background:var(--bg)}
 /* a logo branca precisa de fundo preto também na capa clara */
+[data-tema=claro] .casas .c{background:#070908}
 [data-tema=claro] .car .sl picture{width:min(94%,400px);aspect-ratio:1;border-radius:50%;background:#070908;box-shadow:0 0 0 6px var(--g)}
 [data-tema=claro] .car .sl picture img{width:72%}
 [data-tema=claro] .car .card::before{background-color:#070908;color:#fff;border-radius:999px;padding:0 14px 0 44px;background-position:12px center;opacity:1}

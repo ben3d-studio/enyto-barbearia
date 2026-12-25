@@ -12,7 +12,7 @@
   X.ativa = () => !!C.ate && E.hojeISO() <= C.ate && !!(chave || temLink) && !ler(FEITO);
   X.valor = t => { const s = String(t).replace(/[R$\s]/g, ''); if (!/^\d+([.,]\d{1,2})?$/.test(s)) return null; const v = +s.replace(',', '.'); return v >= MIN && v <= MAX ? v : null; };
 
-  /* o que este atendimento rendeu: prêmio usado, uso do plano ou valor somado no cartão */
+  /* o que este atendimento rendeu: prêmio usado, uso do plano ou carimbo no cartão */
   X.ganhou = (cli, usos, fid, u) => {
     if (u.tipo === 'premio') return `Você usou seu prêmio: <strong>${E.esc(u.servico.toLowerCase())}</strong>. Você merece!`;
     if (u.tipo !== 'avulso') {
@@ -21,9 +21,9 @@
       return n ? `Este foi o <strong>${n}º de ${p.limite}</strong> atendimentos do seu plano neste ciclo. ${r > 0 ? `Você ainda tem ${r}.` : 'Você aproveitou todos!'}` : '';
     }
     if (!fid.cfg || !fid.cfg.ligado) return '';
-    const mais = fid.carimbos.filter(c => c.uso_id === u.id).reduce((s, c) => s + Number(c.valor), 0); if (!mais) return '';
+    const mais = fid.carimbos.filter(c => c.uso_id === u.id).length; if (!mais) return '';
     const st = L.estado(fid.carimbos, fid.cfg, cli.id);
-    return `<strong>Parabéns! Seu cartão fidelidade ganhou mais ${F.reais(mais)}.</strong> ${st.melhor ? `Você já pode trocar por ${st.melhor.o}! 🎉` : st.prox ? `Faltam ${F.reais(st.prox.falta)} para ganhar ${st.prox.o}.` : ''}`;
+    return `<strong>Parabéns! Você ganhou mais ${mais === 1 ? '1 carimbo' : `${mais} carimbos`}.</strong> ${st.pronto ? `Seu prêmio está liberado: ${E.esc(fid.cfg.premio)}! 🎉` : `${fid.cfg.meta - st.n === 1 ? 'Falta só 1' : `Faltam ${fid.cfg.meta - st.n}`} para ganhar: ${E.esc(fid.cfg.premio)}.`}`;
   };
 
   const caixinha = () => {
