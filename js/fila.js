@@ -83,13 +83,14 @@
       { id: 102, senha: 2, ordem: 102, cliente_id: 'd2', servico: 'corte', status: 'confirmado', aceito: true, chamado_em: null, criado_em: new Date(Date.now() - 2 * 36e5).toISOString() },
       { id: 103, senha: 3, ordem: 103, cliente_id: null, nome: 'Marcos', servico: 'corte', status: 'confirmado', aceito: true, chamado_em: null, criado_em: new Date(Date.now() - 36e5).toISOString() }
     ];
+    [...D.presencas, ...D.futuras].forEach(p => { p.acompanha = null; });
   }
   const EU = 'd1';
   /* demonstração: a mesma regra de fila_ordem() no banco */
   const clubDemo = p => F.club(D.clientes.find(x => x.id === p.cliente_id));
   const porDemo = novo => {
     if (novo.cliente_id) D.presencas = D.presencas.filter(p => p.cliente_id !== novo.cliente_id);
-    const l = F.esperando(D.presencas), p = { id: Date.now(), senha: ++D.senha, aceito: true, status: 'confirmado', chamado_em: null, criado_em: new Date().toISOString(), ...novo };
+    const l = F.esperando(D.presencas), p = { id: Date.now(), acompanha: null, senha: ++D.senha, aceito: true, status: 'confirmado', chamado_em: null, criado_em: new Date().toISOString(), ...novo };
     l.push(p); l.forEach((x, i) => { x.ordem = i; });
     D.presencas.push(p);
   };
@@ -189,6 +190,21 @@
     const r = await E.sb.rpc('iniciar_pagamento', { p_tipo: tipo });
     if (!falta(r.error)) ok(r);
   };
+  /* depois do atendimento: o cliente diz como pagou a visita e o barbeiro confere. O valor continua sendo o da visita.
+     null = o pago.sql ainda não rodou */
+  F.pagosDitos = async () => {
+    if (E.demo) return D.usos.filter(u => u.pago_como && u.pago_ok == null);
+    const r = await E.sb.from('usos').select('*').not('pago_como', 'is', null).is('pago_ok', null).order('data');
+    return r.error && r.error.code === '42703' ? null : ok(r);
+  };
+  F.informarPago = async (ids, como) => {
+    if (!E.demo) return ok(await E.sb.rpc('informar_pago', { p_usos: ids, p_como: como }));
+    D.usos.filter(u => ids.includes(u.id)).forEach(u => Object.assign(u, { pago_como: como, pago_ok: null }));
+  };
+  F.conferirPago = async (ids, sim) => {
+    if (!E.demo) return ok(await E.sb.rpc('conferir_pago', { p_usos: ids, p_ok: sim }));
+    D.usos.filter(u => ids.includes(u.id)).forEach(u => { u.pago_ok = sim; });
+  };
   F.conferir = async (g, pago, data) => {
     if (!E.demo) return ok(await E.sb.rpc('conferir_pagamento', { p_id: g.id, p_pago: pago, p_data: data || null }));
     Object.assign(g, { status: pago ? 'pago' : 'cancelado', pago_em: pago ? data : null });
@@ -257,12 +273,12 @@
   };
   const noiteDemo = (id, dia, servico, aceito) => {
     const l = D.futuras.filter(p => p.dia === dia).sort(ordem);
-    const p = { id: Date.now(), dia, senha: l.length + 1, cliente_id: id, servico, status: 'confirmado', aceito, ...(servico === 'combinado' ? D.combinados.find(x => x.cliente_id === id) : {}) };
+    const p = { id: Date.now(), acompanha: null, dia, senha: l.length + 1, cliente_id: id, servico, status: 'confirmado', aceito, ...(servico === 'combinado' ? D.combinados.find(x => x.cliente_id === id) : {}) };
     l.push(p); l.forEach((x, i) => { x.ordem = i; }); D.futuras.push(p);
   };
   F.cancelar = async dia => {
     if (!E.demo) return ok(await E.sb.rpc('cancelar_noite', { p_dia: dia }));
-    D.futuras = D.futuras.filter(p => !(p.dia === dia && p.cliente_id === EU));
+    D.futuras = D.futuras.filter(p => !(p.dia === dia && F.grupo(p) === EU));
   };
   F.confirmar = async () => {
     if (!E.demo) return ok(await E.sb.rpc('confirmar_noite'));
@@ -270,7 +286,34 @@
   };
   F.sair = async () => {
     if (!E.demo) return ok(await E.sb.rpc('sair_da_fila'));
-    D.presencas = D.presencas.filter(p => p.cliente_id !== EU);
+    D.presencas = D.presencas.filter(p => p.cliente_id !== EU && !(p.acompanha === EU && p.status === 'confirmado' && !p.chamado_em));
+  };
+  /* ---------- mais 1 pessoa: entra logo depois de quem a levou, com o próprio serviço, sempre avulso ---------- */
+  F.grupo = p => p.cliente_id || p.acompanha || 'só-' + p.id;
+  /* quem este cliente levou: [{ dia, nome, servico, status, chamado, lugar }]. null = o acompanhante.sql ainda não rodou */
+  let semJunto = false;
+  F.juntos = async () => {
+    if (E.demo) return [...D.presencas, ...D.futuras].filter(p => p.acompanha === EU && ['confirmado', 'atendido'].includes(p.status)).map(p => {
+      const dia = p.dia || F.dia(), l = p.dia ? D.futuras.filter(x => x.dia === p.dia).sort(ordem) : F.esperando(D.presencas);
+      return { dia, nome: p.nome, servico: p.servico, status: p.status, chamado: !!p.chamado_em, lugar: l.indexOf(p) + 1 || null };
+    });
+    if (semJunto) return null;
+    const r = await E.sb.rpc('meus_acompanhantes');
+    if (falta(r.error)) { semJunto = true; return null; }
+    return ok(r);
+  };
+  /* sem cliente: o próprio cliente inclui; com cliente: o barbeiro */
+  F.incluir = async (dia, nome, servico, cliente) => {
+    if (!E.demo) return ok(await E.sb.rpc('acompanhante_por', { p_dia: dia, p_nome: nome, p_servico: servico, ...(cliente ? { p_cliente: cliente } : {}) }));
+    const hoje = dia === F.dia(), dono = cliente || EU, l = hoje ? F.esperando(D.presencas) : D.futuras.filter(x => x.dia === dia).sort(ordem);
+    const p = { id: Date.now() + 1, senha: hoje ? ++D.senha : l.length + 1, cliente_id: null, acompanha: dono, nome, servico, status: 'confirmado', aceito: hoje || !!cliente, chamado_em: null, criado_em: new Date().toISOString(), ...(hoje ? {} : { dia }) };
+    const i = l.findIndex(x => x.cliente_id === dono); l.splice(i < 0 ? l.length : i + 1, 0, p); l.forEach((x, n) => { x.ordem = n; });
+    (hoje ? D.presencas : D.futuras).push(p);
+  };
+  F.tirarJunto = async dia => {
+    if (!E.demo) return ok(await E.sb.rpc('acompanhante_tirar', { p_dia: dia }));
+    D.presencas = D.presencas.filter(p => !(dia === F.dia() && p.acompanha === EU && p.status === 'confirmado' && !p.chamado_em));
+    D.futuras = D.futuras.filter(p => !(p.dia === dia && p.acompanha === EU));
   };
 
   /* ---------- barbeiro ---------- */
@@ -315,15 +358,17 @@
   };
   /* só encerra: a cadeira fica livre até o barbeiro chamar. fila_concluir() no banco chamaria o próximo sozinho */
   F.concluir = async (p, resultado, tipo, servico) => {
+    const dono = p.cliente_id || p.acompanha, uso = { cliente_id: dono, tipo, servico, ...(p.acompanha ? { pessoa: p.nome } : {}) };   // a visita do acompanhante fica no histórico de quem o levou
     if (E.demo) {
       p.status = resultado;
-      if (resultado === 'atendido' && p.cliente_id && tipo) E.demoUso({ id: D.seq++, cliente_id: p.cliente_id, tipo, servico, data: new Date().toISOString() });
+      if (resultado === 'atendido' && dono && tipo) E.demoUso({ id: D.seq++, ...uso, data: new Date().toISOString() });
+      if (resultado === 'faltou' && p.cliente_id) D.presencas.filter(x => x.acompanha === p.cliente_id && x.status === 'confirmado').forEach(x => { x.status = 'faltou'; });
       return;
     }
     const era = ok(await E.sb.from('presencas').update({ status: resultado }).eq('id', p.id).eq('status', 'confirmado').select('id'));
-    if (!era.length || resultado !== 'atendido' || !p.cliente_id || !tipo) return;   // já finalizado (toque duplo), falta, sem cadastro ou sem cobrar
+    if (!era.length || resultado !== 'atendido' || !dono || !tipo) return;   // já finalizado (toque duplo), falta, sem cadastro ou sem cobrar
     const eu = (await E.sb.auth.getSession()).data.session;
-    const r = await E.sb.from('usos').insert({ cliente_id: p.cliente_id, tipo, servico, registrado_por: eu && eu.user.id });
+    const r = await E.sb.from('usos').insert({ ...uso, registrado_por: eu && eu.user.id });
     if (!r.error) return;
     const v = await E.sb.from('presencas').update({ status: 'confirmado' }).eq('id', p.id);   // não registrou: volta para a cadeira
     throw new Error(r.error.message + (v.error ? '. A visita não foi registrada: use o botão Avulso ou Dar baixa na linha do cliente' : ''));
@@ -331,23 +376,29 @@
   /* chama uma pessoa da fila, mesmo que não seja a primeira */
   F.chamarEste = p => F.mudar(p, { chamado_em: new Date().toISOString(), aceito: true });
   /* foi chamado e ainda não chegou: volta para a fila logo depois do próximo que já pode ser chamado */
-  F.devolver = (p, l, cfg) => {
-    const i = l.findIndex(x => x.aceito !== false || !cfg.confirmar_no_dia), a = l[i], b = l[i + 1];
-    return F.mudar(p, { chamado_em: null, ...(a ? { ordem: b ? (a.ordem + b.ordem) / 2 : a.ordem + 1 } : {}) });
+  F.devolver = async (p, fila, cfg) => {
+    const junto = fila.filter(x => F.grupo(x) === F.grupo(p)), l = fila.filter(x => !junto.includes(x));   // quem veio junto também não chegou: vai atrás
+    let i = l.findIndex(x => x.aceito !== false || !cfg.confirmar_no_dia);
+    while (i >= 0 && l[i + 1] && F.grupo(l[i + 1]) === F.grupo(l[i])) i++;   // não separa o próximo de quem ele trouxe
+    const a = l[i], b = l[i + 1], passo = a ? (b ? b.ordem - a.ordem : 2) / (junto.length + 2) : 0;
+    await F.mudar(p, { chamado_em: null, ...(a ? { ordem: a.ordem + passo } : {}) });
+    if (a) for (const [n, x] of junto.entries()) await F.mudar(x, { ordem: a.ordem + passo * (n + 2) });
   };
   F.subir = async p => {
     if (!E.demo) return ok(await E.sb.rpc('fila_subir', { p_id: p.id }));
     const l = F.esperando(D.presencas), i = l.indexOf(p);
     if (i < 1) return;
-    const o = l[i - 1]; [o.ordem, p.ordem] = [p.ordem, o.ordem];
-    if (o.fixo) p.fixo = true;
+    const o = l[i - 1], meu = F.grupo(p), dele = F.grupo(o);
+    if (meu === dele) { [o.ordem, p.ordem] = [p.ordem, o.ordem]; return; }
+    const g = l.filter(x => [meu, dele].includes(F.grupo(x))), vagas = g.map(x => x.ordem);
+    [...g.filter(x => F.grupo(x) === meu), ...g.filter(x => F.grupo(x) === dele)].forEach((x, n) => { x.ordem = vagas[n]; if (F.grupo(x) === meu && o.fixo) x.fixo = true; });
   };
   /* o assinante passa quem espera, menos quem o barbeiro já adiantou (fixo). Precisa do preferencia.sql */
   F.podePreferir = (l, p) => l.slice(0, l.indexOf(p)).some(x => !x.fixo);
   F.preferir = async p => {
     if (!E.demo) return ok(await E.sb.rpc('fila_preferir', { p_id: p.id }));
-    const l = F.esperando(D.presencas).filter(x => x !== p), n = l.reduce((k, x, i) => x.fixo && x.ordem < p.ordem ? i + 1 : k, 0);
-    p.fixo = true; l.splice(n, 0, p); l.forEach((x, i) => { x.ordem = i; });
+    const junto = F.esperando(D.presencas).filter(x => x !== p && F.grupo(x) === F.grupo(p)), l = F.esperando(D.presencas).filter(x => x !== p && !junto.includes(x)), n = l.reduce((k, x, i) => x.fixo && x.ordem < p.ordem ? i + 1 : k, 0);
+    [p, ...junto].forEach(x => { x.fixo = true; }); l.splice(n, 0, p, ...junto); l.forEach((x, i) => { x.ordem = i; });
   };
   F.mudar = async (p, dados) => {
     if (E.demo) Object.assign(p, dados);

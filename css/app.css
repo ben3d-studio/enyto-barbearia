@@ -125,7 +125,11 @@ ul.hist li:last-child{border-bottom:0}
 .tenho input{text-transform:uppercase}
 .tenho input::placeholder{text-transform:none}
 .hoje .avisov{margin:0;color:var(--am);font-size:15px;max-width:none}
-.cxg:empty{display:none}
+.cxg:empty,.cxpg:empty{display:none}
+.cxpg,.cxc{display:grid;gap:14px;border-top:1px solid var(--line);padding-top:14px}
+.cxc .cxq{border:0;padding:0}
+.cx3{grid-template-columns:repeat(auto-fit,minmax(76px,1fr))}
+.cxf{grid-template-columns:1fr auto;align-items:end;gap:10px}
 .cxq{border-top:1px solid var(--line);padding-top:14px}
 .pix{display:grid;gap:12px}
 .pix p{margin:0!important}
