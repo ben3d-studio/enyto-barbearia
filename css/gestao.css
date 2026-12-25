@@ -69,6 +69,13 @@ i.ent{background:var(--ent)}i.sai{background:var(--sai)}
 .gcat li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 10px;padding:8px 0}
 .gcat i{height:8px;border-radius:0 4px 4px 0}.gcat li::after{content:"";flex-basis:100%;height:0;order:1}.gcat i{order:2}
 #gestao .fhis li{align-items:center}#gestao .fhis .btn{min-height:44px;padding:0 12px;font-size:13px}
+#gestao .grank{list-style:none;margin:0;padding:0}
+.grank li{border-top:1px solid var(--line)}.grank li:first-child{border:0}
+.grank a{display:flex;align-items:center;gap:12px;min-height:56px;padding:10px 4px;text-decoration:none;border-radius:12px}
+.grank a:hover .q{color:var(--g)}
+.grank .n{flex:none;width:38px;font:900 18px Montserrat,sans-serif;color:var(--g)}
+.grank .q{flex:1;font-weight:600;overflow-wrap:anywhere}.grank small{display:block;font-weight:400;font-size:14px;color:var(--mute)}
+.grank b{white-space:nowrap}
 @media(max-width:620px){#gestao .kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}#gestao .kpis div{padding:14px}#gestao .kpis b{font-size:23px}
   .gitem{grid-template-columns:1fr auto}.gitem label:first-child{grid-column:1/-1}.gform .ed,.mais .ed{grid-template-columns:minmax(0,1fr)}#gestao .gsem{grid-template-columns:1fr 1fr}
   #gestao .fhis li{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:4px 10px}#gestao .fhis time{min-width:0}#gestao .fhis b{justify-self:end}#gestao .fhis .btn{grid-column:3;justify-self:end}#abasPainel a{font-size:14px}}

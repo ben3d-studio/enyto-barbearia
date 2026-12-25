@@ -12,6 +12,7 @@
 | `supabase/fila.sql` | Acrescenta a fila online ao banco (rodar depois do `banco.sql`) |
 | `supabase/clientes.sql` | Preço combinado, data de nascimento e pagamentos (rodar depois do `fila.sql`) |
 | `supabase/gestao.sql` | Estoque, procedimentos químicos, finanças e fotos dos produtos, só para o barbeiro (rodar depois do `ficha.sql`) |
+| `supabase/ranking.sql` | Clientes do ano: quem mais gastou e mais veio (rodar depois do `gestao.sql`) |
 | `js/gestao.js` e `css/gestao.css` | As abas **Estoque** e **Finanças** do painel |
 | `supabase/fidelidade.sql` | Acrescenta o cartão fidelidade ao banco (rodar por último, depois do `clientes.sql`) |
 | `supabase/fidelidade-carimbos.sql` | Cartão fidelidade por carimbos: paga 5, ganha 1 corte (rodar por último de todos) |
@@ -38,7 +39,7 @@ Enquanto o `config.js` estiver sem as chaves do Supabase, a área do cliente e o
 ## 1. Banco de dados (Supabase, plano gratuito)
 
 1. Crie uma conta em supabase.com com o e-mail da barbearia e clique em **New project**. Escolha a região **South America (São Paulo)** e guarde a senha do banco.
-2. Abra **SQL Editor**, cole todo o conteúdo de `supabase/banco.sql` e clique em **Run**. Depois faça o mesmo, nesta ordem, com `supabase/fila.sql`, `supabase/clientes.sql`, `supabase/fidelidade.sql`, `supabase/assinatura.sql`, `supabase/datas.sql`, `supabase/avisos.sql`, `supabase/ficha.sql`, `supabase/senha.sql`, `supabase/barba.sql`, `supabase/preferencia.sql`, `supabase/notificacoes.sql`, `supabase/vouchers.sql`, `supabase/gestao.sql`, `supabase/marcar.sql`, `supabase/horarios.sql`, `supabase/termos.sql` e `supabase/fidelidade-carimbos.sql`.
+2. Abra **SQL Editor**, cole todo o conteúdo de `supabase/banco.sql` e clique em **Run**. Depois faça o mesmo, nesta ordem, com `supabase/fila.sql`, `supabase/clientes.sql`, `supabase/fidelidade.sql`, `supabase/assinatura.sql`, `supabase/datas.sql`, `supabase/avisos.sql`, `supabase/ficha.sql`, `supabase/senha.sql`, `supabase/barba.sql`, `supabase/preferencia.sql`, `supabase/notificacoes.sql`, `supabase/vouchers.sql`, `supabase/gestao.sql`, `supabase/ranking.sql`, `supabase/marcar.sql`, `supabase/horarios.sql`, `supabase/termos.sql` e `supabase/fidelidade-carimbos.sql`.
 3. Vá em **Project Settings → API** e copie:
    - **Project URL** → cole em `supabaseUrl` no `js/config.js`
    - **anon public** → cole em `supabaseKey` no `js/config.js`

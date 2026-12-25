@@ -41,7 +41,7 @@
   };
 
   /* ---------- banco ---------- */
-  let cfg = PADRAO, produtos = [], procs = [], movs = [], clientes = [], fotos = {}, fin = null;
+  let cfg = PADRAO, produtos = [], procs = [], movs = [], clientes = [], fotos = {}, fin = null, rank = null;
   const D = E.demo ? demo() : null;
   const rpc = async (f, p) => E.demo ? D[f](p) : ok(await E.sb.rpc(f, p));
   G.carregar = async () => {
@@ -57,7 +57,7 @@
     const n = o => { for (const k of ['quantidade', 'minimo', 'custo', 'preco', 'preco_assinante', 'preco_mercado', 'custo_no_preco', 'outros', 'valor', 'margem', 'desconto', 'taxa', 'valor_hora']) if (o[k] != null) o[k] = Number(o[k]); return o; };
     cfg = n(ok(c) || { ...PADRAO }); produtos = ok(p).map(n); procs = ok(q).map(n); movs = ok(m).map(n);
     procs.forEach(x => x.itens.forEach(i => { i.rende = Number(i.rende); }));
-    clientes = ok(cl).filter(x => !x.desativado_em && !x.admin);
+    clientes = ok(cl).filter(x => !x.admin);
     const novas = produtos.map(x => x.foto).filter(f => f && !fotos[f]);
     if (novas.length) { const r = await E.sb.storage.from('produtos').createSignedUrls(novas, 43200); (r.data || []).forEach(x => { if (x.signedUrl) fotos[x.path] = x.signedUrl; }); }
     return true;
@@ -92,7 +92,7 @@
   const din = (n, t, v, x = '', d = '') => campo(n, t, br(v), `inputmode="decimal" ${x}`, d);
   const data = (n, t) => campo(n, t, E.hojeISO(), `type="date" required max="${E.hojeISO()}"`);
   const salvar = (t = 'Salvar') => `<div class="acts full"><button class="btn sm" type="submit">${t}</button>${bt('fechar', 'Cancelar')}</div>`;
-  const quem = () => `<label class="full">Quem é o cliente<select name="cliente"><option value="">Cliente sem assinatura</option><option value="club">Assinante (sem dizer o nome)</option>${clientes.map(c => `<option value="${esc(c.id)}">${esc(c.nome)}${F.club(c) ? ' 👑' : ''}</option>`).join('')}</select></label>`;
+  const quem = () => `<label class="full">Quem é o cliente<select name="cliente"><option value="">Cliente sem assinatura</option><option value="club">Assinante (sem dizer o nome)</option>${clientes.filter(c => !c.desativado_em).map(c => `<option value="${esc(c.id)}">${esc(c.nome)}${F.club(c) ? ' 👑' : ''}</option>`).join('')}</select></label>`;
   const ehClub = v => v === 'club' || F.club(clientes.find(c => c.id === v));
   const achar = (l, id) => l.find(x => String(x.id) === String(id));
   const kpi = (v, t) => `<div><b>${v}</b><span>${t}</span></div>`;
@@ -227,8 +227,32 @@
       <div class="kpis gfin">${kpi(sinal(e - s), 'sobrou no mês')}${kpi(R(cent(e)), 'entrou')}${kpi(R(cent(s)), 'saiu')}${kpi(sinal(+fin.caixa), fin.desde ? `saldo de tudo desde ${E.fmtData(fin.desde)}` : 'saldo de tudo')}</div>
       ${grafico(fin.meses)}
       <div class="fcol">${porCategoria('entrada', 'De onde veio')}${porCategoria('saida', 'Para onde foi')}</div>
+      ${ranking()}
       <section class="fbox"><h2>Tudo de ${nomeMes(mes)}</h2>${l.length ? `<ol class="fhis">${l.map(m => `<li class="${m.tipo === 'entrada' ? 'pg' : ''}"><time>${E.fmtData(m.dia).slice(0, 5)}</time><span>${esc(m.descricao)}<small>${esc(m.categoria)}</small></span><b>${m.tipo === 'entrada' ? '+' : '−'} ${R(m.valor)}</b>${m.origem === 'mao' || m.origem === 'estoque' ? desfazer(m.origem, m.ref) : ''}</li>`).join('')}</ol>${fin.mov.length > l.length ? bt('tudo', `Ver todos os ${fin.mov.length}`) : ''}` : '<p class="mute">Nada neste mês.</p>'}
         <small class="mute">A mensalidade só entra depois que você toca em <b>Recebi</b>. Se você absorver a taxa da maquininha em alguma venda, lance em Saída.</small></section>`;
+  }
+
+  /* ---------- quem mais gastou e mais veio no ano ---------- */
+  let ano = +E.hojeISO().slice(0, 4), ordem = 'gasto', todos = false;
+  const buscarRank = async () => {
+    if (E.demo) return D.ranking_clientes({ p_ano: ano });
+    const r = await E.sb.rpc('ranking_clientes', { p_ano: ano });
+    return falta(r.error) ? null : ok(r);          // null = o ranking.sql ainda não rodou
+  };
+  const vezes = n => `${n} ${n === 1 ? 'visita' : 'visitas'}`;
+  function ranking() {
+    if (!rank) return '<section class="fbox" id="grank"><h2>Clientes do ano</h2><p class="mute">Falta rodar o arquivo ranking.sql no Supabase para ligar esta parte.</p></section>';
+    const v = x => ordem === 'gasto' ? [+x.gasto, x.visitas] : [x.visitas, +x.gasto], nome = x => (achar(clientes, x.id) || {}).nome || 'Cliente';
+    const l = rank.lista.filter(x => v(x)[0] > 0).sort((a, b) => v(b)[0] - v(a)[0] || v(b)[1] - v(a)[1] || nome(a).localeCompare(nome(b)));
+    /* empate de verdade (mesmo gasto e mesmas visitas) fica no mesmo lugar */
+    let lugar = 0; const linhas = l.map((x, i) => { if (!i || v(x).join() !== v(l[i - 1]).join()) lugar = i + 1; return { x, lugar }; });
+    const mostra = todos ? linhas : linhas.slice(0, 10), hoje = +E.hojeISO().slice(0, 4);
+    const partes = x => [+x.mensalidades && `${R(x.mensalidades)} de mensalidade`, +x.compras && `${R(x.compras)} de produtos e procedimentos`].filter(Boolean).map(t => ' · ' + t).join('');
+    return `<section class="fbox" id="grank"><h2>Clientes do ano</h2>
+      <div class="gmes"><button class="btn ghost sm" type="button" data-g="ano" data-n="-1" aria-label="Ano anterior" ${ano <= rank.primeiro ? 'disabled' : ''}>‹</button><b aria-live="polite">${ano}</b><button class="btn ghost sm" type="button" data-g="ano" data-n="1" aria-label="Próximo ano" ${ano >= hoje ? 'disabled' : ''}>›</button></div>
+      <div class="tabs" role="group" aria-label="Ordenar por"><button type="button" data-g="ordem" data-o="gasto" aria-pressed="${ordem === 'gasto'}" aria-selected="${ordem === 'gasto'}">Mais gastou</button><button type="button" data-g="ordem" data-o="visitas" aria-pressed="${ordem === 'visitas'}" aria-selected="${ordem === 'visitas'}">Mais veio</button></div>
+      ${l.length ? `<ol class="grank">${mostra.map(({ x, lugar }) => `<li><a href="#cliente=${esc(x.id)}"><span class="n">${lugar}º</span><span class="q">${esc(nome(x))}${F.club(achar(clientes, x.id)) ? F.COROA : ''}<small>${ordem === 'gasto' ? vezes(x.visitas) : R(x.gasto)}${partes(x)}</small></span><b>${ordem === 'gasto' ? R(x.gasto) : vezes(x.visitas)}</b></a></li>`).join('')}</ol>${linhas.length > mostra.length ? bt('rankTudo', `Ver todos os ${linhas.length}`) : ''}` : `<p class="mute">Ninguém com registro em ${ano} ainda.</p>`}
+      <small class="mute">Toque no nome para abrir a ficha.${+rank.sem_nome ? ` ${R(rank.sem_nome)} vieram de atendimentos e vendas sem cadastro, que não entram na lista. Escolha o nome do cliente ao registrar para contar.` : ''}</small></section>`;
   }
 
   /* ---------- ligar tudo ---------- */
@@ -237,7 +261,7 @@
   const pintar = () => { el().innerHTML = aba === 'financas' ? telaFinancas() : telaEstoque(); calcular(); };
   async function buscar() {
     if (!await G.carregar()) { el().innerHTML = '<p class="vazio">Falta rodar o arquivo gestao.sql no Supabase para ligar esta aba.</p>'; return false; }
-    if (aba === 'financas') { const hoje = E.hojeISO().slice(0, 7), fim = mes < andar(hoje, -5) ? andar(mes, 5) : hoje; fin = await rpc('financas', { p_mes: mes + '-01', p_fim: fim + '-01' }); }
+    if (aba === 'financas') { const hoje = E.hojeISO().slice(0, 7), fim = mes < andar(hoje, -5) ? andar(mes, 5) : hoje; [fin, rank] = await Promise.all([rpc('financas', { p_mes: mes + '-01', p_fim: fim + '-01' }), buscarRank()]); }
     return true;
   }
   let vez = 0;
@@ -256,7 +280,7 @@
     if (nova) { el().innerHTML = '<p class="vazio" role="status">Abrindo…</p>'; scrollTo(0, 0); atualizar(); } else el().innerHTML = '';
   };
   /* saiu da conta: não deixa dinheiro na tela */
-  G.fechar = () => { aba = ''; cfg = PADRAO; produtos = []; procs = []; movs = []; clientes = []; fin = null; if (!E.demo) fotos = {}; vez++; el().innerHTML = ''; };
+  G.fechar = () => { aba = ''; cfg = PADRAO; produtos = []; procs = []; movs = []; clientes = []; fin = null; rank = null; if (!E.demo) fotos = {}; vez++; el().innerHTML = ''; };
 
   const itensDe = f => [...f.querySelectorAll('.gitem')].map(l => ({ produto_id: +l.querySelector('select').value || null, rende: num(l.querySelector('input').value) })).filter(i => i.produto_id);
   /* sugestão ao vivo enquanto ele digita */
@@ -310,6 +334,12 @@
       if (g === 'maisItem') { c.querySelector('[data-itens]').insertAdjacentHTML('beforeend', form.linha({})); return; }
       if (g === 'tiraItem') { b.closest('.gitem').remove(); return calcular(); }
       if (g === 'usar') { const f = b.closest('form'); f.preco.value = br(f.sug.cliente); f.preco_assinante.value = br(f.sug.assinante); return calcular(); }
+      if (g === 'ordem' || g === 'rankTudo') { if (g === 'ordem') ordem = b.dataset.o; else todos = true; $('grank').outerHTML = ranking(); const x = $('grank').querySelector(g === 'ordem' ? `[data-o=${ordem}]` : 'li:nth-child(11) a'); if (x) x.focus({ preventScroll: true }); return; }
+      if (g === 'ano') {
+        const antes = ano; b.disabled = true; ano += +b.dataset.n; todos = false;
+        try { rank = await buscarRank(); } catch (x) { ano = antes; b.disabled = false; return toast('Erro: ' + x.message); }
+        if ($('grank')) { $('grank').outerHTML = ranking(); const n = $('grank').querySelector(`[data-n="${b.dataset.n}"]:not(:disabled)`); if (n) n.focus({ preventScroll: true }); } return;
+      }
       if (g === 'tudo') { form = { tudo: true }; return pintar(); }
       if (g === 'mes') { mes = b.dataset.m; form = null; const col = b.matches('.gcol'); await atualizar(); const x = col && c.querySelector('.gcol.on'); if (x) x.focus({ preventScroll: true }); return; }
       if (g === 'tirar') { aberto = null; return fazer(b, () => rpc('gestao_tirar', { p_que: k[0] === 'p' ? 'produto' : 'procedimento', p_id: +k.slice(1) }), 'Saiu da lista'); }
@@ -406,16 +436,26 @@
       d.movs.splice(d.movs.indexOf(m), 1);
     };
     d.gestao_tirar = ({ p_que, p_id }) => { achar(p_que === 'produto' ? d.produtos : d.procs, p_id).ativo = false; };
-    d.financas = ({ p_mes, p_fim }) => {
-      const K = E.ficha, B = E.demoDB, t = [], nome = id => (B.clientes.find(c => c.id === id) || { nome: 'Cliente' }).nome, põe = (dia, tipo, categoria, descricao, valor, origem, ref) => { if (valor > 0) t.push({ dia, tipo, categoria, descricao, valor, origem, ref }); };
-      B.usos.filter(u => u.tipo === 'avulso').forEach(u => põe(noite(u.data), 'entrada', 'Serviços avulsos', `${nome(u.cliente_id)}: ${u.servico.replace(/ \(R\$ [\d.,]+\)$/, '')}`, K.valor(u), 'visita', u.id));
+    const tudoDemo = () => {
+      const K = E.ficha, B = E.demoDB, t = [], nome = id => (B.clientes.find(c => c.id === id) || { nome: 'Cliente' }).nome, põe = (dia, tipo, categoria, descricao, valor, origem, ref, cliente) => { if (valor > 0) t.push({ dia, tipo, categoria, descricao, valor, origem, ref, cliente }); };
+      B.usos.filter(u => u.tipo === 'avulso').forEach(u => põe(noite(u.data), 'entrada', 'Serviços avulsos', `${nome(u.cliente_id)}: ${u.servico.replace(/ \(R\$ [\d.,]+\)$/, '')}`, K.valor(u), 'visita', u.id, u.cliente_id));
       B.presencas.filter(p => !p.cliente_id && p.status === 'atendido').forEach(p => põe(F.dia(), 'entrada', 'Serviços avulsos', `${p.nome}: ${F.oQue(p)}`, p.valor ?? F.VALOR[p.servico], 'fila', p.id));
       B.clientes.forEach(c => { const g = B.pagamentos.filter(x => x.cliente_id === c.id && x.status === 'pago'), av = g.filter(x => !F.PAGAR[x.tipo].plano).sort((a, b) => b.pago_em.localeCompare(a.pago_em));
-        g.filter(x => F.PAGAR[x.tipo].plano).forEach(x => põe(x.pago_em, 'entrada', 'Mensalidades', `${c.nome}: mensalidade`, x.valor, 'pagamento', x.id));
-        av.slice(0, Math.max(0, av.length - B.usos.filter(u => u.cliente_id === c.id && u.tipo === 'avulso').length)).forEach(x => põe(x.pago_em, 'entrada', 'Serviços avulsos', `${c.nome}: pagou adiantado pelo site`, x.valor, 'pagamento', x.id)); });
-      d.movs.forEach(m => { const x = achar(d.produtos, m.produto_id) || achar(d.procs, m.procedimento_id), q = Math.abs(m.quantidade); põe(m.dia, m.tipo === 'compra' ? 'saida' : 'entrada', { compra: 'Compra de produtos', venda: 'Venda de produtos' }[m.tipo] || 'Procedimentos', `${x.nome}${m.tipo === 'compra' || q > 1 ? ` (${qtd(q)})` : ''}${m.cliente_id ? ': ' + nome(m.cliente_id) : ''}`, m.valor, 'estoque', m.id); });
+        g.filter(x => F.PAGAR[x.tipo].plano).forEach(x => põe(x.pago_em, 'entrada', 'Mensalidades', `${c.nome}: mensalidade`, x.valor, 'pagamento', x.id, c.id));
+        av.slice(0, Math.max(0, av.length - B.usos.filter(u => u.cliente_id === c.id && u.tipo === 'avulso').length)).forEach(x => põe(x.pago_em, 'entrada', 'Serviços avulsos', `${c.nome}: pagou adiantado pelo site`, x.valor, 'pagamento', x.id, c.id)); });
+      d.movs.forEach(m => { const x = achar(d.produtos, m.produto_id) || achar(d.procs, m.procedimento_id), q = Math.abs(m.quantidade); põe(m.dia, m.tipo === 'compra' ? 'saida' : 'entrada', { compra: 'Compra de produtos', venda: 'Venda de produtos' }[m.tipo] || 'Procedimentos', `${x.nome}${m.tipo === 'compra' || q > 1 ? ` (${qtd(q)})` : ''}${m.cliente_id ? ': ' + nome(m.cliente_id) : ''}`, m.valor, 'estoque', m.id, m.cliente_id); });
       d.lancs.forEach(l => põe(l.dia, l.tipo, l.categoria, l.descricao, l.valor, 'mao', l.id));
-      t.sort((a, b) => b.dia.localeCompare(a.dia));
+      return t.sort((a, b) => b.dia.localeCompare(a.dia));
+    };
+    d.ranking_clientes = ({ p_ano }) => {
+      const B = E.demoDB, y = String(p_ano), t = tudoDemo().filter(m => m.tipo === 'entrada' && m.origem !== 'mao'), doAno = t.filter(m => m.dia.startsWith(y)), soma = l => l.reduce((s, m) => s + m.valor, 0);
+      const noites = id => [...new Set([...B.usos.filter(u => u.cliente_id === id).map(u => noite(u.data)), ...d.movs.filter(m => m.tipo === 'procedimento' && m.cliente_id === id).map(m => m.dia)])];
+      const lista = B.clientes.map(c => { const g = doAno.filter(m => m.cliente === c.id), n = noites(c.id).filter(x => x.startsWith(y)).sort(); return { id: c.id, gasto: soma(g), mensalidades: soma(g.filter(m => m.categoria === 'Mensalidades')), compras: soma(g.filter(m => m.origem === 'estoque')), visitas: n.length, ultima: n[n.length - 1] || null }; }).filter(x => x.gasto || x.visitas);
+      return { lista, sem_nome: soma(doAno.filter(m => !m.cliente)), primeiro: Math.min(p_ano, ...t.map(m => +m.dia.slice(0, 4))) };
+    };
+    G.comprasDemo = id => d.movs.filter(m => m.cliente_id === id).map(m => ({ ...m, produto: achar(d.produtos, m.produto_id), procedimento: achar(d.procs, m.procedimento_id) }));
+    d.financas = ({ p_mes, p_fim }) => {
+      const t = tudoDemo();
       const soma = (l, x) => l.filter(m => m.tipo === x).reduce((s, m) => s + m.valor, 0), fim = p_fim.slice(0, 7);
       return { mov: t.filter(m => m.dia.startsWith(p_mes.slice(0, 7))), meses: [5, 4, 3, 2, 1, 0].map(i => { const k = andarDemo(fim, -i), l = t.filter(m => m.dia.startsWith(k)); return { mes: k, entrou: soma(l, 'entrada'), saiu: soma(l, 'saida') }; }), caixa: soma(t, 'entrada') - soma(t, 'saida'), desde: t.length ? t[t.length - 1].dia : null };
     };
