@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Área do cliente</title>
+<meta property="og:site_name" content="Enyto Barbearia">
+<meta property="og:title" content="Enyto Barbearia: entre na fila pelo celular">
+<meta property="og:description" content="Faça seu cadastro, escolha o serviço e acompanhe sua vez ao vivo.">
+<meta property="og:image" content="https://barbeariadoenyto.com.br/img/app-512.png">
 <meta name="claude:search" content="Área do cliente de uma barbearia, em preto e verde. O cliente entra com e-mail e senha, escolhe o serviço, entra na fila da noite, acompanha a vez ao vivo e vê seu plano de assinatura, um contador de usos no mês como 2 de 4, a data de renovação e o histórico de visitas. Também chamado de área do sócio ou portal do assinante.">
 <meta name="robots" content="noindex">
 <link rel="icon" href="img/favicon.ico?v=2" sizes="48x48">
@@ -189,6 +193,7 @@
     <div id="boxFid" class="anim hide"></div>
     <div id="boxLista" class="anim lista"></div>
     <div id="boxVou" class="anim lista hide"></div>
+    <div id="boxInd" class="anim lista hide"></div>
     <div id="boxTermo" class="hide"></div>
     <div id="boxFalta" class="lista hide"></div>
     <div id="boxAvisos" class="card avisos hide"></div>
@@ -214,9 +219,10 @@
 <script src="js/pix.js"></script>
 <script src="js/caixinha.js"></script>
 <script src="js/voucher.js"></script>
+<script src="js/indicacao.js"></script>
 <script>
 {
-  const E = window.EnytoApp, F = E.fila, A = E.assinatura, V = E.voucher, $ = id => document.getElementById(id);
+  const E = window.EnytoApp, F = E.fila, A = E.assinatura, V = E.voucher, I = E.indicacao, $ = id => document.getElementById(id);
   let modo = 'entrar';
   const show = v => ['vAbre','vAuth','vNova','vPainel'].forEach(x => $(x).classList.toggle('hide', x !== v));
   const aviso = (el, t, err) => { $(el).textContent = t; $(el).classList.toggle('err', !!err); };
@@ -266,7 +272,7 @@
     if (cli.trocar_senha) return novaSenha('provisoria');
     usos.sort((a, b) => new Date(b.data) - new Date(a.data));
     const [fid, ac] = await Promise.all([E.fidelidade.carregar(cli.id), A.aceites(cli.id).catch(() => null)]);
-    aceites = ac; await carregarVou(cli, !usos.length); render(cli, usos, fid);
+    aceites = ac; await Promise.all([carregarVou(cli, !usos.length), carregarInd(cli)]); render(cli, usos, fid);
     if (irPagar) { irPagar = false; setTimeout(() => $('boxPag').scrollIntoView({ block: 'center' }), 600); }
   }
 
@@ -292,7 +298,20 @@
     catch (err) { vouEst.erro = 'Não deu certo agora. Confira a internet e tente de novo.'; vouEst.codigo = cod; }
     $('boxVou').dataset.h = ''; renderVou(); renderPag(assinante); renderLista();
   });
-  $('boxVou').addEventListener('click', e => { const b = e.target.closest('[data-copia]'); if (b) { const t = b.textContent; V.copiar(b.dataset.copia, m => { b.textContent = m; setTimeout(() => { b.textContent = t; }, 2500); }); } });
+  ['boxVou', 'boxInd'].forEach(x => $(x).addEventListener('click', e => { const b = e.target.closest('[data-copia]'); if (b) { const t = b.textContent; V.copiar(b.dataset.copia, m => { b.textContent = m; setTimeout(() => { b.textContent = t; }, 2500); }); } }));
+
+  /* ---------- indicação ---------- */
+  let ind = null, indErro = '';
+  async function carregarInd(cli) {
+    const cod = I.guardado();                                               // veio pelo link de um amigo
+    if (cod) try { indErro = await I.usar(cod, cli.id); I.guardado(''); } catch (e) { /* sem internet: tenta na próxima vez */ }
+    ind = await I.minha(cli.id).catch(() => null) || ind;
+  }
+  function renderInd() {
+    const h = I.caixa(ind, F.club(cliAtual), indErro), box = $('boxInd');
+    if (box.dataset.h === h) return;
+    box.dataset.h = h; box.innerHTML = h; box.classList.toggle('hide', !h);
+  }
 
   /* ---------- fila da noite, ao vivo ---------- */
   const titulo = document.title;
@@ -532,7 +551,7 @@
     }
     E.caixinha.mostrar($('boxFid').nextElementSibling === $('boxLista') ? $('boxFid') : $('boxLista'), cli, usos, fid);
     $('boxFaq').innerHTML = A.faq();
-    renderVou(); renderPag(!!P);
+    renderVou(); renderInd(); renderPag(!!P);
     const falta = 'nascimento' in cli && (!cli.nascimento || !F.telSalvo(cli.telefone));
     $('boxFalta').classList.toggle('hide', !falta);
     $('boxFalta').innerHTML = falta ? `<form class="card" id="fFalta" novalidate><h3 style="font-size:20px">Complete seu cadastro</h3>
@@ -686,7 +705,7 @@
     } finally { $('bNova').disabled = false; }
   });
 
-  $('sair').onclick = async () => { if (parar) { parar(); parar = null; } eraVez = null; statusEu = undefined; document.title = titulo; $('boxLista').innerHTML = ''; $('boxLista').dataset.h = ''; vouEst = {}; $('boxVou').dataset.h = ''; if (!E.demo) await E.sair(); $('sair').classList.add('hide'); show('vAuth'); };
+  $('sair').onclick = async () => { if (parar) { parar(); parar = null; } eraVez = null; statusEu = undefined; document.title = titulo; $('boxLista').innerHTML = ''; $('boxLista').dataset.h = ''; vouEst = {}; $('boxVou').dataset.h = ''; ind = null; indErro = ''; if (!E.demo) await E.sair(); $('sair').classList.add('hide'); show('vAuth'); };
 
   /* links do site: #cadastro para quem é novo, #pagar para ir ao pagamento depois de entrar */
   if (['#cadastro', '#pagar'].includes(location.hash)) setModo('cad');
@@ -694,6 +713,9 @@
   /* #voucher=CÓDIGO: guarda o código, e o desconto entra depois do cadastro */
   if (V.doLink()) { V.guardado(V.doLink()); setModo('cad'); history.replaceState(null, '', location.pathname + location.search); }
   if (V.guardado()) { $('mVou').textContent = `Voucher ${V.guardado()} guardado. Faça seu cadastro, ou entre se já tiver, e o desconto entra sozinho.`; $('mVou').classList.remove('hide'); }
+  /* #indica=CÓDIGO: guarda quem indicou, e a indicação entra depois do cadastro */
+  if (I.doLink()) { I.guardado(I.doLink()); setModo('cad'); history.replaceState(null, '', location.pathname + location.search); }
+  if (I.guardado() && !V.guardado()) { $('mVou').textContent = 'Você veio pela indicação de um amigo. Faça seu cadastro para entrar na fila pelo celular.'; $('mVou').classList.remove('hide'); }
   if (E.demo) show('vAuth');
   else {
     E.sb.auth.onAuthStateChange(ev => { if (ev === 'PASSWORD_RECOVERY') novaSenha('link'); });

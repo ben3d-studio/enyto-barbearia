@@ -39,7 +39,7 @@
     const soma = (l, f) => l.reduce((s, x) => s + f(x), 0), g = x => Number(x.valor);
     const media = noites.length > 1 ? Math.round(dias(noites[noites.length - 1], noites[0]) / (noites.length - 1)) : null;
     const atras = noites.length ? dias(noites[0], F.dia()) : null;
-    const mov = [...usos.map(u => ({ dia: noite(u.data), t: u.servico.replace(/ \(R\$ [\d.,]+\)$/, '') + (u.pessoa ? ` de ${u.pessoa}` : ''), s: { plano: 'Uso do plano', premio: 'Prêmio do cartão' }[u.tipo] || 'Avulso', v: u.tipo === 'avulso' ? F.reais(K.valor(u)) : u.tipo === 'premio' ? 'grátis' : 'no plano' })),
+    const mov = [...usos.map(u => ({ dia: noite(u.data), t: u.servico.replace(/ \(R\$ [\d.,]+\)$/, '') + (u.pessoa ? ` de ${u.pessoa}` : ''), s: { plano: 'Uso do plano', premio: u.servico === E.indicacao.PREMIO ? 'Prêmio de indicação' : 'Prêmio do cartão' }[u.tipo] || 'Avulso', v: u.tipo === 'avulso' ? F.reais(K.valor(u)) : u.tipo === 'premio' ? 'grátis' : 'no plano' })),
       ...mens.map(x => ({ dia: dia(x), t: `Mensalidade ${F.PAGAR[x.tipo].nome}`, s: 'Pagamento', v: F.reais(x.valor), pg: true })),
       ...adiant.map(x => ({ dia: dia(x), t: F.PAGAR[x.tipo].nome, s: 'Pagou pelo site, sem visita registrada', v: F.reais(x.valor), pg: true })),
       ...compras.map(x => ({ dia: x.dia, t: (x.produto || x.procedimento || {}).nome || 'Produto', s: x.tipo === 'procedimento' ? 'Procedimento' : 'Compra de produto', v: F.reais(x.valor), pg: true }))]
@@ -48,7 +48,7 @@
     const [y, m] = F.dia().split('-').map(Number);
     const meses = Array.from({ length: 6 }, (_, i) => F.iso(new Date(y, m - 6 + i, 1)).slice(0, 7)).map(k => ({ k, n: noites.filter(x => x.startsWith(k)).length }));
     return { visitas: noites.length, media, atras, ultima: noites[0] || null, mov, inicio, meses, avulsos: avulsos.length, vAvulso: soma(avulsos, K.valor), mens: mens.length, vMens: soma(mens, g),
-      adiant: adiant.length, vAdiant: soma(adiant, g), compras: compras.length, vCompras: soma(compras, g), premios: usos.filter(u => u.tipo === 'premio').length, faltas: d.faltas, abertos: d.pagos.filter(x => x.status === 'aberto').length,
+      adiant: adiant.length, vAdiant: soma(adiant, g), compras: compras.length, vCompras: soma(compras, g), premios: usos.filter(u => u.tipo === 'premio' && u.servico !== E.indicacao.PREMIO).length, faltas: d.faltas, abertos: d.pagos.filter(x => x.status === 'aberto').length,
       total: soma(avulsos, K.valor) + soma(mens, g) + soma(adiant, g) + soma(compras, g), temHistorico: usos.length > 0 || pagos.length > 0 || compras.length > 0 };
   };
 
