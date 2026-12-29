@@ -247,7 +247,8 @@ main{max-width:1240px}
 <script src="js/voucher.js"></script>
 <script src="js/indicacao.js"></script>
 <script>
-{
+/* função própria, e não só chaves: o Safari do iPhone antigo (iOS 14) perde as variáveis ("Can't find variable: E") quando há async function dentro de chaves soltas */
+(function () {
   const E = window.EnytoApp, F = E.fila, L = E.fidelidade, A = E.assinatura, K = E.ficha, V = E.voucher, I = E.indicacao, $ = id => document.getElementById(id);
   let clientes = [], usos = [], lista = [], config = null, combinados = null, emails = null, pagos = null, ditos = null, aceites = null, agenda = null, filtro = 'todos', aberto = null, meuId = null, fid = { cfg: null, carimbos: [] };
   const show = v => ['vAuth','vPainel'].forEach(x => $(x).classList.toggle('hide', x !== v));
@@ -846,7 +847,7 @@ main{max-width:1240px}
 
   if (E.demo) entrarPainel();
   else E.sessao().then(s => { if (s === 'dentro') entrarPainel(); else if (s === 'rede') aviso('Sem internet agora. Abra de novo quando voltar: seu login continua guardado.', true); });
-}
+})();
 </script>
 </body>
 </html>
