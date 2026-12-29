@@ -118,6 +118,12 @@ ul.hist li:last-child{border-bottom:0}
 .vch li{display:flex;justify-content:space-between;align-items:baseline;gap:12px;background:rgb(var(--bgc)/.55);border-radius:14px;padding:12px 16px}
 .vch li b{font:800 20px Montserrat,sans-serif;color:var(--g);white-space:nowrap}
 .vch s,.serv s{font-weight:500;font-size:14px;color:var(--mute)}
+.ind .dots{max-width:260px}
+#indLista .cli{padding:14px 16px}
+.indl{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px}
+.indl li{display:flex;flex-wrap:wrap;align-items:center;gap:8px;border-top:1px solid var(--line);padding-top:8px}
+.indl .nm{flex:1 1 150px;font-weight:600}
+.indl small{display:block;font-weight:400;color:var(--mute);font-size:14px}
 .vch .cod{font:800 clamp(24px,7vw,34px)/1.2 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.04em;user-select:all;overflow-wrap:anywhere}
 .tenho{border:1px solid var(--line);background:var(--card)}
 .tenho summary{cursor:pointer;font:700 18px/1.6 Montserrat,sans-serif;min-height:32px}

@@ -171,7 +171,7 @@ main{max-width:1240px}
     <div id="gestao" class="hide"></div>
     <div id="ficha" class="hide"></div>
     <div id="geral">
-    <div id="abaVou" class="hide"></div>
+    <div id="abaVou" class="hide"><div id="vouLista"></div><div id="indLista" class="hide"></div></div>
     <div id="abaFila">
     <div class="top anim"><h1>Enyto Club</h1><span class="mute" id="hoje"></span></div>
     <div class="inst" data-instalar hidden><span><b>Deixe o painel junto dos seus apps</b> e abra a fila com um toque.</span><button class="btn sm" type="button" data-instalar-ja>Instalar no celular</button><button class="btn ghost sm" type="button" data-instalar-nao>Agora não</button></div>
@@ -245,9 +245,10 @@ main{max-width:1240px}
 <script src="js/assinatura.js"></script>
 <script src="js/ficha.js"></script>
 <script src="js/voucher.js"></script>
+<script src="js/indicacao.js"></script>
 <script>
 {
-  const E = window.EnytoApp, F = E.fila, L = E.fidelidade, A = E.assinatura, K = E.ficha, V = E.voucher, $ = id => document.getElementById(id);
+  const E = window.EnytoApp, F = E.fila, L = E.fidelidade, A = E.assinatura, K = E.ficha, V = E.voucher, I = E.indicacao, $ = id => document.getElementById(id);
   let clientes = [], usos = [], lista = [], config = null, combinados = null, emails = null, pagos = null, ditos = null, aceites = null, agenda = null, filtro = 'todos', aberto = null, meuId = null, fid = { cfg: null, carimbos: [] };
   const show = v => ['vAuth','vPainel'].forEach(x => $(x).classList.toggle('hide', x !== v));
   const aviso = (t, err) => { $('mAuth').textContent = t; $('mAuth').classList.toggle('err', !!err); };
@@ -299,10 +300,12 @@ main{max-width:1240px}
   }
 
   /* ---------- vouchers: aba #vouchers ---------- */
-  let vou = null;
-  const poeVou = V.aba($('abaVou'), { clientes: () => clientes, fid: () => fid, toast: t => toast(t), mudou: () => carregar() });
+  let vou = null, ind = null;
+  const poeInd = I.aba($('indLista'), { clientes: () => clientes, dias: () => (fid.cfg || { dias: [1, 2, 3] }).dias, toast: t => toast(t), mudou: () => carregar() });
+  const poeVou = V.aba($('vouLista'), { clientes: () => clientes, fid: () => fid, toast: t => toast(t), mudou: () => carregar() });
   async function carregarVou(tudo) {
     try { vou = await V.carregar(); } catch (e) { return; }                 // sem internet: fica com os que já tinha
+    try { ind = await I.carregar(); poeInd(ind, tudo); } catch (e) { /* fica com as que já tinha */ }
     const t = poeVou(vou);
     if (tudo || (!t.ocupado && !t.igual)) t.render();
     $('linkVou').classList.toggle('hide', !vou);   // só aparece depois do vouchers.sql
@@ -460,6 +463,8 @@ main{max-width:1240px}
     if (!f.contains(document.activeElement)) { f.confirmar.checked = config.confirmar_no_dia; f.antecedencia.value = config.antecedencia;
       $('rAte').classList.toggle('hide', !config.confirmar_ate); if (config.confirmar_ate) f.ate.value = config.confirmar_ate.slice(0, 5); }
   }
+  /* assinante que já trouxe amigos suficientes, em dia de usar prêmio */
+  const corteInd = c => I.temCorte(ind, c) && !!fid.cfg && fid.cfg.dias.includes(new Date(F.dia() + 'T12:00').getDay());
   /* o plano não cobre o serviço (ou acabou): o barbeiro escolhe como registrar */
   /* assinante: o plano entra sozinho ao finalizar. Aqui só chega o que o plano não cobre */
   const foraDoPlano = (c, p, P, usados) => {
@@ -467,7 +472,7 @@ main{max-width:1240px}
     const porque = susp(c) ? 'Assinatura em atraso, uso do plano suspenso.' : usados >= P.limite ? `Já usou os ${P.limite} do plano neste ciclo.` : usouHoje(c) ? 'Já usou o plano hoje, e o regulamento permite 1 por dia.' : `${F.SERV[serv]} não está no ${P.nome}.`;
     return `<div class="conf"><span class="mute">${E.esc(porque)} Como finalizar?</span><div class="acts">
       ${!susp(c) && usados < P.limite && serv !== 'barba' ? b('plano', P.servico, `Usar o plano: ${P.servico}`) : ''}
-      ${b('avulso', F.SERV[serv], `Pagou à parte: ${F.SERV[serv]} · ${F.PRECO[serv]}`)}${b('', '', 'Finalizar sem cobrar', 'ghost ')}
+      ${corteInd(c) ? b('premio', I.PREMIO, 'Usar o corte grátis por indicação') : ''}${b('avulso', F.SERV[serv], `Pagou à parte: ${F.SERV[serv]} · ${F.PRECO[serv]}`)}${b('', '', 'Finalizar sem cobrar', 'ghost ')}
       <button class="btn ghost sm" data-a="fechar">Cancelar</button></div><span class="mute">O que ele pagar à parte entra sozinho nas Finanças. Se o valor for outro, finalize sem cobrar e lance em Finanças.</span></div>`;
   };
   const escolhaFim = (c, p) => {
@@ -510,7 +515,7 @@ main{max-width:1240px}
     if ($('boxPag').dataset.h !== h) { $('boxPag').innerHTML = h; $('boxPag').dataset.h = h; }
   }
   /* pagamento do dia, para mostrar ao lado do nome na fila */
-  const pagoHoje = p => { const de = V.origem(vou, p.voucher_id, clientes), g = (pagos || []).filter(x => x.cliente_id === p.cliente_id && !F.PAGAR[x.tipo].plano && x.status !== 'cancelado' && (x.pago_em || E.fmtData(x.criado_em).split('/').reverse().join('-')) === E.hojeISO()).pop(); return de + (!g ? '' : g.status === 'pago' ? ' · pagou pelo site' : ' · pagamento a conferir'); };
+  const pagoHoje = p => { const de = V.origem(vou, p.voucher_id, clientes) || I.origem(ind, p.cliente_id, clientes), g = (pagos || []).filter(x => x.cliente_id === p.cliente_id && !F.PAGAR[x.tipo].plano && x.status !== 'cancelado' && (x.pago_em || E.fmtData(x.criado_em).split('/').reverse().join('-')) === E.hojeISO()).pop(); return de + (!g ? '' : g.status === 'pago' ? ' · pagou pelo site' : ' · pagamento a conferir'); };
 
   function render() {
     renderNoite(); renderDias(); renderPag(); renderFid();
@@ -547,11 +552,11 @@ main{max-width:1240px}
     const ult = meus[0];
     const off = !!c.desativado_em, st = off ? null : cartao(c), abre = expandido === c.id;
     const resumo = off ? (c.telefone || 'sem telefone') : P ? `${usados} de ${lim} usados` : ult ? `Última visita em ${E.fmtData(ult.data)}` : 'Sem visita nos últimos 70 dias';
-    let h = `<article class="cli" id="c-${E.esc(c.id)}"><h3><button class="linha" type="button" data-a="abre" data-id="${E.esc(c.id)}" aria-expanded="${abre}"><span class="q">${E.esc(c.nome || 'Sem nome')}${!off && F.club(c) ? F.COROA : ''}<small>${E.esc(resumo)}${st && st.pronto ? ' · prêmio pronto' : ''}</small></span>${off ? '<span class="chip full">Desativado</span>' : chip(c)}${SETA}</button></h3>`;
+    let h = `<article class="cli" id="c-${E.esc(c.id)}"><h3><button class="linha" type="button" data-a="abre" data-id="${E.esc(c.id)}" aria-expanded="${abre}"><span class="q">${E.esc(c.nome || 'Sem nome')}${!off && F.club(c) ? F.COROA : ''}<small>${E.esc(resumo)}${st && st.pronto ? ' · prêmio pronto' : !off && I.temCorte(ind, c) ? ' · corte por indicação' : ''}</small></span>${off ? '<span class="chip full">Desativado</span>' : chip(c)}${SETA}</button></h3>`;
     if (!abre) return h + '</article>';
     h += '<div class="mais">';
     if (off) return h + `<div class="acts"><button class="btn sm" data-a="ficha" data-id="${E.esc(c.id)}">Ver ficha</button></div></div></article>`;
-    h += `<div class="ren">${E.esc(c.telefone || 'sem telefone')}${c.nascimento ? ` · faz aniversário em ${c.nascimento.slice(8, 10)}/${c.nascimento.slice(5, 7)}` : ''}${P || !aceites ? '' : A.faltaTermo(aceites, c) ? ' · ainda não aceitou os termos' : ' · termos aceitos'}</div>`;
+    h += `<div class="ren">${E.esc(c.telefone || 'sem telefone')}${c.nascimento ? ` · faz aniversário em ${c.nascimento.slice(8, 10)}/${c.nascimento.slice(5, 7)}` : ''}${P || !aceites ? '' : A.faltaTermo(aceites, c) ? ' · ainda não aceitou os termos' : ' · termos aceitos'}${E.esc(I.origem(ind, c.id, clientes))}</div>`;
     if (P) h += `<div class="uso"><b>${usados}<small>/${lim}</small></b><div class="dots">${Array.from({ length: lim }, (_, i) => `<i class="${i < usados ? 'u' : ''}"></i>`).join('')}</div></div>
       <div class="ren">Ciclo de ${E.fmtData(ci.de)} · renova em ${E.fmtData(ci.ate)}</div>
       <div class="ren">Desde ${E.fmtData(c.inicio)}${c.pago_ate ? ` · ${F.situacao(c) === 'ok' ? `pago até ${E.fmtData(F.soma(c.pago_ate, -1))}` : `venceu em ${E.fmtData(c.pago_ate)}`}` : 'pago_ate' in c ? ' · pagamento sem controle: abra <b>Plano</b> e salve' : ''}${!aceites ? '' : A.aceitou(aceites, c.id, c.plano) ? ` · regulamento aceito em ${E.fmtData(A.aceitou(aceites, c.id, c.plano).criado_em)}` : ' · ainda não aceitou o regulamento'}</div>`;
@@ -560,6 +565,7 @@ main{max-width:1240px}
     if (k) h += `<div class="ren">Combinado: <b style="color:var(--ink)">${E.esc(k.descricao)} · ${k.pessoas > 1 ? F.pessoas(k.pessoas) + ' · ' : ''}${F.reais(k.valor)}</b></div>`;
     h += `<div class="acts">`;
     if (P) h += `<button class="btn sm" data-a="plano" data-id="${E.esc(c.id)}" ${cheio || susp(c) ? 'disabled' : ''}>Dar baixa: ${E.esc(P.servico)}</button>`;
+    if (corteInd(c)) h += `<button class="btn sm" data-a="corteInd" data-id="${E.esc(c.id)}">Usar corte grátis por indicação</button>`;
     if (!P) h += `<button class="btn sm" data-a="avulso" data-id="${E.esc(c.id)}">Avulso</button>`;
     h += `<button class="btn ghost sm" data-a="editar" data-id="${E.esc(c.id)}">${P ? 'Plano' : 'Ativar plano'}</button>`;
     if (!lista.some(p => p.cliente_id === c.id && (p.status === 'confirmado' || p.status === 'atendido'))) h += `<button class="btn ghost sm" data-a="porLista" data-id="${E.esc(c.id)}">Pôr na fila de hoje</button>`;
@@ -729,6 +735,7 @@ main{max-width:1240px}
     }
     if (a === 'plano' && usouHoje(c)) { aberto = { id: c.id, tipo: 'repete' }; return render(); }
     b.disabled = true;
+    if (a === 'corteInd') return registrar(c, 'premio', I.PREMIO);
     if (a === 'premio') return registrar(c, 'premio', fid.cfg.premio);
     if (a === 'plano' || a === 'planoMesmo') return registrar(c, 'plano', info(c).P.servico);
     if (a === 'regAvulso') return registrar(c, 'avulso', b.dataset.s);
