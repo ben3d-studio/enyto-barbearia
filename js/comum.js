@@ -6,7 +6,19 @@
   if (location.hostname.startsWith('www.')) location.replace(location.href.replace('//www.', '//'));
   E.cfg = C;
   E.demo = !(C.supabaseUrl && C.supabaseKey && window.supabase);
-  E.sb = E.demo ? null : window.supabase.createClient(C.supabaseUrl, C.supabaseKey);
+  /* As abas do site dividem o login e esperam uma pela outra. Se o celular congelar uma aba no meio, a outra esperaria para sempre:
+     depois de 5 s segue sem esperar, e nas próximas quase não espera. */
+  let paciencia = 5000;
+  const vez = async (nome, limite, fn) => {
+    if (!navigator.locks || !navigator.locks.request) return fn();
+    if (limite === 0) return navigator.locks.request(nome, { ifAvailable: true }, l => { if (l) return fn(); throw Object.assign(new Error('ocupado'), { isAcquireTimeout: true }); });
+    const c = new AbortController(), t = setTimeout(() => c.abort(), paciencia);
+    let entrou = false;
+    try { return await navigator.locks.request(nome, { signal: c.signal }, () => { entrou = true; clearTimeout(t); return fn(); }); }
+    catch (e) { if (entrou || !c.signal.aborted) throw e; paciencia = 300; return fn(); }
+    finally { clearTimeout(t); }
+  };
+  E.sb = E.demo ? null : window.supabase.createClient(C.supabaseUrl, C.supabaseKey, { auth: { lock: vez } });
 
   /* ---------- continuar logado ----------
      O login fica no aparelho e uma cópia vai para o cookie do site (servidor.js).

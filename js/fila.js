@@ -431,7 +431,9 @@
     const t = setInterval(() => { if (!document.hidden) vai(); }, 15000);
     const volta = () => { if (!document.hidden) vai(); };
     document.addEventListener('visibilitychange', volta);
-    const canal = E.demo ? null : E.sb.channel('fila').on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'fila_config' }, vai).subscribe();
+    let canal = null;
+    try { if (!E.demo) canal = E.sb.channel('fila').on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'fila_config' }, vai).subscribe(); }
+    catch (e) { /* celular que não deixa ouvir ao vivo: fica a consulta a cada 15 s */ }
     return () => { clearInterval(t); document.removeEventListener('visibilitychange', volta); if (canal) E.sb.removeChannel(canal); };
   };
 })();

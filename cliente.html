@@ -150,6 +150,7 @@
   <section class="auth hide" id="vAbre" style="text-align:center">
     <p class="mute" id="mAbre" role="status">Abrindo sua área…</p>
     <button class="btn hide" type="button" id="bAbre">Tentar de novo</button>
+    <button class="btn ghost hide" type="button" id="bAbreAuth" style="margin-top:12px">Entrar com e-mail e senha</button>
   </section>
 
   <!-- entrar / cadastrar -->
@@ -165,8 +166,9 @@
       <label class="cad hide">Nome completo<input id="nome" autocomplete="name"></label>
       <label class="cad hide">WhatsApp<input id="tel" type="tel" autocomplete="tel" inputmode="tel" placeholder="(81) 91234-5678"></label>
       <label class="cad hide">Data de nascimento<input id="nasc" type="date" autocomplete="bday" min="1900-01-01"></label>
-      <label>E-mail<input id="email" type="email" autocomplete="email" inputmode="email"></label>
-      <label id="lSenha">Senha<input id="senha" type="password" autocomplete="current-password" minlength="6"></label>
+      <label>E-mail<input id="email" type="email" autocomplete="email" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false"></label>
+      <label id="lSenha">Senha<input id="senha" type="password" autocomplete="current-password" minlength="6" autocapitalize="none" autocorrect="off" spellcheck="false"></label>
+      <button class="cxn" id="verSenha" type="button" aria-pressed="false">Mostrar senha</button>
       <p class="cad hide mute" style="margin:0;font-size:14px">A data de nascimento é para a barbearia lembrar do seu aniversário. A gente pode te chamar pelo WhatsApp que você informar.</p>
       <div class="msg" id="mAuth" aria-live="polite"></div>
       <button class="btn" id="bAuth" type="submit">Entrar</button>
@@ -242,9 +244,9 @@
   $('tCad').onclick = () => setModo('cad');
 
   /* ---------- continuar logado ---------- */
-  function semInternet() { $('mAbre').textContent = 'Não consegui abrir sua área agora. Confira a internet. Seu login continua guardado.'; $('bAbre').classList.remove('hide'); show('vAbre'); }
+  function semInternet() { $('mAbre').textContent = 'Não consegui abrir sua área agora. Confira a internet. Seu login continua guardado.'; ['bAbre', 'bAbreAuth'].forEach(x => $(x).classList.remove('hide')); show('vAbre'); }
   async function abrir() {
-    $('mAbre').textContent = 'Abrindo sua área…'; $('bAbre').classList.add('hide'); show('vAbre');
+    $('mAbre').textContent = 'Abrindo sua área…'; ['bAbre', 'bAbreAuth'].forEach(x => $(x).classList.add('hide')); show('vAbre');
     const s = await Promise.race([E.sessao().catch(() => 'rede'), new Promise(ok => setTimeout(ok, 12000, 'rede'))]);
     if (s === 'dentro') return carregar().catch(semInternet);
     s === 'rede' ? semInternet() : show('vAuth');
@@ -253,6 +255,7 @@
   let diaAberto = F.dia();
   document.addEventListener('visibilitychange', () => { if (document.hidden || diaAberto === F.dia()) return; diaAberto = F.dia(); if (!$('vPainel').classList.contains('hide')) carregar().catch(() => {}); });
   $('bAbre').onclick = () => location.reload();
+  $('bAbreAuth').onclick = () => show('vAuth');
 
   /* ---------- carregar dados do cliente ---------- */
   async function carregar() {
@@ -640,34 +643,62 @@
   });
 
   /* ---------- entrar / cadastrar ---------- */
+  $('verSenha').onclick = () => { const v = $('senha').type === 'password'; $('senha').type = v ? 'text' : 'password'; $('verSenha').textContent = v ? 'Esconder senha' : 'Mostrar senha'; $('verSenha').setAttribute('aria-pressed', v); };
+  /* espaço e letra invisível que vêm junto quando se copia do WhatsApp */
+  const limpa = s => s.replace(/[\s\u200b-\u200f\u2060\ufeff]+/g, '');
+  /* outras formas da mesma senha, na ordem: sem espaço nas pontas; a provisória (8 letras e números, sempre minúscula) sozinha ou dentro da mensagem colada */
+  const formas = s => {
+    const t = s.replace(/^[\s\u200b-\u200f\u2060\ufeff]+|[\s\u200b-\u200f\u2060\ufeff]+$/g, ''), P = '([a-hjkmnp-z2-9]{8})';
+    const m = t.match(new RegExp('^' + P + '$', 'i')) || t.match(new RegExp('provisória[^:]*:\\s*' + P, 'i'));
+    return [...new Set([t, m ? m[1].toLowerCase() : t])].filter(x => x !== s && x.length >= 6 && x.length <= 72);
+  };
+  /* tenta primeiro exatamente como foi digitada */
+  async function entrar(email, senha) {
+    let error;
+    for (const s of [senha, ...formas(senha)]) {
+      ({ error } = await E.sb.auth.signInWithPassword({ email, password: s }));
+      if (!error) return;
+      if (!/Invalid login/i.test(error.message)) break;
+    }
+    throw error;
+  }
+  /* e-mail com o final trocado: no cadastro, pergunta antes, porque depois só entra com o errado */
+  const PROVEDOR = { 'gmail.com': /^(gmail\.(con|cm|co|om|comm|cpm|vom|com\.br|br)|gmail|g?mail\.com|(gmial|gmai|gmal|gamil|gnail|gmaill|gemail|hmail|gimail)\.com(\.br)?)$/, 'hotmail.com': /^(hotmail\.(con|cm|co|om|comm)|hotmail|(hotmal|hotmai|hormail|hotimail|rotmail|hotmial)\.com(\.br)?)$/, 'outlook.com': /^(outlook\.(con|cm|co|om)|outlook|(outlok|outloock|autlook)\.com(\.br)?)$/, 'icloud.com': /^(icloud\.(con|cm|co|om|com\.br)|icloud|(iclod|icloude|iclound)\.com)$/ };
+  const sugere = email => { const [nome, fim] = email.toLowerCase().split('@'), certo = Object.keys(PROVEDOR).find(k => k !== fim && PROVEDOR[k].test(fim)); return certo ? `${nome}@${certo}` : ''; };
+  let conferido = '';
   $('fAuth').addEventListener('submit', async e => {
     e.preventDefault();
-    const email = $('email').value.trim(), senha = $('senha').value;
+    const email = limpa($('email').value), senha = $('senha').value;
+    $('email').value = email;
     if (!/^\S+@\S+\.\S+$/.test(email)) return aviso('mAuth', 'Confira o e-mail.', true);
     if (senha.length < 6) return aviso('mAuth', 'A senha precisa ter pelo menos 6 caracteres.', true);
     if (modo === 'cad' && $('nome').value.trim().length < 3) return aviso('mAuth', 'Digite seu nome completo.', true);
     if (modo === 'cad' && !F.telOk($('tel').value)) return aviso('mAuth', 'WhatsApp: ' + F.telErro($('tel').value), true);
     if (modo === 'cad' && !F.nascOk($('nasc').value)) return aviso('mAuth', 'Confira a data de nascimento.', true);
+    if (modo === 'cad' && conferido !== email && sugere(email)) { conferido = email; return aviso('mAuth', `Seu e-mail é ${sugere(email)}? Você digitou ${email}. Corrija acima, ou toque de novo em Criar cadastro se estiver certo.`, true); }
     if (E.demo) return carregar();
     $('bAuth').disabled = true; aviso('mAuth', 'Aguarde…');
     try {
       if (modo === 'cad') {
         const { data, error } = await E.sb.auth.signUp({ email, password: senha, options: { data: { nome: $('nome').value.trim(), telefone: F.telFmt($('tel').value), nascimento: $('nasc').value }, emailRedirectTo: location.href.split('#')[0] } });
-        if (error) throw error;
-        if (!data.session) { aviso('mAuth', 'Cadastro criado! Enviamos um link para o seu e-mail. Clique nele para confirmar e depois entre aqui.'); setModo('entrar'); $('mAuth').textContent = 'Cadastro criado! Confirme pelo link que enviamos ao seu e-mail e depois entre aqui.'; return; }
+        if (error && /already registered/i.test(error.message)) {              // já tem cadastro: entra com o que digitou
+          setModo('entrar'); aviso('mAuth', 'Aguarde…');
+          try { await entrar(email, senha); }
+          catch (err) { if (!/Invalid login/i.test(err.message)) throw err; return aviso('mAuth', `O e-mail ${email} já tem cadastro, mas a senha não é essa. Digite a senha do primeiro cadastro ou toque em "Esqueci minha senha".`, true); }
+        } else if (error) throw error;
+        else if (!data.session) { aviso('mAuth', 'Cadastro criado! Enviamos um link para o seu e-mail. Clique nele para confirmar e depois entre aqui.'); setModo('entrar'); $('mAuth').textContent = 'Cadastro criado! Confirme pelo link que enviamos ao seu e-mail e depois entre aqui.'; return; }
       } else {
-        const { error } = await E.sb.auth.signInWithPassword({ email, password: senha });
-        if (error) throw error;
+        await entrar(email, senha);
       }
       aviso('mAuth', ''); await carregar();
     } catch (err) {
       const m = String(err.message || err);
-      aviso('mAuth', /Invalid login/i.test(m) ? 'E-mail ou senha incorretos.' : /already registered/i.test(m) ? 'Esse e-mail já tem cadastro. Use a aba Entrar.' : /not confirmed/i.test(m) ? 'Confirme seu e-mail pelo link que enviamos antes de entrar.' : 'Não deu certo: ' + m, true);
+      aviso('mAuth', /Invalid login/i.test(m) ? `Não achamos um cadastro com o e-mail ${email} e essa senha. Toque em "Mostrar senha" e confira letra por letra. O e-mail precisa ser o mesmo do cadastro.` : /not confirmed/i.test(m) ? 'Confirme seu e-mail pelo link que enviamos antes de entrar.' : 'Não deu certo: ' + m, true);
     } finally { $('bAuth').disabled = false; }
   });
 
   $('bEsqueci').onclick = async () => {
-    const email = $('email').value.trim();
+    const email = limpa($('email').value);
     if (!/^\S+@\S+\.\S+$/.test(email)) return aviso('mAuth', 'Digite seu e-mail acima e toque de novo em "Esqueci minha senha".', true);
     $('bEsqueci').disabled = true;
     const error = E.demo ? { demo: true } : (await E.sb.auth.resetPasswordForEmail(email, { redirectTo: location.href.split('#')[0] })).error;
@@ -710,6 +741,9 @@
   /* links do site: #cadastro para quem é novo, #pagar para ir ao pagamento depois de entrar */
   if (['#cadastro', '#pagar'].includes(location.hash)) setModo('cad');
   let irPagar = location.hash === '#pagar';
+  /* #entrar=E-MAIL: vem na mensagem da senha provisória e já preenche o e-mail certo */
+  const deQuem = location.hash.match(/^#entrar=(.+)$/);
+  if (deQuem) { try { $('email').value = limpa(decodeURIComponent(deQuem[1])).slice(0, 120); } catch (e) { /* link cortado: a pessoa digita */ } history.replaceState(null, '', location.pathname + location.search); }
   /* #voucher=CÓDIGO: guarda o código, e o desconto entra depois do cadastro */
   if (V.doLink()) { V.guardado(V.doLink()); setModo('cad'); history.replaceState(null, '', location.pathname + location.search); }
   if (V.guardado()) { $('mVou').textContent = `Voucher ${V.guardado()} guardado. Faça seu cadastro, ou entre se já tiver, e o desconto entra sozinho.`; $('mVou').classList.remove('hide'); }
