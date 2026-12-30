@@ -115,6 +115,11 @@
         try { await navigator.clipboard.writeText(link); b.textContent = 'Link copiado'; }
         catch { b.replaceWith(Object.assign(document.createElement('b'), { textContent: link })); }
       });
+      if (!janela.showModal) {   // iPhone antigo não tem janela de diálogo: a mesma caixa, por cima da página
+        janela.style.cssText = 'position:fixed;top:0;left:0;z-index:99;background:rgba(0,0,0,.86)';
+        janela.showModal = () => { janela.open = true; janela.style.display = 'block'; };
+        janela.close = () => { janela.open = false; janela.style.display = 'none'; };
+      }
       document.body.append(janela);
     }
     janela.showModal();
